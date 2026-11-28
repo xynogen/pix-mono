@@ -1,6 +1,6 @@
 {
 	"name": "@xynogen/pix-astgrep",
-	"version": "0.4.3",
+	"version": "0.4.4",
 	"description": "Pi extension — AST-aware structural search and symbol reads (ast-grep, opt-in)",
 	"type": "module",
 	"main": "src/index.ts",
@@ -54,7 +54,7 @@
 	},
 	"dependencies": {
 		"@ast-grep/napi": "^0.45.0",
-		"@xynogen/pix-pretty": "^3.0.2",
+		"@xynogen/pix-pretty": "^3.4.0",
 		"@xynogen/pix-runtime": "^0.22.2",
 		"@xynogen/pix-data": "^0.6.1"
 	}

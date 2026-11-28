@@ -1,6 +1,6 @@
 {
 	"name": "@xynogen/pix-codemode",
-	"version": "0.0.14",
+	"version": "0.0.15",
 	"description": "Pi codemode tool with highlighted scripts and Pix result rendering",
 	"type": "module",
 	"main": "src/index.ts",
@@ -42,7 +42,7 @@
 		"access": "public"
 	},
 	"dependencies": {
-		"@xynogen/pix-pretty": "^3.0.2",
+		"@xynogen/pix-pretty": "^3.4.0",
 		"@xynogen/pix-runtime": "^0.22.2"
 	},
 	"peerDependencies": {
