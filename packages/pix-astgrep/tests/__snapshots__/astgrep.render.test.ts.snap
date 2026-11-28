@@ -10,7 +10,7 @@ exports[`AST captures the six actions of the default host-box ast tool without e
 exports[`AST captures the six actions of the default host-box ast tool without executing the engine: search body 1`] = `
 "
                                                                                 
- <success>✓︎</success> src/a.ts:12:3  greet(user)                                                   
+ <success>✓︎</success>  src/a.ts:12:3  greet(user)                                                  
  <success>──────────────────────────────────────────────────────────────────────────────</success> 
                                                                                 "
 `;
@@ -25,11 +25,11 @@ exports[`AST captures the six actions of the default host-box ast tool without e
 exports[`AST captures the six actions of the default host-box ast tool without executing the engine: replace body 1`] = `
 "
                                                                                 
- <success>✓︎</success> Preview: 1 edit(s) in 1 file(s). Set apply=true to write.                    
- --- src/a.ts                                                                   
- +++ src/a.ts                                                                   
- -12: greet(user)                                                               
- +12: welcome(user)                                                             
+ <success>✓︎</success>  Preview: 1 edit(s) in 1 file(s). Set apply=true to write.                   
+    --- src/a.ts                                                                
+    +++ src/a.ts                                                                
+    -12: greet(user)                                                            
+    +12: welcome(user)                                                          
  <success>──────────────────────────────────────────────────────────────────────────────</success> 
                                                                                 "
 `;
@@ -44,9 +44,9 @@ exports[`AST captures the six actions of the default host-box ast tool without e
 exports[`AST captures the six actions of the default host-box ast tool without executing the engine: outline body 1`] = `
 "
                                                                                 
- <success>✓︎</success> src/a.ts                                                                     
-   1: function_declaration  greet                                               
-   8: class_declaration  Widget                                                 
+ <success>✓︎</success>  src/a.ts                                                                    
+      1: function_declaration  greet                                            
+      8: class_declaration  Widget                                              
  <success>──────────────────────────────────────────────────────────────────────────────</success> 
                                                                                 "
 `;
@@ -61,10 +61,10 @@ exports[`AST captures the six actions of the default host-box ast tool without e
 exports[`AST captures the six actions of the default host-box ast tool without executing the engine: symbol body 1`] = `
 "
                                                                                 
- <success>✓︎</success> src/a.ts:1  greet                                                            
- function greet(user: string) {                                                 
-   return user;                                                                 
- }                                                                              
+ <success>✓︎</success>  src/a.ts:1  greet                                                           
+    function greet(user: string) {                                              
+      return user;                                                              
+    }                                                                           
                                                                                 
  <success>──────────────────────────────────────────────────────────────────────────────</success> 
                                                                                 "
@@ -80,10 +80,10 @@ exports[`AST captures the six actions of the default host-box ast tool without e
 exports[`AST captures the six actions of the default host-box ast tool without executing the engine: enclosing body 1`] = `
 "
                                                                                 
- <success>✓︎</success> src/a.ts:1  greet                                                            
- function greet(user: string) {                                                 
-   return user;                                                                 
- }                                                                              
+ <success>✓︎</success>  src/a.ts:1  greet                                                           
+    function greet(user: string) {                                              
+      return user;                                                              
+    }                                                                           
  <success>──────────────────────────────────────────────────────────────────────────────</success> 
                                                                                 "
 `;
@@ -98,8 +98,8 @@ exports[`AST captures the six actions of the default host-box ast tool without e
 exports[`AST captures the six actions of the default host-box ast tool without executing the engine: symbols body 1`] = `
 "
                                                                                 
- <success>✓︎</success> src/a.ts  (3)                                                                
- src/b.ts  (1)                                                                  
+ <success>✓︎</success>  src/a.ts  (3)                                                               
+    src/b.ts  (1)                                                               
  <success>──────────────────────────────────────────────────────────────────────────────</success> 
                                                                                 "
 `;
@@ -114,7 +114,7 @@ exports[`AST captures the six actions of the default host-box ast tool without e
 exports[`AST captures the six actions of the default host-box ast tool without executing the engine: empty 1`] = `
 "
                                                                                 
- <success>✓︎</success> No matches in 2 file(s).                                                     
+ <success>✓︎</success>  No matches in 2 file(s).                                                    
  <success>──────────────────────────────────────────────────────────────────────────────</success> 
                                                                                 "
 `;
@@ -122,7 +122,7 @@ exports[`AST captures the six actions of the default host-box ast tool without e
 exports[`AST captures the six actions of the default host-box ast tool without executing the engine: context error 1`] = `
 "
                                                                                 
- <error>✗︎</error> Cannot read src/a.ts.                                                        
+ <error>✗︎</error>  Cannot read src/a.ts.                                                       
  <error>──────────────────────────────────────────────────────────────────────────────</error> 
                                                                                 "
 `;
@@ -130,7 +130,7 @@ exports[`AST captures the six actions of the default host-box ast tool without e
 exports[`AST captures the six actions of the default host-box ast tool without executing the engine: detail error 1`] = `
 "
                                                                                 
- <error>✗︎</error> ast-grep engine unavailable                                                  
+ <error>✗︎</error>  ast-grep engine unavailable                                                 
  <error>──────────────────────────────────────────────────────────────────────────────</error> 
                                                                                 "
 `;
@@ -138,14 +138,14 @@ exports[`AST captures the six actions of the default host-box ast tool without e
 exports[`AST captures the six actions of the default host-box ast tool without executing the engine: partial 1`] = `
 "
                                                                                 
- <success>✓︎</success> src/a.ts:12:3  greet(user)                                                   
+ <success>✓︎</success>  src/a.ts:12:3  greet(user)                                                  
                                                                                 "
 `;
 
 exports[`AST captures the six actions of the default host-box ast tool without executing the engine: no details 1`] = `
 "
                                                                                 
- <success>✓︎</success> No matches.                                                                  
+ <success>✓︎</success>  No matches.                                                                 
  <success>──────────────────────────────────────────────────────────────────────────────</success> 
                                                                                 "
 `;

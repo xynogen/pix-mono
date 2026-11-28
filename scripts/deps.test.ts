@@ -275,6 +275,27 @@ describe("feature package shape", () => {
 		});
 		expect(violations).toEqual([]);
 	});
+
+	test("tool bodies take their indent from pix-pretty, never a local copy", () => {
+		// BODY_PAD is the body column itself; only pix-pretty's body helpers may place it.
+		// A plugin builds plain rows and hands them to bodyText/bodyBlock/bodyRows/glyphBody.
+		const LOCAL = [
+			[/\bBODY_PAD\b/, "uses BODY_PAD; use bodyLine/bodyText/bodyBlock/bodyRows"],
+			[/^const (BODY|HANG|BODY_INDENT) = /m, "defines its own body indent"],
+			[/^function (bodyBlock|bodyText|bodyLine)\b/m, "redefines a pix-pretty body helper"],
+		] as const;
+		const violations = pkgs
+			.filter(({ dir }) => dir !== "pix-pretty")
+			.flatMap(({ dir }) =>
+				sourceFiles(join(packagesDir, dir, "src")).flatMap((file) => {
+					const source = readFileSync(file, "utf8");
+					return LOCAL.filter(([re]) => re.test(source)).map(
+						([, why]) => `${file.slice(packagesDir.length + 1)}: ${why}`,
+					);
+				}),
+			);
+		expect(violations).toEqual([]);
+	});
 });
 
 describe("dependency hygiene", () => {

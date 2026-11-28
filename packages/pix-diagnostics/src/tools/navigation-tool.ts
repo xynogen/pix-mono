@@ -13,7 +13,7 @@
 
 import { relative, resolve } from "node:path";
 import { StringEnum } from "@xynogen/pix-data/ai";
-import { frameToolResult } from "@xynogen/pix-pretty/frame";
+import { frameToolResult, glyphBody } from "@xynogen/pix-pretty/frame";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import { hideCollapsedToolCall, renderRow, renderTitle } from "@xynogen/pix-pretty/render-row";
 import { Text, type Theme } from "@xynogen/pix-pretty/tui";
@@ -149,7 +149,7 @@ export function navigationTool(deps: NavigationToolDeps) {
 			const isError = context.isError || details?.outcome === "error";
 			const glyph = isError ? icon("status.error") : icon("status.done");
 			const role = isError ? "error" : "success";
-			const body = new Text(`${t.fg(role, glyph)} ${text}`, 0, 0);
+			const body = glyphBody(t.fg(role, glyph), text);
 			if (options.isPartial) return body;
 			if (!details) return frameToolResult(body, theme, isError);
 			if (tickCollapse("lsp", context.state as CollapseState, context.invalidate, context.expanded))

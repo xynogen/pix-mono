@@ -11,9 +11,9 @@ exports[`shared shell completed, error, partial, collapsed and expanded captures
 
 exports[`shared shell completed, error, partial, collapsed and expanded captures: error 1`] = `
 [
-  "<error>one                                                                             </error>",
-  "                                                                                ",
-  "two                                                                             ",
+  "   <error>one                                                                          </error>",
+  "<error>                                                                                </error>",
+  "   <error>two</error>                                                                          ",
   "<error>────────────────────────────────────────────────────────────────────────────────</error>",
 ]
 `;
@@ -44,8 +44,8 @@ exports[`shared shell completed, error, partial, collapsed and expanded captures
 exports[`shared shell completed, error, partial, collapsed and expanded captures: generic 1`] = `
 [
   "   <dim>one                                                                          </dim>",
-  "                                                                                ",
-  "two                                                                             ",
+  "<dim>                                                                                </dim>",
+  "   <dim>two</dim>                                                                          ",
   "<success>────────────────────────────────────────────────────────────────────────────────</success>",
 ]
 `;

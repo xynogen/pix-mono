@@ -100,7 +100,7 @@ function bottomRule(width: number, theme: CodeFrameTheme): string {
 	return theme.fg("borderMuted", "─".repeat(width));
 }
 
-function bodyLine(line: string, width: number, layoutIndent: number): string {
+function codeCell(line: string, width: number, layoutIndent: number): string {
 	// Code column only; the caller prepends the same numbered gutter as the
 	// file-content renderer.
 	return truncateToWidth(stripLayoutWhitespace(line, layoutIndent), width, "…");
@@ -148,7 +148,7 @@ export function renderCodeFences(
 		if (!isFoldedBlock) {
 			for (let index = start + 1; index < end; index++) {
 				framed.push(
-					`${oscSequences(out[index] ?? "")}${lineGutter(index - start, numberWidth)}${bodyLine(out[index] ?? "", codeWidth, bodyIndent)}${RST}`,
+					`${oscSequences(out[index] ?? "")}${lineGutter(index - start, numberWidth)}${codeCell(out[index] ?? "", codeWidth, bodyIndent)}${RST}`,
 				);
 			}
 			framed.push(`${oscSequences(out[end] ?? "")}${bottomRule(frameWidth, theme)}`);

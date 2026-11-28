@@ -1,11 +1,11 @@
 /** render.ts — the `read_env` result card. */
 
-import { BODY_PAD, expandHint, frameToolResult } from "@xynogen/pix-pretty/frame";
+import { bodyRows, frameToolResult, indented, moreText } from "@xynogen/pix-pretty/frame";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import { renderDimPreview, renderRow } from "@xynogen/pix-pretty/render-row";
 import { getTextContent } from "@xynogen/pix-pretty/result";
 import { pluralize } from "@xynogen/pix-pretty/text";
-import { Text, type ToolRenderResultOptions } from "@xynogen/pix-pretty/tui";
+import type { ToolRenderResultOptions } from "@xynogen/pix-pretty/tui";
 import type { RenderContextLike, ThemeLike, ToolResultLike } from "@xynogen/pix-pretty/types";
 import { type CollapseState, tickCollapse } from "@xynogen/pix-runtime/collapse";
 
@@ -19,8 +19,8 @@ export interface ReadEnvDetails {
 	types?: Record<string, "boolean" | "int" | "float" | "string">;
 }
 
-/** Body rows under the header: the typed name list (info), hidden names (read), or the text. */
-function bodyRows(
+/** Body parts: the typed name list (info), hidden names (read), or the text; then the file. */
+function bodyParts(
 	result: ToolResultLike,
 	details: ReadEnvDetails | undefined,
 	names: string[],
@@ -28,34 +28,32 @@ function bodyRows(
 	expanded: boolean,
 	theme: ThemeLike,
 	renderCtx: RenderContextLike,
-): string[] {
-	const rows: string[] = [];
+) {
 	const entries = Object.entries(details?.types ?? {});
-	if (entries.length) {
-		const shown = expanded ? entries : entries.slice(0, 12);
-		for (const [name, type] of shown)
-			rows.push(
-				`${BODY_PAD}${icon(`data.${type}`)} ${theme.fg("accent", name)}${theme.fg("muted", ` · ${type}`)}`,
-			);
-		if (entries.length > shown.length)
-			rows.push(
-				`${BODY_PAD}${theme.fg("muted", `… ${entries.length - shown.length} more variables `)}${expandHint(theme, renderCtx)}`,
-			);
-	} else if (hiddenRead && names.length) {
-		for (const name of names)
-			rows.push(`${BODY_PAD}${theme.fg("accent", name)}${theme.fg("muted", " · value hidden")}`);
-	} else {
-		const text = getTextContent(result) || "No env variables loaded.";
-		rows.push(
-			renderDimPreview(text, theme, {
-				maxLines: expanded || renderCtx.isError ? Number.MAX_SAFE_INTEGER : 8,
-				ctx: renderCtx,
-			}),
-		);
-	}
-	if (details?.path)
-		rows.push(`${BODY_PAD}${theme.fg("muted", "File · ")}${theme.fg("dim", details.path)}`);
-	return rows;
+	const shown = expanded ? entries : entries.slice(0, 12);
+	const list = entries.length
+		? [
+				...shown.map(
+					([name, type]) =>
+						`${icon(`data.${type}`)} ${theme.fg("accent", name)}${theme.fg("muted", ` · ${type}`)}`,
+				),
+				entries.length > shown.length &&
+					moreText(entries.length - shown.length, "more variable", theme, renderCtx),
+			]
+		: hiddenRead && names.length
+			? names.map((name) => `${theme.fg("accent", name)}${theme.fg("muted", " · value hidden")}`)
+			: [
+					indented(
+						renderDimPreview(getTextContent(result) || "No env variables loaded.", theme, {
+							maxLines: expanded || renderCtx.isError ? Number.MAX_SAFE_INTEGER : 8,
+							ctx: renderCtx,
+						}),
+					),
+				];
+	return [
+		...list,
+		details?.path && `${theme.fg("muted", "File · ")}${theme.fg("dim", details.path)}`,
+	];
 }
 
 export function renderReadEnvResult(
@@ -82,6 +80,11 @@ export function renderReadEnvResult(
 			renderCtx.invalidate,
 			options.expanded,
 		);
+	// A denied/cancelled outcome keeps its warning once the heading is gone.
+	const body = bodyRows(() => [
+		status === "warning" && details?.outcome && theme.fg("warning", details.outcome),
+		...bodyParts(result, details, names, hiddenRead, options.expanded, theme, renderCtx),
+	]);
 	const component = {
 		render(width: number): readonly string[] {
 			// The call row carries the title; the heading only stands in once collapsed hides it.
@@ -96,11 +99,7 @@ export function renderReadEnvResult(
 						width,
 					),
 				];
-			const body = bodyRows(result, details, names, hiddenRead, options.expanded, theme, renderCtx);
-			// A denied/cancelled outcome keeps its warning once the heading is gone.
-			if (status === "warning" && details?.outcome)
-				body.unshift(`${BODY_PAD}${theme.fg("warning", details.outcome)}`);
-			return new Text(body.join("\n"), 0, 0).render(width);
+			return body.render(width);
 		},
 		invalidate() {},
 	};

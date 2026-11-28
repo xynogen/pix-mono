@@ -11,7 +11,7 @@ exports[`W1 capture: registered todo boards and self shell: hidden call 1`] = `[
 exports[`W1 capture: registered todo boards and self shell: empty 1`] = `
 [
   "",
-  "<muted>(no todos)</muted>                                                                      ",
+  "   <muted>(no todos)</muted>                                                                   ",
   "<success>────────────────────────────────────────────────────────────────────────────────</success>",
 ]
 `;
@@ -48,7 +48,7 @@ exports[`W1 capture: registered todo boards and self shell: partial 1`] = `
 exports[`W1 capture: registered todo boards and self shell: error 1`] = `
 [
   "",
-  "No todo with id 99.                                                             ",
+  "   No todo with id 99.                                                          ",
   "<error>────────────────────────────────────────────────────────────────────────────────</error>",
 ]
 `;

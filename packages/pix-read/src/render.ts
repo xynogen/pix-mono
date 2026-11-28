@@ -3,7 +3,7 @@
 import { formatCallTargets } from "@xynogen/pix-pretty/batch";
 import { MAX_PREVIEW_LINES } from "@xynogen/pix-pretty/config";
 import type { ToolContext } from "@xynogen/pix-pretty/context";
-import { BODY_PAD, fadeRulePaint, ruleFrame } from "@xynogen/pix-pretty/frame";
+import { bodyText, fadeRulePaint, ruleFrame } from "@xynogen/pix-pretty/frame";
 import { fileIcon } from "@xynogen/pix-pretty/icons";
 import { dotJoin, renderDimPreview, renderToolError } from "@xynogen/pix-pretty/render-row";
 import { renderFileContent } from "@xynogen/pix-pretty/renderers";
@@ -84,7 +84,10 @@ export function renderBatch(
 		renderCtx.state._rbt = undefined;
 		Promise.all(
 			batch.items.map(async (item) => {
-				const header = `${BODY_PAD}${fileIcon(item.filePath, theme)}${theme.fg("dim", item.filePath)}`;
+				const header = bodyText(
+					`${fileIcon(item.filePath, theme)}${theme.fg("dim", item.filePath)}`,
+					theme,
+				);
 				const body =
 					item._type === "readFile"
 						? await renderFileContent(
@@ -104,7 +107,7 @@ export function renderBatch(
 			.then((sections) => {
 				if (renderCtx.state._rbk !== key) return;
 				renderCtx.state._rbt = fillToolBackground(
-					[`${BODY_PAD}${theme.fg("dim", batch.index)}`, ...sections].join("\n\n"),
+					[bodyText(theme.fg("dim", batch.index), theme), ...sections].join("\n\n"),
 				);
 				renderCtx.invalidate();
 			})
@@ -132,7 +135,9 @@ export function renderBatch(
 
 export function renderImage(d: ReadImageDetails, text: TextComponentLike, theme: ThemeLike): void {
 	text.setText(
-		fillToolBackground(`${BODY_PAD}${fileIcon(d.filePath, theme)}${theme.fg("dim", imageMeta(d))}`),
+		fillToolBackground(
+			bodyText(`${fileIcon(d.filePath, theme)}${theme.fg("dim", imageMeta(d))}`, theme),
+		),
 	);
 }
 
@@ -163,7 +168,7 @@ export function renderFile(
 	const paint = fadeRulePaint(theme, "success");
 	const frame = (rows: string[]) =>
 		fillToolBackground((isPartial ? rows : ruleFrame(rows, [], undefined, paint)).join("\n"));
-	const loading = frame([`${BODY_PAD}${theme.fg("muted", "reading…")}`]);
+	const loading = frame([bodyText(theme.fg("muted", "reading…"), theme)]);
 	if (renderCtx.state._rk !== key) {
 		renderCtx.state._rk = key;
 		renderCtx.state._rt = loading;

@@ -52,7 +52,7 @@ exports[`captures registered read pending, completed, expanded and non-text stat
   ],
   "error": [
     "",
-    "<error>ENOENT: sample.ts</error>                                                               ",
+    "   <error>ENOENT: sample.ts</error>                                                            ",
     "<error>────────────────────────────────────────────────────────────────────────────────</error>",
   ],
   "expanded": [
@@ -69,7 +69,7 @@ exports[`captures registered read pending, completed, expanded and non-text stat
   ],
   "expandedError": [
     "",
-    "<error>ENOENT: sample.ts</error>                                                               ",
+    "   <error>ENOENT: sample.ts</error>                                                            ",
     "<error>────────────────────────────────────────────────────────────────────────────────</error>",
   ],
   "expandedPending": [

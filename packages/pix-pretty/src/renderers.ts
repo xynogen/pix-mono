@@ -4,7 +4,7 @@ import { prettySection } from "@xynogen/pix-runtime/sections";
 
 import { FG_DIM, FG_RULE, RST } from "./ansi.ts";
 import { MAX_PREVIEW_LINES } from "./config.ts";
-import { BODY_PAD, type ExpandHintCtx, expandHint, rule } from "./frame.ts";
+import { bodyLine, bodyWidth, type ExpandHintCtx, expandHint, rule } from "./frame.ts";
 import { hlBlock } from "./highlight.ts";
 import { dirIcon, fileColor, fileIcon } from "./icons.ts";
 import { lang } from "./lang.ts";
@@ -73,11 +73,13 @@ export async function renderFileContent(
 
 	out.push(rule(tw));
 	if (total > maxLines) {
-		const more = `${BODY_PAD}… ${pluralize(total - maxLines, "more line")} (${total} total) `;
+		const more = `… ${pluralize(total - maxLines, "more line")} (${total} total) `;
 		out.push(
-			theme
-				? `${theme.fg("muted", more)}${expandHint(theme, options.ctx)}`
-				: `${FG_DIM}${more}${RST}`,
+			bodyLine(
+				theme
+					? `${theme.fg("muted", more)}${expandHint(theme, options.ctx)}`
+					: `${FG_DIM}${more}${RST}`,
+			),
 		);
 	}
 	return out.join("\n");
@@ -108,16 +110,21 @@ export function renderBashOutput(
 	return { summary: codeStr, body };
 }
 
-/** Render ls output using the configured style (grid or tree). */
+/** Render ls output using the configured style (grid or tree), in the body column. */
 export function renderTree(
 	text: string,
 	basePath: string,
 	theme?: FgTheme,
 	ctx?: ExpandHintCtx,
 ): string {
-	return config(prettySection).lsStyle === "tree"
-		? renderLsTree(text, basePath, theme, ctx)
-		: renderLsGrid(text, basePath, theme, ctx);
+	const out =
+		config(prettySection).lsStyle === "tree"
+			? renderLsTree(text, basePath, theme, ctx)
+			: renderLsGrid(text, basePath, theme, ctx);
+	return out
+		.split("\n")
+		.map((row) => bodyLine(row))
+		.join("\n");
 }
 
 /** Vertical tree view with connectors and icons. */
@@ -199,8 +206,8 @@ function renderLsGrid(
 		cellWidths.push(visibleWidth(cell));
 	}
 
-	// Layout into columns that fit the terminal width
-	const tw = terminalWidth();
+	// Layout into columns that fit the terminal width, minus the body indent renderTree adds.
+	const tw = bodyWidth();
 	const GAP = 3; // spaces between columns
 	const rows = layoutGrid(cells, cellWidths, tw, GAP);
 

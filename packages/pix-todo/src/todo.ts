@@ -9,7 +9,7 @@
  * checklist is seeded by the model via the tool's `set` action.
  */
 
-import { frameToolResult } from "@xynogen/pix-pretty/frame";
+import { bodyText, frameToolResult } from "@xynogen/pix-pretty/frame";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import { dotJoin, renderCall, renderRow } from "@xynogen/pix-pretty/render-row";
 import { getTextContent } from "@xynogen/pix-pretty/result";
@@ -110,7 +110,8 @@ function cell(text: string, w: number): string {
  * (see pix-sec design doc).
  */
 export function renderTodoLines(items: TodoItem[], theme: TodoTheme): string {
-	if (!items.length) return theme.fg("muted", "(no todos)");
+	// The placeholder sits in the body column; the board itself is a full-width table.
+	if (!items.length) return bodyText(theme.fg("muted", "(no todos)"), theme);
 
 	const cols = KANBAN_LANES.map((lane) => {
 		const laneItems = items.filter((t) => t.status === lane.status);
@@ -285,7 +286,7 @@ function renderTodoResult(
 	const isPartial = options.isPartial === true;
 	const state = context.state as CollapseState;
 	if (context.isError || details?.outcome === "error" || !details) {
-		const component = new Text(resultText, 0, 0);
+		const component = new Text(bodyText(resultText, theme), 0, 0);
 		if (isPartial) return component;
 		const isError = context.isError || details?.outcome === "error";
 		if (tickCollapse("todo", state, context.invalidate, options.expanded)) {

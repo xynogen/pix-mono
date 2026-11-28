@@ -12,7 +12,7 @@
  */
 
 import { dirname, isAbsolute, join, relative, resolve, win32 } from "node:path";
-import { frameToolResult, moreLines } from "@xynogen/pix-pretty/frame";
+import { bodyText, frameToolResult, moreLines } from "@xynogen/pix-pretty/frame";
 import {
 	dotJoin,
 	hideCollapsedToolCall,
@@ -748,10 +748,15 @@ function registerSkillLoader(pi: ExtensionAPI): void {
 					return component;
 				}
 				if (details.mode === "search" && details.results) {
-					component.setText(formatRemoteSkillSearchSummary(details.query, details.results, theme));
+					component.setText(
+						bodyText(formatRemoteSkillSearchSummary(details.query, details.results, theme), theme),
+					);
 					return options.isPartial ? component : frameToolResult(component, theme, false);
 				}
-				const body = formatSkillSummary(formatExpandedSkillResult(details, text ?? ""), theme);
+				const body = bodyText(
+					formatSkillSummary(formatExpandedSkillResult(details, text ?? ""), theme),
+					theme,
+				);
 				// Long skill bodies collapse to a fading preview; ctrl+o shows the full text.
 				component.setText(
 					options.expanded
@@ -760,7 +765,7 @@ function registerSkillLoader(pi: ExtensionAPI): void {
 				);
 				return options.isPartial ? component : frameToolResult(component, theme, false);
 			}
-			component.setText(formatSkillSummary(text ?? "", theme));
+			component.setText(bodyText(formatSkillSummary(text ?? "", theme), theme));
 			return options.isPartial
 				? component
 				: frameToolResult(component, theme, renderCtx.isError === true);

@@ -2,7 +2,7 @@
 
 import { resolveBaseBackground } from "@xynogen/pix-pretty/ansi";
 import { commandPreview } from "@xynogen/pix-pretty/command-preview";
-import { BODY_PAD, frameToolResult, reuseText } from "@xynogen/pix-pretty/frame";
+import { bodyText, frameToolResult, reuseText } from "@xynogen/pix-pretty/frame";
 import {
 	hideCollapsedToolCall,
 	renderTitle,
@@ -65,7 +65,7 @@ export function renderSudoResult(
 			text.setText(renderToolError(getTextContent(result) || "Error", theme));
 		} else {
 			text.setText(
-				fillToolBackground(`${BODY_PAD}${theme.fg("muted", getTextContent(result) || "done")}`),
+				fillToolBackground(bodyText(theme.fg("muted", getTextContent(result) || "done"), theme)),
 			);
 		}
 		return isPartial ? text : frameToolResult(text, theme, renderCtx.isError);

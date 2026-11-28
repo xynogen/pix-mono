@@ -330,7 +330,7 @@ describe("registerAsk", () => {
 				{ expanded: true, state, invalidate: () => {}, isError: false },
 			)
 			.render(40);
-		expect(expanded[0]?.trimEnd()).toBe("1: REST");
+		expect(expanded[0]?.trimEnd()).toBe("   1: REST");
 		expect(expanded.at(-1)).toBe("─".repeat(40));
 
 		const partial = tool
@@ -369,7 +369,19 @@ describe("registerAsk", () => {
 				{ expanded: true, state: {}, invalidate: () => {}, isError: true },
 			)
 			.render(40);
-		expect(error[0]?.trimEnd()).toBe("At least one question is required.");
+		// The error starts in the body column. Rows past the first come from re-wrapping at 40
+		// columns, narrower than the terminal width bodyText wraps at; the text stays whole.
+		const expectErrorBody = (rows: readonly string[]) => {
+			const body = rows.slice(0, -1).map((row) => row.trimEnd());
+			expect(body[0]).toMatch(/^ {3}\[error\]At least/);
+			expect(
+				body
+					.map((row) => row.trim())
+					.join(" ")
+					.replace(/\[\/?error\]/g, ""),
+			).toBe("At least one question is required.");
+		};
+		expectErrorBody(error);
 		expect(error.at(-1)).toBe(`[error]${"─".repeat(40)}[/error]`);
 
 		const completed = tool
@@ -380,7 +392,7 @@ describe("registerAsk", () => {
 				{ expanded: false, state: {}, invalidate: () => {}, isError: true },
 			)
 			.render(40);
-		expect(completed[0]?.trimEnd()).toBe("At least one question is required.");
+		expectErrorBody(completed);
 		expect(completed.at(-1)).toBe(`[error]${"─".repeat(40)}[/error]`);
 
 		const fixture = await withUiFixture();

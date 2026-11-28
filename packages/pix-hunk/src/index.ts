@@ -1,4 +1,4 @@
-import { frameToolResult } from "@xynogen/pix-pretty/frame";
+import { bodyText, frameToolResult } from "@xynogen/pix-pretty/frame";
 import { dotJoin, renderCall, renderRow } from "@xynogen/pix-pretty/render-row";
 import { reportToolStatus, type ToolStatusUI } from "@xynogen/pix-pretty/tool-status";
 import { Text } from "@xynogen/pix-pretty/tui";
@@ -437,7 +437,7 @@ function renderExpanded(details: HunkResultDetails, theme: HunkTheme): string {
 	const errors = details.results
 		.filter((result) => !result.ok)
 		.map((result) => theme.fg("error", `${result.action}: ${result.error ?? "failed"}`));
-	return [summary, ...errors].join("\n");
+	return bodyText([summary, ...errors].join("\n"), theme);
 }
 
 export default function registerHunk(pi: ExtensionAPI, runner: HunkRunner = runHunk): void {
@@ -480,7 +480,10 @@ function register(pi: ExtensionAPI, runner: HunkRunner = runHunk): void {
 			const details = result.details as HunkResultDetails | undefined;
 			if (!details) {
 				text.setText(
-					result.content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n"),
+					bodyText(
+						result.content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n"),
+						theme,
+					),
 				);
 				return options.isPartial ? text : frameToolResult(text, theme, context.isError);
 			}

@@ -1,4 +1,4 @@
-import { frameToolResult } from "@xynogen/pix-pretty/frame";
+import { bodyText, frameToolResult } from "@xynogen/pix-pretty/frame";
 import { createOverlayLifecycle } from "@xynogen/pix-pretty/overlay-lifecycle";
 import {
 	dotJoin,
@@ -167,7 +167,7 @@ export default function registerAsk(pi: ExtensionAPI): void {
 						);
 						return text;
 					}
-					text.setText(error || "Error");
+					text.setText(bodyText(theme.fg("error", error || "Error"), theme));
 					return frameToolResult(text, theme, true);
 				}
 				if (!details?.answers?.length) {
@@ -202,7 +202,7 @@ export default function registerAsk(pi: ExtensionAPI): void {
 					(a, i) =>
 						`${theme.fg("muted", `${a.questionIndex + 1}:`)} ${theme.fg("success", values[i] ?? "")}`,
 				);
-				text.setText(lines.join("\n"));
+				text.setText(bodyText(lines.join("\n"), theme));
 				return frameToolResult(text, theme, false);
 			},
 		});

@@ -52,7 +52,7 @@ exports[`edit captures anchored/exact calls, pending/completed diffs and result 
 
 exports[`edit captures anchored/exact calls, pending/completed diffs and result states: error expanded 1`] = `
 "
-<error>Stale anchor: 12#ABC. Read the file again.</error>                                      
+   <error>Stale anchor: 12#ABC. Read the file again.</error>                                   
 <error>────────────────────────────────────────────────────────────────────────────────</error>"
 `;
 
@@ -63,7 +63,7 @@ exports[`edit captures anchored/exact calls, pending/completed diffs and result 
 
 exports[`edit captures anchored/exact calls, pending/completed diffs and result states: error partial 1`] = `
 "
-<error>Stale anchor: 12#ABC. Read the file again.</error>                                      "
+   <error>Stale anchor: 12#ABC. Read the file again.</error>                                   "
 `;
 
 exports[`edit captures anchored/exact calls, pending/completed diffs and result states: fallback 1`] = `

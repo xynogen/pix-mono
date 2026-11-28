@@ -11,10 +11,10 @@
  * custom ENTRY (no model context). Both render through `nudgeCard`.
  */
 
-import { bodyLine } from "@xynogen/pix-pretty/frame";
+import { bodyBlock } from "@xynogen/pix-pretty/frame";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import { clickToggle, padIcon } from "@xynogen/pix-pretty/render-row";
-import { Text, wrapTextWithAnsi } from "@xynogen/pix-pretty/tui";
+import { Text } from "@xynogen/pix-pretty/tui";
 import type { ExtensionAPI } from "@xynogen/pix-runtime/host";
 
 export const NUDGE_ENTRY = "pix-nudge";
@@ -45,19 +45,13 @@ export function nudgeRow(card: Pick<NudgeCard, "kind" | "summary">, theme: CardT
 		.join(" ");
 }
 
-/** Collapsed: one row. Expanded: plus pix-pretty `bodyLine` body rows. */
+/** Collapsed: one row. Expanded: plus the dim body in the pix-pretty body column. */
 export function nudgeCard(card: NudgeCard, expanded: boolean, theme: CardTheme) {
 	const head = new Text(nudgeRow(card, theme), 0, 0);
 	if (!expanded) return head;
+	const body = bodyBlock(theme.fg("dim", card.body));
 	return {
-		// ponytail: 3 = pi-tui width of BODY_PAD (one tab). Wrap first so every row keeps the indent.
-		render: (width: number): string[] => [
-			...head.render(width),
-			...card.body
-				.split("\n")
-				.flatMap((line) => wrapTextWithAnsi(line, Math.max(10, width - 3)))
-				.map((line) => bodyLine(line, theme, (s) => theme.fg("dim", s))),
-		],
+		render: (width: number): string[] => [...head.render(width), ...body.render(width)],
 		invalidate: () => head.invalidate(),
 	};
 }

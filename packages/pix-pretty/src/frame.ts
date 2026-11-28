@@ -1,4 +1,11 @@
-import { type Color, type Component, mixColors, Text, visibleWidth } from "@earendil-works/pi-tui";
+import {
+	type Color,
+	type Component,
+	mixColors,
+	Text,
+	visibleWidth,
+	wrapTextWithAnsi,
+} from "@earendil-works/pi-tui";
 import { FG_RULE, hasAnsi, RST } from "./ansi.ts";
 import { MAX_PREVIEW_LINES } from "./config.ts";
 import { fadeRowsOf, pluralize } from "./text.ts";
@@ -96,22 +103,139 @@ export function sectionRule(line: string, theme: MutedTheme, width: number): str
 }
 
 /**
- * Body indent: one tab. pi-tui renders `\t` as 3 cells, the title column after
- * the 2-cell status icon + space.
+ * The tool-result body column: 3 cells, the title column after the 2-cell status icon and a
+ * space. Spaces, not a tab, so `Text` rows and raw component rows land in the same column.
+ * Plugins never interpolate it: use `bodyLine`, `bodyText`, `bodyBlock`, `bodyRows`,
+ * `glyphBody` or `bodyColumn` (`scripts/deps.test.ts` enforces this).
  */
-export const BODY_PAD = "\t";
+export const BODY_PAD = "   ";
+
+/** Room for content in the body column of a terminal-wide card. */
+export const bodyWidth = (): number => Math.max(1, terminalWidth() - BODY_PAD.length);
 
 /**
- * One tool-result body line, aligned under the tool title. An `=== label ===` line
- * becomes a full-width section rule. Other lines go through `paint`.
+ * One tool-result body line, aligned under the tool title. With a theme, an `=== label ===`
+ * line becomes a full-width section rule; without one the line is kept as is. Other lines go
+ * through `paint`. Does not wrap: use it for rows that map 1:1 to source lines (fading
+ * previews, pre-styled renderer rows); otherwise use `bodyText`.
  */
 export function bodyLine(
 	line: string,
-	theme: MutedTheme,
+	theme?: MutedTheme,
 	paint: (line: string) => string = (s) => s,
 ): string {
-	// ponytail: 3 = pi-tui tab width. Use visibleWidth if BODY_PAD stops being one tab.
-	return `${BODY_PAD}${sectionRule(line, theme, terminalWidth() - 3) ?? paint(line)}`;
+	const rule = theme && sectionRule(line, theme, bodyWidth());
+	return `${BODY_PAD}${rule ?? paint(line)}`;
+}
+
+/** Leading escape codes, then the row's own indent. */
+const LEAD = /^((?:\x1b\[[0-9;]*m)*)([ \t]*)/;
+
+/**
+ * How far continuation rows hang past a line's own indent: a fixed count, or a function of
+ * that indent's width (e.g. `(indent) => (indent ? 2 : 0)` hangs only nested lines).
+ */
+export type Hang = number | ((indent: number) => number);
+
+/**
+ * Wrap `text` to `width`. Each row keeps its own leading indent, so a nested row never
+ * wraps back to column 0; continuation rows hang `hang` cells deeper. A color opened on one
+ * line carries to the next (`theme.fg("error", "a\nb")` paints both rows).
+ */
+export function wrapUnderIndent(text: string, width: number, hang: Hang = 0): string[] {
+	// An unbounded width splits on `\n` only; pi-tui re-opens the active codes on each line.
+	return wrapTextWithAnsi(text, Number.MAX_SAFE_INTEGER).flatMap((line) => {
+		const [, codes = "", pad = ""] = LEAD.exec(line) ?? [];
+		const rest = codes + line.slice(codes.length + pad.length);
+		const indent = visibleWidth(pad);
+		const deeper = pad + " ".repeat(typeof hang === "number" ? hang : hang(indent));
+		const room = Math.max(10, width - visibleWidth(deeper));
+		return wrapTextWithAnsi(rest, room).map((row, i) => (i === 0 ? pad : deeper) + row);
+	});
+}
+
+/**
+ * A whole tool-result body as a string, for `Text` components: every row in the body column,
+ * wrapped at terminal width under its own indent. A narrower render width re-wraps without
+ * the indent; for a body whose card can be narrower than the terminal use `bodyBlock`.
+ */
+export function bodyText(text: string, theme: MutedTheme, hang: Hang = 0): string {
+	return wrapUnderIndent(text, bodyWidth(), hang)
+		.map((row) => (visibleWidth(row) ? bodyLine(row, theme) : row))
+		.join("\n");
+}
+
+type BodyComponent = { render(width: number): string[]; invalidate(): void };
+
+/**
+ * Indent a component into the body column: it renders at the width minus the indent, and
+ * every row it returns is indented. Its own wrapping or clipping stays in the column.
+ */
+export function bodyColumn(inner: {
+	render(width: number): readonly string[];
+	invalidate(): void;
+}): BodyComponent {
+	return {
+		render: (width) =>
+			inner.render(Math.max(1, width - BODY_PAD.length)).map((row) => BODY_PAD + row),
+		invalidate: () => inner.invalidate(),
+	};
+}
+
+/**
+ * A whole tool-result body as a component: like `bodyText`, but it wraps at the render width,
+ * so it holds at any card width. `hang` indents continuation rows.
+ */
+export function bodyBlock(text: string, hang: Hang = 0): BodyComponent {
+	return bodyRows(() => [text], hang);
+}
+
+/**
+ * A body built at render time from parts: plain content (put in the body column) or an
+ * already-indented `Body` (a `renderDimPreview`, a nested block). Nothing is indented twice
+ * and nothing wraps back to column 0. `build` gets the body width (the card width minus the
+ * body indent), the room a plain part has.
+ */
+export function bodyRows(
+	build: (bodyWidth: number) => readonly (string | Body | false | null | undefined)[],
+	hang: Hang = 0,
+): BodyComponent {
+	return {
+		render: (width) =>
+			build(Math.max(1, width - BODY_PAD.length))
+				.flatMap((part) => {
+					if (!part && part !== "") return [];
+					// An indented part already sits in the column: re-wrap it under its own indent.
+					if (typeof part !== "string") return wrapUnderIndent(part.text, width, hang);
+					return wrapUnderIndent(part, width - BODY_PAD.length, hang).map((row) =>
+						visibleWidth(row) ? BODY_PAD + row : row,
+					);
+				})
+				// Full-width rows, like `Text`, so the card background fills the line.
+				.map((row) => row + " ".repeat(Math.max(0, width - visibleWidth(row)))),
+		invalidate() {},
+	};
+}
+
+/** Content that already sits in the body column, so `bodyRows` keeps it as is. */
+export type Body = { readonly text: string };
+
+/** Mark text that already carries the body indent (e.g. a `renderDimPreview`). */
+export const indented = (text: string): Body => ({ text });
+
+/**
+ * A body led by a status glyph: the glyph (padded to 2 cells) and a space take the first
+ * row's indent; every other row sits in the body column under it. `glyph` is painted.
+ */
+export function glyphBody(glyph: string, text: string): BodyComponent {
+	const lead = `${glyph}${" ".repeat(Math.max(1, BODY_PAD.length - visibleWidth(glyph)))}`;
+	return {
+		render: (width) =>
+			wrapUnderIndent(text, width - BODY_PAD.length).map(
+				(row, i) => (i === 0 ? lead : BODY_PAD) + row,
+			),
+		invalidate() {},
+	};
 }
 
 /** Renderer context slice that knows the user's expand key (Pi's `ToolRenderContext`). */
@@ -132,11 +256,24 @@ export function expandHint(theme: MutedTheme, ctx?: ExpandHintCtx): string {
 }
 
 /**
- * Muted `… N more lines (ctrl+o to expand)` footer for a truncated tool-result body.
- * Pass the renderer context so the hint shows the user's own expand key.
+ * Muted `… N more <noun>s (ctrl+o to expand)` footer text for a truncated body. Unindented:
+ * put it in the body with the rest of the content. `noun` carries its own qualifier
+ * (`"more line"`, `"earlier line"`). Pass the renderer context so the hint shows the user's
+ * own expand key.
  */
+export function moreText(
+	count: number,
+	noun: string,
+	theme: MutedTheme,
+	ctx?: ExpandHintCtx,
+	plural?: string,
+): string {
+	return `${theme.fg("muted", `… ${pluralize(count, noun, plural)} `)}${expandHint(theme, ctx)}`;
+}
+
+/** `moreText` for lines, as a finished body row (for row-by-row previews). */
 export function moreLines(count: number, theme: MutedTheme, ctx?: ExpandHintCtx): string {
-	return `${BODY_PAD}${theme.fg("muted", `… ${pluralize(count, "more line")} `)}${expandHint(theme, ctx)}`;
+	return `${BODY_PAD}${moreText(count, "more line", theme, ctx)}`;
 }
 
 /** Decorate completed tool output with status-colored default chrome. */

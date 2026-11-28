@@ -116,7 +116,7 @@ test("reuses a framed custom component and updates its body", () => {
 		lastComponent: previous,
 	});
 	expect(unframeToolResult(reused)).toBe(inner);
-	expect(inner.value).toBe("plain");
+	expect(inner.value).toBe("   plain");
 });
 
 test("reuses Text for wrapping previews and uses Text for expansion", () => {
@@ -125,7 +125,7 @@ test("reuses Text for wrapping previews and uses Text for expansion", () => {
 	const context = { state: {}, expanded: false, invalidate: () => {}, lastComponent: previous };
 	const preview = renderResult(result("plain"), options, theme, context);
 	expect(unframeToolResult(preview)).toBe(unframeToolResult(previous));
-	expect(preview.render?.(80)[0]).toMatch(/^plain +$/);
+	expect(preview.render?.(80)[0]).toMatch(/^ {3}plain +$/);
 	const expanded = renderResult(result("plain"), { ...options, expanded: true }, theme, context);
 	expect(unframeToolResult(expanded)).toBeInstanceOf(Text);
 });

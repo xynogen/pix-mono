@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { type Color, colorToRgb, rgbColor, Text } from "@earendil-works/pi-tui";
+import { type Color, colorToRgb, rgbColor, Text, visibleWidth } from "@earendil-works/pi-tui";
 import {
 	BODY_PAD,
 	bodyLine,
@@ -228,8 +228,8 @@ describe("bodyLine / moreLines", () => {
 
 	it("turns a section line into a full-width muted rule", () => {
 		const visible = bodyLine("=== x ===", tag).replace(/<\/?[a-z]+>/g, "");
-		expect(visible).toMatch(/^\t─{4} x ─+$/);
-		expect([...visible].length).toBe(terminalWidth() - 2); // 1 tab char = 3 cells
+		expect(visible.startsWith(`${BODY_PAD}──── x ─`)).toBe(true);
+		expect(visibleWidth(visible)).toBe(terminalWidth());
 	});
 
 	it("writes an aligned muted overflow footer with the expand hint", () => {

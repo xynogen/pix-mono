@@ -1,5 +1,12 @@
 import { MAX_PREVIEW_LINES } from "@xynogen/pix-pretty/config";
-import { BODY_PAD, expandHint, frameToolResult } from "@xynogen/pix-pretty/frame";
+import {
+	bodyColumn,
+	bodyText,
+	expandHint,
+	frameToolResult,
+	moreText,
+	wrapUnderIndent,
+} from "@xynogen/pix-pretty/frame";
 import { hlBlock } from "@xynogen/pix-pretty/highlight";
 import { renderCollapsed, renderDimPreview, renderTitle } from "@xynogen/pix-pretty/render-row";
 import { type FadeTheme, fadeRowsOf, pluralize } from "@xynogen/pix-pretty/text";
@@ -489,29 +496,27 @@ function renderManagementResult(
 						? "error"
 						: "warning";
 			rows.push(
-				`${BODY_PAD}${theme.fg("accent", server.name)}${theme.fg("muted", " · ")}${theme.fg(role, server.status)}${typeof server.toolCount === "number" ? theme.fg("muted", ` · ${pluralize(server.toolCount, "tool")}`) : ""}`,
+				`${theme.fg("accent", server.name)}${theme.fg("muted", " · ")}${theme.fg(role, server.status)}${typeof server.toolCount === "number" ? theme.fg("muted", ` · ${pluralize(server.toolCount, "tool")}`) : ""}`,
 			);
 		}
 	} else if (d.mode === "search") {
 		for (const match of records(d.matches)) {
 			if (typeof match.tool === "string")
 				rows.push(
-					`${BODY_PAD}${theme.fg("accent", match.tool)}${typeof match.server === "string" ? theme.fg("muted", ` · ${match.server}`) : ""}`,
+					`${theme.fg("accent", match.tool)}${typeof match.server === "string" ? theme.fg("muted", ` · ${match.server}`) : ""}`,
 				);
 		}
 	} else if (d.mode === "list" || d.mode === "connect") {
 		if (Array.isArray(d.tools))
-			for (const tool of d.tools)
-				if (typeof tool === "string") rows.push(`${BODY_PAD}${theme.fg("accent", tool)}`);
+			for (const tool of d.tools) if (typeof tool === "string") rows.push(theme.fg("accent", tool));
 	} else if (d.mode === "describe") {
 		const tool = records([d.tool])[0];
-		if (typeof tool?.name === "string") rows.push(`${BODY_PAD}${theme.fg("accent", tool.name)}`);
-		if (typeof tool?.description === "string")
-			rows.push(`${BODY_PAD}${theme.fg("dim", tool.description)}`);
+		if (typeof tool?.name === "string") rows.push(theme.fg("accent", tool.name));
+		if (typeof tool?.description === "string") rows.push(theme.fg("dim", tool.description));
 	}
 	if (typeof d.omitted === "number" && d.omitted > 0)
 		rows.push(
-			`${BODY_PAD}${theme.fg("warning", `${d.omitted} omitted by discovery limit; refine search or raise limit`)}`,
+			theme.fg("warning", `${d.omitted} omitted by discovery limit; refine search or raise limit`),
 		);
 	const collapsed =
 		!options.isPartial &&
@@ -537,32 +542,34 @@ function renderManagementResult(
 				];
 			}
 			// The call row carries the title and target; the body keeps the count and error.
-			const heading = [
-				count && `${BODY_PAD}${theme.fg("muted", count)}`,
-				failed && d.error && `${BODY_PAD}${theme.fg("error", String(d.error))}`,
-			]
-				.filter(Boolean)
-				.map((row) => `${row}\n`)
-				.join("");
+			// Own rows are plain and go into the body column once; dim previews come indented.
+			const own = (lines: (string | false | undefined)[]) =>
+				bodyText(lines.filter(Boolean).join("\n"), theme);
 			const body = result.content.flatMap(blockToLines).join("\n");
 			// Keep schema, auth instructions, diagnostics, and all source text available on expansion.
 			const showSource = options.expanded || failed || !rows.length;
-			const output = showSource
-				? renderDimPreview(body, theme, {
-						maxLines: options.expanded || failed ? Number.MAX_SAFE_INTEGER : 12,
-						ctx: context,
-					})
-				: rows.slice(0, 12).join("\n");
-			const schema =
+			const parts = [
+				own([
+					count && theme.fg("muted", count),
+					failed && !!d.error && theme.fg("error", String(d.error)),
+				]),
+				showSource
+					? renderDimPreview(body, theme, {
+							maxLines: options.expanded || failed ? Number.MAX_SAFE_INTEGER : 12,
+							ctx: context,
+						})
+					: own(rows.slice(0, 12)),
 				d.mode === "describe" && !showSource
-					? `\n${renderDimPreview(body, theme, { maxLines: 12, ctx: context })}`
-					: "";
-			const more =
-				!showSource && rows.length > 12
-					? `\n${BODY_PAD}${theme.fg("muted", `… ${rows.length - 12} more `)}${expandHint(theme, context)}`
-					: "";
-			const hint = !options.expanded && !failed ? `\n${BODY_PAD}${expandHint(theme, context)}` : "";
-			return new Text(`${heading}${output}${schema}${more}${hint}`, 0, 0).render(width);
+					? renderDimPreview(body, theme, { maxLines: 12, ctx: context })
+					: "",
+				own([
+					!showSource && rows.length > 12 && moreText(rows.length - 12, "more row", theme, context),
+					!options.expanded && !failed && expandHint(theme, context),
+				]),
+			];
+			// Re-wrap at the card width under each row's indent: nothing falls back to column 0.
+			const text = parts.filter(Boolean).join("\n");
+			return new Text(wrapUnderIndent(text, width).join("\n"), 0, 0).render(width);
 		},
 		invalidate() {},
 	};
@@ -598,7 +605,7 @@ export function renderMcpToolResult(
 	const display = formatMcpToolResultLines(result, options.expanded || isError);
 	const frame = frameToolResult;
 	const content = (styled: string) =>
-		options.expanded ? new Text(styled, 0, 0) : new ClippedLines(styled);
+		bodyColumn(options.expanded ? new Text(styled, 0, 0) : new ClippedLines(styled));
 	// One footer row, like every pix tool: `… +N more (ctrl+o to expand)`.
 	const more = (footer: string) =>
 		options.expanded

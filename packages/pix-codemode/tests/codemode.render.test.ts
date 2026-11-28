@@ -104,10 +104,11 @@ test("command-result JSON renders raw output and preserves its metadata", () => 
 			const payload = result(JSON.stringify(envelope));
 			const before = JSON.stringify(payload);
 			const lines = capture(renderResult(payload, { ...options, expanded }, theme, context()), 80);
+			// Script output sits in the body column, under the tool title; inner indent is kept.
 			expect(lines.slice(0, 3).map((line) => line.trimEnd())).toEqual([
-				"<toolOutput>first</toolOutput>",
-				"<toolOutput>  second</toolOutput>",
-				'<toolOutput>{"raw":true}</toolOutput>',
+				"   <toolOutput>first</toolOutput>",
+				"     <toolOutput>second</toolOutput>",
+				'   <toolOutput>{"raw":true}</toolOutput>',
 			]);
 			const text = lines.join("\n");
 			expect(text).toContain(`exit ${exit_code}`);

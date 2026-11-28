@@ -12,8 +12,8 @@ exports[`captures actual graph calls, progress, trees and terminal result states
   ],
   "built": [
     "",
-    "<success>●︎</success> Graph built in 2s: 3 files → 8 nodes, 7 links, 2 communities → .pi/pix-graph/ ",
-    "(view: /graph) · parsed 3 · reused 0                                            ",
+    "<success>●︎</success>  Graph built in 2s: 3 files → 8 nodes, 7 links, 2 communities → .pi/pix-graph/",
+    "   (view: /graph) · parsed 3 · reused 0",
     "<success>────────────────────────────────────────────────────────────────────────────────</success>",
   ],
   "collapsed": [
@@ -31,26 +31,26 @@ exports[`captures actual graph calls, progress, trees and terminal result states
   ],
   "empty": [
     "",
-    "<muted>dfs · 0 nodes</muted>                                                                   ",
-    "  <muted>no matching nodes</muted>                                                             ",
+    "   <muted>dfs · 0 nodes</muted>                                                                ",
+    "     <muted>no matching nodes</muted>                                                          ",
     "<success>────────────────────────────────────────────────────────────────────────────────</success>",
   ],
   "error": [
     "",
-    "<error>✗︎</error> <error>Build failed: Operation aborted</error>                                               ",
+    "<error>✗︎</error>  <error>Build failed: Operation aborted</error>",
     "<error>────────────────────────────────────────────────────────────────────────────────</error>",
   ],
   "expanded": [
     "",
-    "<success>●︎</success> Graph built in 2s: 3 files → 8 nodes, 7 links, 2 communities → .pi/pix-graph/ ",
-    "(view: /graph) · parsed 3 · reused 0                                            ",
+    "<success>●︎</success>  Graph built in 2s: 3 files → 8 nodes, 7 links, 2 communities → .pi/pix-graph/",
+    "   (view: /graph) · parsed 3 · reused 0",
     "<success>────────────────────────────────────────────────────────────────────────────────</success>",
   ],
   "fallback": [
     "",
-    "one                                                                             ",
+    "   one                                                                          ",
     "                                                                                ",
-    "two                                                                             ",
+    "   two                                                                          ",
     "<success>────────────────────────────────────────────────────────────────────────────────</success>",
   ],
   "hiddenCall": [],
@@ -72,7 +72,7 @@ exports[`captures actual graph calls, progress, trees and terminal result states
   ],
   "partial": [
     "",
-    "<success>●︎</success> Extracting 3 files…                                                           ",
+    "<success>●︎</success>  Extracting 3 files…",
   ],
   "running": [
     "",
@@ -98,16 +98,16 @@ exports[`captures actual graph calls, progress, trees and terminal result states
   ],
   "tree": [
     "",
-    "<muted>bfs · 4 nodes</muted>                                                                   ",
-    "  <accent>authenticate</accent>  <muted>src/auth.ts</muted>                                                     ",
-    "  <muted>├─ </muted><toolTitle>loadToken</toolTitle> <muted>(calls)</muted>  <muted>src/token.ts</muted>                                            ",
-    "  <muted>│  └─ </muted><toolTitle>cache</toolTitle> <muted>(reads)</muted>                                                           ",
-    "  <muted>└─ </muted><toolTitle>request</toolTitle> <muted>(called by)</muted>                                                        ",
+    "   <muted>bfs · 4 nodes</muted>                                                                ",
+    "     <accent>authenticate</accent>  <muted>src/auth.ts</muted>                                                  ",
+    "     <muted>├─ </muted><toolTitle>loadToken</toolTitle> <muted>(calls)</muted>  <muted>src/token.ts</muted>                                         ",
+    "     <muted>│  └─ </muted><toolTitle>cache</toolTitle> <muted>(reads)</muted>                                                        ",
+    "     <muted>└─ </muted><toolTitle>request</toolTitle> <muted>(called by)</muted>                                                     ",
     "<success>────────────────────────────────────────────────────────────────────────────────</success>",
   ],
   "wide": [
     "",
-    "<success>●︎</success> Graph built in 2s: 3 files → 8 nodes, 7 links, 2 communities → .pi/pix-graph/ (view: /graph) · parsed 3 · reused 0    ",
+    "<success>●︎</success>  Graph built in 2s: 3 files → 8 nodes, 7 links, 2 communities → .pi/pix-graph/ (view: /graph) · parsed 3 · reused 0",
     "<success>────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────</success>",
   ],
 }

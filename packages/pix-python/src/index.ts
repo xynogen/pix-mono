@@ -15,10 +15,10 @@ import { resolveBaseBackground } from "@xynogen/pix-pretty/ansi";
 import { collapsedCommandRow } from "@xynogen/pix-pretty/command-preview";
 import { MAX_PREVIEW_LINES } from "@xynogen/pix-pretty/config";
 import {
-	BODY_PAD,
 	bodyLine,
+	bodyText,
 	frameToolResult,
-	moreLines,
+	moreText,
 	reuseText,
 } from "@xynogen/pix-pretty/frame";
 import {
@@ -138,7 +138,13 @@ function codeCard(
 				code
 					.split("\n")
 					.slice(0, expanded ? undefined : PREVIEW_CODE_LINES)
-					.map((l) => truncateToWidth(`${BODY_PAD}${theme.fg("dim", l)}`, width, "…"));
+					.map((l) =>
+						truncateToWidth(
+							bodyLine(l, theme, (s) => theme.fg("dim", s)),
+							width,
+							"…",
+						),
+					);
 			return [head, ...body];
 		},
 	};
@@ -320,13 +326,15 @@ function register(pi: ExtensionAPI): void {
 				text.setText(
 					rc.isError
 						? renderToolError(msg, theme)
-						: fillToolBackground(`${BODY_PAD}${theme.fg("muted", msg)}`),
+						: fillToolBackground(bodyText(theme.fg("muted", msg), theme)),
 				);
 				return done(rc.isError);
 			}
 
 			if (d.outcome === "running") {
-				text.setText(fillToolBackground(`${BODY_PAD}${theme.fg("muted", getTextContent(result))}`));
+				text.setText(
+					fillToolBackground(bodyText(theme.fg("muted", getTextContent(result)), theme)),
+				);
 				return text;
 			}
 
@@ -352,7 +360,7 @@ function register(pi: ExtensionAPI): void {
 				const msg = getTextContent(result) || "Error";
 				text.setText(
 					d.outcome === "cancelled"
-						? fillToolBackground(`${BODY_PAD}${theme.fg("warning", msg)}`)
+						? fillToolBackground(bodyText(theme.fg("warning", msg), theme))
 						: renderToolError(msg, theme),
 				);
 				return done(rc.isError);
@@ -362,9 +370,11 @@ function register(pi: ExtensionAPI): void {
 			const errRole = ok ? "warning" : "error";
 			const lines = [
 				...(d.stdout ? d.stdout.split("\n").map((l) => bodyLine(l, theme)) : []),
-				...(d.stderr ? d.stderr.split("\n").map((l) => `${BODY_PAD}${theme.fg(errRole, l)}`) : []),
+				...(d.stderr
+					? d.stderr.split("\n").map((l) => bodyLine(l, theme, (s) => theme.fg(errRole, s)))
+					: []),
 			];
-			if (!lines.length) lines.push(`${BODY_PAD}${theme.fg("muted", "(no output)")}`);
+			if (!lines.length) lines.push(bodyLine(theme.fg("muted", "(no output)"), theme));
 			const max = rc.expanded ? lines.length : MAX_PREVIEW_LINES;
 			// Keep the tail: the traceback and the final prints are what matter.
 			const body = lines.slice(-max);
@@ -376,9 +386,12 @@ function register(pi: ExtensionAPI): void {
 				d.interpreter && d.interpreter !== "python3" && d.interpreter,
 			]);
 			const rows = [
-				...(hidden > 0 ? [moreLines(hidden, theme).replace("more", "earlier")] : []),
+				...(hidden > 0 ? [bodyLine(moreText(hidden, "earlier line", theme), theme)] : []),
 				...body,
-				`${BODY_PAD}${theme.fg(ok ? "success" : "error", d.exitCode === null ? "⚡" : ok ? "✓" : "✗")} ${theme.fg("muted", status)}`,
+				bodyLine(
+					`${theme.fg(ok ? "success" : "error", d.exitCode === null ? "⚡" : ok ? "✓" : "✗")} ${theme.fg("muted", status)}`,
+					theme,
+				),
 			];
 			text.setText(fillToolBackground(rows.join("\n")));
 			return done(!ok);

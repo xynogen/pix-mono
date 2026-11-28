@@ -242,7 +242,7 @@ test("captures registered agent, control and utility render states", async () =>
 		)!;
 		const overflowRows = captureRows(overflow, { width: 80, surface: "host-self" });
 		expect(overflowRows).toHaveLength(55);
-		expect(overflowRows[53]?.trimEnd()).toBe("<dim>  line 50  </dim>");
+		expect(overflowRows[53]?.trimEnd()).toBe("   <dim>line 50  </dim>");
 		captures.push(
 			JSON.stringify({
 				label: "agent detail cap",

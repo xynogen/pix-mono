@@ -9,11 +9,11 @@ waiting @80
 <muted>Waiting for user input…</muted>                                                         
 answered @80
 
-<muted>1:</muted> <success>REST</success>                                                                         
+   <muted>1:</muted> <success>REST</success>                                                                      
 <success>────────────────────────────────────────────────────────────────────────────────</success>
 error @80
 
-At least one question is required.                                              
+   <error>At least one question is required.</error>                                           
 <error>────────────────────────────────────────────────────────────────────────────────</error>
 cancelled @80
 

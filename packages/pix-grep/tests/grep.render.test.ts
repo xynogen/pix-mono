@@ -125,7 +125,8 @@ describe("grep UI", () => {
 		const collapsed = await capture(fixture, { isError: true, collapsed: true });
 		const expanded = await capture(fixture, { isError: true, collapsed: true, expanded: true });
 		for (const output of [normal, expanded]) {
-			expect(output.plain[0]).toBe(diagnostic.padEnd(80));
+			// The diagnostic sits in the body column, under the tool title.
+			expect(output.plain[0]).toBe(`   ${diagnostic}`.padEnd(80));
 			expectClose(output.rows, "error");
 		}
 		expect(collapsed.rows).toHaveLength(1);

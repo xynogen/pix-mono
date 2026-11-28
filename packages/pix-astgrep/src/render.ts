@@ -1,6 +1,6 @@
 /** render.ts — the shared `ast` card: call title per action, one result renderer for all actions. */
 
-import { frameToolResult } from "@xynogen/pix-pretty/frame";
+import { frameToolResult, glyphBody } from "@xynogen/pix-pretty/frame";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import { hideCollapsedToolCall, renderRow, renderTitle } from "@xynogen/pix-pretty/render-row";
 import { getTextContent } from "@xynogen/pix-pretty/result";
@@ -41,7 +41,7 @@ export function astResult(action: string) {
 				0,
 			);
 		const glyph = isError ? icon("status.error") : icon("status.ok");
-		const body = new Text(`${theme.fg(role, glyph)} ${text}`, 0, 0);
+		const body = glyphBody(theme.fg(role, glyph), text);
 		if (options.isPartial) return body;
 		return frameToolResult(body, theme, isError);
 	};

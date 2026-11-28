@@ -13,7 +13,7 @@ import { type CollapseState, tickCollapse } from "@xynogen/pix-runtime/collapse"
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import { resolveBaseBackground } from "./ansi.ts";
 import { collapsedCommandRow, commandPreview } from "./command-preview.ts";
-import { BODY_PAD, bodyLine, frameToolResult, outputBodyRows, reuseText } from "./frame.ts";
+import { bodyLine, bodyText, frameToolResult, outputBodyRows, reuseText } from "./frame.ts";
 import {
 	dotJoin,
 	hideCollapsedToolCall,
@@ -196,7 +196,7 @@ export function registerShellTool(
 						theme,
 					);
 				} else {
-					text.setText(fillToolBackground(`${BODY_PAD}${theme.fg("muted", "done")}`));
+					text.setText(fillToolBackground(bodyLine(theme.fg("muted", "done"), theme)));
 				}
 				return text;
 			}
@@ -238,7 +238,7 @@ export function registerShellTool(
 				return text;
 			}
 			text.setText(
-				fillToolBackground(`${BODY_PAD}${theme.fg("dim", String(fallbackText).slice(0, 120))}`),
+				fillToolBackground(bodyText(theme.fg("dim", String(fallbackText).slice(0, 120)), theme)),
 			);
 			return completed();
 		},
@@ -355,7 +355,7 @@ export function renderGatedCommandResult(
 
 	if (running) {
 		text.setText(
-			fillToolBackground(`${BODY_PAD}${theme.fg("muted", getTextContent(result) || "working")}`),
+			fillToolBackground(bodyText(theme.fg("muted", getTextContent(result) || "working"), theme)),
 		);
 		return text;
 	}
@@ -365,7 +365,7 @@ export function renderGatedCommandResult(
 		text.setText(
 			details.outcome === "error"
 				? renderToolError(diagnostic, theme)
-				: fillToolBackground(`${BODY_PAD}${theme.fg("warning", diagnostic)}`),
+				: fillToolBackground(bodyText(theme.fg("warning", diagnostic), theme)),
 		);
 		return isPartial ? text : completed(true);
 	}
@@ -374,7 +374,7 @@ export function renderGatedCommandResult(
 	const rendered = typeof details._render === "string" ? details._render : "";
 	if (!rendered) {
 		const { summary } = renderBashOutput(rendered, code, theme);
-		text.setText(fillToolBackground(`${BODY_PAD}${summary}`));
+		text.setText(fillToolBackground(bodyLine(summary, theme)));
 		return isPartial ? text : completed(details.outcome !== "success");
 	}
 

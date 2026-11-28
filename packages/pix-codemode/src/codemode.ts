@@ -1,7 +1,13 @@
 import { resolveBaseBackground } from "@xynogen/pix-pretty/ansi";
 import { commandPreview } from "@xynogen/pix-pretty/command-preview";
 import { MAX_PREVIEW_LINES } from "@xynogen/pix-pretty/config";
-import { expandHint, frameToolResult, reuseText } from "@xynogen/pix-pretty/frame";
+import {
+	bodyText,
+	bodyWidth,
+	frameToolResult,
+	moreText,
+	reuseText,
+} from "@xynogen/pix-pretty/frame";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import {
 	dotJoin,
@@ -119,7 +125,7 @@ export function compactRenderers(
 					ctx.state.compactResult = component;
 					return component;
 				}
-				const text = new Text(getTextContent(result), 0, 0);
+				const text = new Text(bodyText(getTextContent(result), theme), 0, 0);
 				return options.isPartial ? text : frameToolResult(text, theme, ctx.isError);
 			}
 			ctx.state.compactDuration = duration(ctx.toolCallId) ?? ctx.state.compactDuration;
@@ -280,16 +286,20 @@ function collapsedRow(
 	return new Text(renderCollapsed(theme, "codemode", dotJoin(names), totals), 0, 0);
 }
 
-/** Rows for the nested tool calls; expanded calls also show their output. Returns the blocks
- * already shown, so script output can skip duplicates. */
+/** Nesting inside the body column: a call row one step in, its output under the call name. */
+const CALL = " ";
+const CALL_OUTPUT = `${CALL}   `;
+
+/** Rows for the nested tool calls, relative to the body column; expanded calls also show their
+ * output. Returns the blocks already shown, so script output can skip duplicates. */
 function callRows(calls: Call[], expanded: boolean, theme: ThemeLike) {
 	const rows: string[] = [];
 	const nestedTexts: OutputBlock[] = [];
 	const shown = expanded ? calls : calls.slice(-8);
 	if (shown.length < calls.length)
-		rows.push(`    ${theme.fg("muted", `… +${calls.length - shown.length} earlier calls`)}`);
+		rows.push(`${CALL}${theme.fg("muted", `… +${calls.length - shown.length} earlier calls`)}`);
 	for (const call of shown) {
-		rows.push(`    ${compactRow(call, theme, expanded, terminalWidth() - 4)}`);
+		rows.push(`${CALL}${compactRow(call, theme, expanded, bodyWidth() - CALL.length)}`);
 		if (expanded && call.result) {
 			const nestedOutput = output(
 				(call.name === "bash" || call.name === "powershell") && call.result.structuredContent
@@ -302,15 +312,16 @@ function callRows(calls: Call[], expanded: boolean, theme: ThemeLike) {
 			const color = call.result.isError ? "error" : "toolOutput";
 			for (const block of nestedOutput.blocks) {
 				nestedTexts.push(block);
-				for (const line of block.text.split("\n")) rows.push(`       ${theme.fg(color, line)}`);
-				if (block.metadata) rows.push(`       ${theme.fg("muted", block.metadata)}`);
+				for (const line of block.text.split("\n"))
+					rows.push(`${CALL_OUTPUT}${theme.fg(color, line)}`);
+				if (block.metadata) rows.push(`${CALL_OUTPUT}${theme.fg("muted", block.metadata)}`);
 				if (block.fullOutputPath)
-					rows.push(`       ${theme.fg("muted", `Full output: ${block.fullOutputPath}`)}`);
+					rows.push(`${CALL_OUTPUT}${theme.fg("muted", `Full output: ${block.fullOutputPath}`)}`);
 			}
 		}
 		if (expanded && call.error && !call.result) {
 			for (const errLine of call.error.split("\n"))
-				rows.push(`      ${theme.fg("error", errLine)}`);
+				rows.push(`${CALL_OUTPUT}${theme.fg("error", errLine)}`);
 		}
 	}
 	return { rows, nestedTexts };
@@ -409,21 +420,20 @@ export function renderResult(
 						theme as FadeTheme,
 						MAX_PREVIEW_LINES,
 					),
-					`${theme.fg("muted", `… +${rows.length - MAX_PREVIEW_LINES} lines `)}${expandHint(theme, ctx)}`,
+					moreText(rows.length - MAX_PREVIEW_LINES, "more line", theme, ctx),
 				]
 			: rows;
 	if (result.details?.fullOutputPath)
 		preview.push(theme.fg("muted", `Full output: ${result.details.fullOutputPath}`));
+	if (!preview.length)
+		preview.push(theme.fg("muted", options.isPartial ? "Running script..." : "(empty output)"));
 	// ponytail: script output stays in one section. Do not guess which nested call produced it.
-	if (calls.length > 0) {
-		for (let i = outputStart; i < preview.length; i++) preview[i] = `       ${preview[i]}`;
-	}
+	// Under nested calls it sits with their output, else at the body column.
+	if (calls.length > 0)
+		for (let i = outputStart; i < preview.length; i++) preview[i] = `${CALL_OUTPUT}${preview[i]}`;
 	// ponytail: the preview cap counts logical lines. Long values wrap in full.
 	// Add a visual-line viewport if wrapped payloads need a separate height limit.
 	const text = options.expanded ? new Text("", 0, 0) : reuseText(ctx.lastComponent);
-	text.setText(
-		preview.join("\n") ||
-			theme.fg("muted", options.isPartial ? "Running script..." : "(empty output)"),
-	);
+	text.setText(bodyText(preview.join("\n"), theme));
 	return options.isPartial ? text : frameToolResult(text, theme, isError);
 }

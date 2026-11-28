@@ -12,7 +12,7 @@ exports[`captures registered write/create completion and the configured diff spl
   ],
   "belowSplitPending": [
     "",
-    "<muted>  rendering diff…</muted>                                                                                                                                    ",
+    "   <muted>rendering diff…</muted>                                                                                                                                   ",
     "<success>─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────</success>",
   ],
   "collapsed": [
@@ -56,12 +56,12 @@ exports[`captures registered write/create completion and the configured diff spl
   ],
   "error": [
     "",
-    "<error>EACCES: created.ts</error>                                                              ",
+    "   <error>EACCES: created.ts</error>                                                           ",
     "<error>────────────────────────────────────────────────────────────────────────────────</error>",
   ],
   "expandedError": [
     "",
-    "<error>EACCES: created.ts</error>                                                              ",
+    "   <error>EACCES: created.ts</error>                                                           ",
     "<error>────────────────────────────────────────────────────────────────────────────────</error>",
   ],
   "hiddenCall": [],
@@ -100,7 +100,7 @@ exports[`captures registered write/create completion and the configured diff spl
   ],
   "partialError": [
     "",
-    "<error>EACCES: created.ts</error>                                                              ",
+    "   <error>EACCES: created.ts</error>                                                           ",
   ],
   "split": [
     "",
@@ -111,7 +111,7 @@ exports[`captures registered write/create completion and the configured diff spl
   ],
   "splitPending": [
     "",
-    "<muted>  rendering diff…</muted>                                                                                                                                     ",
+    "   <muted>rendering diff…</muted>                                                                                                                                    ",
     "<success>──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────</success>",
   ],
   "unified": [
@@ -124,7 +124,7 @@ exports[`captures registered write/create completion and the configured diff spl
   ],
   "unifiedPending": [
     "",
-    "<muted>  rendering diff…</muted>                                                               ",
+    "   <muted>rendering diff…</muted>                                                              ",
     "<success>────────────────────────────────────────────────────────────────────────────────</success>",
   ],
   "writeCall": [

@@ -1,8 +1,8 @@
-import { frameToolResult } from "@xynogen/pix-pretty/frame";
+import { bodyBlock, bodyText, frameToolResult, glyphBody } from "@xynogen/pix-pretty/frame";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import { COLLAPSED_TOOL_GLYPH, dotJoin, padIcon, renderRow } from "@xynogen/pix-pretty/render-row";
 import { getTextContent } from "@xynogen/pix-pretty/result";
-import { Text, wrapTextWithAnsi } from "@xynogen/pix-pretty/tui";
+import { Text } from "@xynogen/pix-pretty/tui";
 import {
 	formatMs,
 	formatSpeed,
@@ -81,27 +81,8 @@ function utilityHeading(label: string, count: number, theme: Theme): string {
 	return `${theme.fg("accent", icon("status.active"))} ${theme.fg("toolTitle", theme.bold(label))} ${theme.fg("muted", `· ${count}`)}`;
 }
 
-// Body aligns under the tool name: status glyph (2 cols) + space, same as tool_search.
-const BODY = "   ";
-
-/**
- * Indent every line to the body column. A line's own leading spaces nest it, and
- * nested lines wrap with a 2-col hanging indent so long descriptions stay in their column.
- */
-function bodyBlock(text: string) {
-	return {
-		render: (width: number) =>
-			text.split("\n").flatMap((line) => {
-				const content = line.trimStart();
-				if (!content) return [""];
-				const lead = BODY + line.slice(0, line.length - content.length);
-				const hang = lead.length > BODY.length ? `${lead}  ` : lead;
-				const wrapped = wrapTextWithAnsi(content, Math.max(10, width - hang.length));
-				return wrapped.map((row, i) => (i === 0 ? lead : hang) + row);
-			}),
-		invalidate() {},
-	};
-}
+/** Info cards: a line's own leading spaces nest it; nested lines hang 2 deeper when they wrap. */
+const infoBlock = (text: string) => bodyBlock(text, (indent) => (indent ? 2 : 0));
 
 // ── expanded pretty renderers ────────────────────────────────────────────────
 // ponytail: type and model catalogs still parse execute() text. Active agents use details. If the
@@ -183,23 +164,25 @@ function formatInfoModels(text: string, count: number, theme: Theme): string {
 	return out.join("\n");
 }
 
-/** `result`/`steer`/`stop` — status row + dim, indented body. The call row carries title and id. */
-function formatUtilityAction(statusWord: string, meta: string, body: string, theme: Theme): string {
-	const header = `${statusMark(statusWord, theme)} ${theme.fg("muted", meta || statusWord)}`;
-	const bodyLines = body
+/** `result`/`steer`/`stop` — status row + dim body in the body column. The call row carries title and id. */
+function formatUtilityAction(statusWord: string, meta: string, body: string, theme: Theme) {
+	const text = body
 		.split("\n")
 		.filter((l) => l.trim())
-		.map((l) => theme.fg("dim", `  ${l}`));
-	return [header, ...bodyLines].join("\n");
+		.map((l) => theme.fg("dim", l));
+	return glyphBody(
+		statusMark(statusWord, theme),
+		[theme.fg("muted", meta || statusWord), ...text].join("\n"),
+	);
 }
 
-/** Pick the pretty expanded body + error flag for one utility result. */
+/** Pick the pretty expanded body (a component) + error flag for one utility result. */
 function renderExpandedUtility(
 	details: AgentUtilityResultDetails,
 	text: string,
 	theme: Theme,
 	ctxIsError: boolean,
-): { pretty?: string; indent?: boolean; isError?: boolean } {
+): { view: { render(width: number): string[]; invalidate(): void }; isError?: boolean } {
 	if (details._type === "agent-info") {
 		const pretty =
 			details.kind === "active"
@@ -207,7 +190,7 @@ function renderExpandedUtility(
 				: details.kind === "types"
 					? formatInfoTypes(text, details.count, theme)
 					: formatInfoModels(text, details.count, theme);
-		return { pretty, indent: true, isError: ctxIsError };
+		return { view: infoBlock(pretty), isError: ctxIsError };
 	}
 	if (details._type === "agent-result") {
 		let isError: boolean | undefined;
@@ -222,7 +205,7 @@ function renderExpandedUtility(
 					? `last ${details.turns} turn${details.turns === 1 ? "" : "s"}`
 					: details.status;
 		return {
-			pretty: formatUtilityAction(details.status, meta, text, theme),
+			view: formatUtilityAction(details.status, meta, text, theme),
 			isError,
 		};
 	}
@@ -243,7 +226,7 @@ function renderExpandedUtility(
 	} else if (details.outcome === "already-finished") meta = "already finished";
 	else if (details.outcome === "not-found") meta = "not found";
 	return {
-		pretty: formatUtilityAction(details.outcome, meta, text, theme),
+		view: formatUtilityAction(details.outcome, meta, text, theme),
 		isError,
 	};
 }
@@ -261,7 +244,7 @@ export function renderAgentUtilityResult(
 ) {
 	const details = result.details as AgentUtilityResultDetails | undefined;
 	const text = getTextContent(result);
-	const component = new Text(text, 0, 0);
+	const component = new Text(bodyText(text, theme), 0, 0);
 	if (isPartial) return component;
 	if (!details) {
 		if (expanded && renderCtx.isError === true) return frameToolResult(component, theme, true);
@@ -276,13 +259,12 @@ export function renderAgentUtilityResult(
 	);
 
 	if (!collapsed) {
-		const { pretty, indent, isError } = renderExpandedUtility(
+		const { view, isError } = renderExpandedUtility(
 			details,
 			text,
 			theme,
 			renderCtx.isError === true,
 		);
-		const view = pretty ? (indent ? bodyBlock(pretty) : new Text(pretty, 0, 0)) : component;
 		return isError == null ? view : frameToolResult(view, theme, isError);
 	}
 
@@ -400,6 +382,15 @@ export function formatAgentRunningLine(d: AgentDetails, theme: Theme): string {
 
 /** Format every terminal state with stable identity-first ordering. */
 export function formatAgentFinishedLine(d: AgentDetails, theme: Theme): string {
+	const { marker, text } = agentFinishedParts(d, theme);
+	return `${marker} ${text}`;
+}
+
+/** The finished row split into its status marker and the text after it. */
+export function agentFinishedParts(
+	d: AgentDetails,
+	theme: Theme,
+): { marker: string; text: string } {
 	let marker: string;
 	let status: string;
 	switch (d.status) {
@@ -442,8 +433,8 @@ export function formatAgentFinishedLine(d: AgentDetails, theme: Theme): string {
 	const dot = (s: string) => theme.fg("muted", s);
 	// Lead with the registered tool name `agent`, then the agent display name as
 	// the target — matching the call row and every other collapsed tool row.
-	const identity = `${marker} ${theme.fg("toolTitle", theme.bold("agent"))} ${theme.fg("dim", d.displayName)}`;
-	return dotJoin([identity, ...parts], dot);
+	const identity = `${theme.fg("toolTitle", theme.bold("agent"))} ${theme.fg("dim", d.displayName)}`;
+	return { marker, text: dotJoin([identity, ...parts], dot) };
 }
 
 /** Backward-compatible name for completed-row consumers. */

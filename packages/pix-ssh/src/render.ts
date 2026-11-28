@@ -2,7 +2,7 @@
 
 import { resolveBaseBackground } from "@xynogen/pix-pretty/ansi";
 import { commandPreview } from "@xynogen/pix-pretty/command-preview";
-import { BODY_PAD, frameToolResult, reuseText } from "@xynogen/pix-pretty/frame";
+import { bodyText, frameToolResult, reuseText } from "@xynogen/pix-pretty/frame";
 import {
 	hideCollapsedToolCall,
 	renderCollapsed,
@@ -50,9 +50,7 @@ function renderHostInfo(info: SshInfoDetails, body: string, theme: ThemeLike): s
 			["Identity", info.info.identityFile],
 		] as const) {
 			if (value)
-				rows.push(
-					`${BODY_PAD}${theme.fg("muted", label.padEnd(9))}${theme.fg("accent", safeOneLine(value))}`,
-				);
+				rows.push(`${theme.fg("muted", label.padEnd(9))}${theme.fg("accent", safeOneLine(value))}`);
 		}
 	} else if (info.aliases?.length) {
 		const seen = new Set<string>();
@@ -61,11 +59,11 @@ function renderHostInfo(info: SshInfoDetails, body: string, theme: ThemeLike): s
 			seen.add(alias.alias);
 			const endpoint = `${alias.user ? `${alias.user}@` : ""}${alias.hostname ?? alias.alias}${alias.port ? `:${alias.port}` : ""}`;
 			rows.push(
-				`${BODY_PAD}${theme.fg("accent", safeOneLine(alias.alias))}${theme.fg("muted", " · ")}${theme.fg("dim", safeOneLine(endpoint))}${alias.proxyJump && alias.proxyJump !== "none" ? theme.fg("muted", ` · via ${safeOneLine(alias.proxyJump)}`) : ""}`,
+				`${theme.fg("accent", safeOneLine(alias.alias))}${theme.fg("muted", " · ")}${theme.fg("dim", safeOneLine(endpoint))}${alias.proxyJump && alias.proxyJump !== "none" ? theme.fg("muted", ` · via ${safeOneLine(alias.proxyJump)}`) : ""}`,
 			);
 		}
-	} else rows.push(`${BODY_PAD}${theme.fg("muted", body)}`);
-	return fillToolBackground(rows.join("\n"));
+	} else rows.push(theme.fg("muted", body));
+	return fillToolBackground(bodyText(rows.join("\n"), theme));
 }
 
 export function renderSshCall(args: SshParams, theme: ThemeLike, renderCtx: RenderContextLike) {
@@ -147,12 +145,7 @@ function renderInfoResult(
 	text.setText(
 		renderCtx.isError
 			? renderToolError(body, theme)
-			: fillToolBackground(
-					body
-						.split("\n")
-						.map((line) => `${BODY_PAD}${theme.fg("muted", line)}`)
-						.join("\n"),
-				),
+			: fillToolBackground(bodyText(theme.fg("muted", body), theme)),
 	);
 	return isPartial ? text : frameToolResult(text, theme, renderCtx.isError);
 }

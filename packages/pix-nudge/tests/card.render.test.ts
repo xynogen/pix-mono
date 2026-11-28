@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { BODY_PAD } from "@xynogen/pix-pretty/frame";
 import { captureRows, roleTheme, withUiFixture } from "../../../scripts/ui-capture.ts";
 import { CAPABILITY_MESSAGE, NUDGE_ENTRY, nudgeCard, registerNudgeRenderers } from "../src/card.ts";
 
@@ -23,10 +24,10 @@ test("nudge card is one warning row collapsed and adds the full text when expand
 			/^<accent>\S+\s*<\/accent> <toolTitle\+bold>nudge<\/toolTitle\+bold> <dim>bash read → read<\/dim> <muted>·<\/muted> <muted>tool<\/muted>/,
 		);
 		expect(expanded[0]).toBe(collapsed[0]);
-		// Body rows use pix-pretty's bodyLine indent (BODY_PAD tab), wrapped rows included.
-		expect(expanded.slice(1)).toEqual([
-			expect.stringMatching(/^\t<dim>Reading a file .*<\/dim>$/),
-			expect.stringMatching(/^\t<dim>.*instead\.<\/dim>$/),
+		// Body rows sit in pix-pretty's body column, wrapped rows included.
+		expect(expanded.slice(1).map((row) => row.trimEnd())).toEqual([
+			expect.stringMatching(new RegExp(`^${BODY_PAD}<dim>Reading a file .*</dim>$`)),
+			expect.stringMatching(new RegExp(`^${BODY_PAD}<dim>.*instead\\.</dim>$`)),
 		]);
 	} finally {
 		await fixture.restore();

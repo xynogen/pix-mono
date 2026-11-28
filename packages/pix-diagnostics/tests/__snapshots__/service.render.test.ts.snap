@@ -6,22 +6,22 @@ exports[`captures registered diagnostics tools and the subscribed widget without
 <warning>◐︎ </warning> <toolTitle+bold>lsp · diagnostics</toolTitle+bold> <muted>lsp</muted> <dim>1 paths</dim>                                                
 diagnostics:success
 
-   <dim>src/a.ts</dim><muted>:3:4</muted> <error>error</error><muted> ts(2304)</muted> Missing name
+   <dim>src/a.ts</dim><muted>:3:4</muted> <error>error</error><muted> ts(2304)</muted> Missing name                                     
 <success>────────────────────────────────────────────────────────────────────────────────</success>
 diagnostics:partial
 
-   <dim>src/a.ts</dim><muted>:3:4</muted> <error>error</error><muted> ts(2304)</muted> Missing name
+   <dim>src/a.ts</dim><muted>:3:4</muted> <error>error</error><muted> ts(2304)</muted> Missing name                                     
 diagnostics:error
 
-   <dim>src/a.ts</dim><muted>:3:4</muted> <error>error</error><muted> ts(2304)</muted> Missing name
+   <dim>src/a.ts</dim><muted>:3:4</muted> <error>error</error><muted> ts(2304)</muted> Missing name                                     
 <error>────────────────────────────────────────────────────────────────────────────────</error>
 diagnostics:no-details
 
-   <dim>src/a.ts</dim><muted>:3:4</muted> <error>error</error><muted> ts(2304)</muted> Missing name
+   <dim>src/a.ts</dim><muted>:3:4</muted> <error>error</error><muted> ts(2304)</muted> Missing name                                     
 <success>────────────────────────────────────────────────────────────────────────────────</success>
 diagnostics:no-details-error
 
-   <dim>src/a.ts</dim><muted>:3:4</muted> <error>error</error><muted> ts(2304)</muted> Missing name
+   <dim>src/a.ts</dim><muted>:3:4</muted> <error>error</error><muted> ts(2304)</muted> Missing name                                     
 <error>────────────────────────────────────────────────────────────────────────────────</error>
 diagnostics:hidden-call
 diagnostics:collapsed
@@ -32,34 +32,34 @@ diagnostics:expanded
 <warning>◐︎ </warning> <toolTitle+bold>lsp · diagnostics</toolTitle+bold> <muted>lsp</muted> <dim>1 paths</dim>                                                
 diagnostics:expanded-result
 
-   <dim>src/a.ts</dim><muted>:3:4</muted> <error>error</error><muted> ts(2304)</muted> Missing name
+   <dim>src/a.ts</dim><muted>:3:4</muted> <error>error</error><muted> ts(2304)</muted> Missing name                                     
 <success>────────────────────────────────────────────────────────────────────────────────</success>
 navigate:call
 
 <warning>◐︎ </warning> <toolTitle+bold>lsp · navigate</toolTitle+bold> <muted>references</muted> <dim>src/a.ts</dim>                                           
 navigate:success
 
-<success>●︎</success> src/a.ts:3:4                                                                  
-src/b.ts:9:2                                                                    
+<success>●︎</success>  src/a.ts:3:4
+   src/b.ts:9:2
 <success>────────────────────────────────────────────────────────────────────────────────</success>
 navigate:partial
 
-<success>●︎</success> src/a.ts:3:4                                                                  
-src/b.ts:9:2                                                                    
+<success>●︎</success>  src/a.ts:3:4
+   src/b.ts:9:2
 navigate:error
 
-<error>✗︎</error> src/a.ts:3:4                                                                  
-src/b.ts:9:2                                                                    
+<error>✗︎</error>  src/a.ts:3:4
+   src/b.ts:9:2
 <error>────────────────────────────────────────────────────────────────────────────────</error>
 navigate:no-details
 
-<success>●︎</success> src/a.ts:3:4                                                                  
-src/b.ts:9:2                                                                    
+<success>●︎</success>  src/a.ts:3:4
+   src/b.ts:9:2
 <success>────────────────────────────────────────────────────────────────────────────────</success>
 navigate:no-details-error
 
-<error>✗︎</error> src/a.ts:3:4                                                                  
-src/b.ts:9:2                                                                    
+<error>✗︎</error>  src/a.ts:3:4
+   src/b.ts:9:2
 <error>────────────────────────────────────────────────────────────────────────────────</error>
 navigate:hidden-call
 navigate:collapsed
@@ -70,30 +70,30 @@ navigate:expanded
 <warning>◐︎ </warning> <toolTitle+bold>lsp · navigate</toolTitle+bold> <muted>references</muted> <dim>src/a.ts</dim>                                           
 navigate:expanded-result
 
-<success>●︎</success> src/a.ts:3:4                                                                  
-src/b.ts:9:2                                                                    
+<success>●︎</success>  src/a.ts:3:4
+   src/b.ts:9:2
 <success>────────────────────────────────────────────────────────────────────────────────</success>
 mark:call
 
 <warning>◐︎ </warning> <toolTitle+bold>lsp · mark set</toolTitle+bold> <dim>defer</dim>                                                         
 mark:success
 
-<success>●︎</success> Marked src/a.ts TS2304 as defer.                                              
+<success>●︎</success>  Marked src/a.ts TS2304 as defer.
 <success>────────────────────────────────────────────────────────────────────────────────</success>
 mark:partial
 
-<success>●︎</success> Marked src/a.ts TS2304 as defer.                                              
+<success>●︎</success>  Marked src/a.ts TS2304 as defer.
 mark:error
 
-<error>✗︎</error> Marked src/a.ts TS2304 as defer.                                              
+<error>✗︎</error>  Marked src/a.ts TS2304 as defer.
 <error>────────────────────────────────────────────────────────────────────────────────</error>
 mark:no-details
 
-<success>●︎</success> Marked src/a.ts TS2304 as defer.                                              
+<success>●︎</success>  Marked src/a.ts TS2304 as defer.
 <success>────────────────────────────────────────────────────────────────────────────────</success>
 mark:no-details-error
 
-<error>✗︎</error> Marked src/a.ts TS2304 as defer.                                              
+<error>✗︎</error>  Marked src/a.ts TS2304 as defer.
 <error>────────────────────────────────────────────────────────────────────────────────</error>
 mark:hidden-call
 mark:collapsed
@@ -104,7 +104,7 @@ mark:expanded
 <warning>◐︎ </warning> <toolTitle+bold>lsp · mark set</toolTitle+bold> <dim>defer</dim>                                                         
 mark:expanded-result
 
-<success>●︎</success> Marked src/a.ts TS2304 as defer.                                              
+<success>●︎</success>  Marked src/a.ts TS2304 as defer.
 <success>────────────────────────────────────────────────────────────────────────────────</success>
 widget:touched-only (no registered row)
 widget:clean

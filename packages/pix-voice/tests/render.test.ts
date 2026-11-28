@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { BODY_PAD } from "@xynogen/pix-pretty/frame";
 import { COLLAPSED_TOOL_GLYPH, renderCall, renderTitle } from "@xynogen/pix-pretty/render-row";
 import { makeRenderResult } from "../src/render.ts";
 
@@ -89,7 +90,7 @@ test("partial updates keep detail visible and do not schedule collapse", () => {
 		context(stub, { state }),
 	);
 	expect(stub.get()).toContain("streaming body");
-	expect(stub.component.render(20)).toEqual(["\t[dim]streaming body"]);
+	expect(stub.component.render(20)).toEqual([`${BODY_PAD}[dim]streaming body`]);
 	expect(state.timer).toBeUndefined();
 });
 
@@ -109,10 +110,10 @@ test("expanded mode restores full joined text", () => {
 		theme,
 		context(stub, { state: { collapsed: true }, expanded: true }),
 	);
-	expect(stub.get()).toBe("\t[dim]first\n\t[dim]second");
+	expect(stub.get()).toBe(`${BODY_PAD}[dim]first\n${BODY_PAD}[dim]second`);
 	expect(component.render(20)).toEqual([
-		"\t[dim]first",
-		"\t[dim]second",
+		`${BODY_PAD}[dim]first`,
+		`${BODY_PAD}[dim]second`,
 		"[success]────────────────────",
 	]);
 });
@@ -129,7 +130,10 @@ test("structured errors get red open frames but collapsed summaries stay unframe
 		theme,
 		context(open),
 	);
-	expect(openComponent.render(20)).toEqual(["\t[dim]failed body", "[error]────────────────────"]);
+	expect(openComponent.render(20)).toEqual([
+		`${BODY_PAD}[dim]failed body`,
+		"[error]────────────────────",
+	]);
 
 	const collapsed = stubComponent();
 	const collapsedComponent = rr(
@@ -156,7 +160,7 @@ test("terminal error body gets an error frame", () => {
 		theme,
 		context(stub, { isError: true, expanded: true }),
 	);
-	expect(component.render(20)).toEqual(["\t[error]boom", "[error]────────────────────"]);
+	expect(component.render(20)).toEqual([`${BODY_PAD}[error]boom`, "[error]────────────────────"]);
 });
 
 test("renderResult caps the normal preview", () => {
@@ -204,7 +208,7 @@ test("renderResult renders empty and errors without compacting", () => {
 		theme,
 		context(empty),
 	);
-	expect(empty.get()).toBe("\t[muted](empty)");
+	expect(empty.get()).toBe(`${BODY_PAD}[muted](empty)`);
 
 	const failed = stubComponent();
 	rr(
@@ -213,5 +217,5 @@ test("renderResult renders empty and errors without compacting", () => {
 		theme,
 		context(failed, { isError: true, state: { collapsed: true } }),
 	);
-	expect(failed.get()).toBe("\t[error]boom");
+	expect(failed.get()).toBe(`${BODY_PAD}[error]boom`);
 });

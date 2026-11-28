@@ -11,9 +11,9 @@
 
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { StringEnum } from "@xynogen/pix-data/ai";
-import { fadeRulePaint, frameToolResult, rule } from "@xynogen/pix-pretty/frame";
+import { bodyBlock, fadeRulePaint, frameToolResult, rule } from "@xynogen/pix-pretty/frame";
 import { hideCollapsedToolCall, renderRow, renderTitle } from "@xynogen/pix-pretty/render-row";
-import { Text, type Theme, wrapTextWithAnsi } from "@xynogen/pix-pretty/tui";
+import { Text, type Theme } from "@xynogen/pix-pretty/tui";
 import { type CollapseState, tickCollapse } from "@xynogen/pix-runtime/collapse";
 import { defineTool } from "@xynogen/pix-runtime/host";
 import { truncateOutput } from "@xynogen/pix-runtime/output";
@@ -83,9 +83,6 @@ export function collectFindings(
 	return rows.map((d) => formatFinding(cwd, d));
 }
 
-// Body aligns under the tool name: status glyph (2 cols) + space. Wrapped rows hang 2 deeper.
-const BODY = "   ";
-const HANG = `${BODY}  `;
 const FINDING = /^(.+?):(\d+:\d+) (error|warning|information|hint)( \S+\(\S+\))? (.*)$/;
 const INCOMPLETE = /^(.+?): (unconfirmed|unavailable): (.*)$/;
 
@@ -106,18 +103,15 @@ export function paintRow(line: string, t: Theme): string {
 	return t.fg("dim", line);
 }
 
-/** Result body: one painted row per line, indented under the tool name, wrapped with a hang. */
+/** Result body: one painted row per line in the body column; wrapped rows hang 2 deeper. */
 function resultBody(text: string, t: Theme) {
-	const rows = text.split("\n").map((line) => paintRow(line, t));
-	return {
-		render: (width: number) =>
-			rows.flatMap((row) =>
-				wrapTextWithAnsi(row, Math.max(10, width - HANG.length)).map(
-					(part, i) => (i === 0 ? BODY : HANG) + part,
-				),
-			),
-		invalidate() {},
-	};
+	return bodyBlock(
+		text
+			.split("\n")
+			.map((line) => paintRow(line, t))
+			.join("\n"),
+		2,
+	);
 }
 
 /** Render the completed-result close chrome, or nothing for a partial result. */

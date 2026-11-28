@@ -10,7 +10,7 @@ import {
 	withOptionalStringArray,
 } from "@xynogen/pix-pretty/batch";
 import type { ToolContext } from "@xynogen/pix-pretty/context";
-import { BODY_PAD } from "@xynogen/pix-pretty/frame";
+import { bodyText } from "@xynogen/pix-pretty/frame";
 import { renderTitle } from "@xynogen/pix-pretty/render-row";
 import {
 	getTextContent,
@@ -349,7 +349,7 @@ export function registerReadTool(
 				const fallback = result.content?.[0];
 				const fallbackText = fallback && isTextContent(fallback) ? fallback.text : "read";
 				text.setText(
-					fillToolBackground(`${BODY_PAD}${theme.fg("dim", String(fallbackText).slice(0, 120))}`),
+					fillToolBackground(bodyText(theme.fg("dim", String(fallbackText).slice(0, 120)), theme)),
 				);
 				return undefined;
 			},

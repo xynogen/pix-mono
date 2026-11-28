@@ -345,14 +345,15 @@ describe("MCP tool result renderer", () => {
 		expect(out).toContain("more");
 	});
 
-	it("uses the full viewport width without reserving shell padding", () => {
-		const body = "x".repeat(40);
+	it("uses the full width after the body column without reserving shell padding", () => {
+		// 40 columns minus the 3-column body indent leaves exactly 37 for the body.
+		const body = "x".repeat(37);
 		const rows = renderMcpToolResult(
 			result([{ type: "text", text: body }]),
 			collapsedOptions,
 			plainTheme,
 		).render(40);
-		expect(rows).toEqual([body, "─".repeat(40)]);
+		expect(rows).toEqual([`   ${body}`, "─".repeat(40)]);
 	});
 
 	it("clips a long JSON string value to one row in preview but wraps it when expanded", () => {

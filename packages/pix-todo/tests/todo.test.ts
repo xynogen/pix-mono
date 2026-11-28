@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
+import { BODY_PAD } from "@xynogen/pix-pretty/frame";
 import { collapseSection } from "@xynogen/pix-runtime/sections";
 import { captureRows, roleTheme, withUiFixture } from "../../../scripts/ui-capture.ts";
 import registerTodo, {
@@ -1047,8 +1048,8 @@ describe("renderTodoLines (colored TUI render)", () => {
 		{ id: 4, text: "delta", status: "blocked" },
 	];
 
-	test("empty list renders muted placeholder", () => {
-		expect(renderTodoLines([], tagTheme)).toBe("[muted](no todos)[/]");
+	test("empty list renders muted placeholder in the body column", () => {
+		expect(renderTodoLines([], tagTheme)).toBe(`${BODY_PAD}[muted](no todos)[/]`);
 	});
 
 	test("colors each card cell by status (glyph + body one unit)", () => {

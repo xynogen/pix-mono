@@ -9,8 +9,8 @@ import {
 import { BG_BASE, BG_ERROR, BOLD, BOLD_OFF, hasAnsi } from "./ansi.ts";
 import { MAX_PREVIEW_LINES } from "./config.ts";
 import {
-	BODY_PAD,
 	bodyLine,
+	bodyText,
 	type ExpandHintCtx,
 	moreLines,
 	type RulePaint,
@@ -21,8 +21,9 @@ import { icon } from "./icon-catalog.ts";
 import { fadeLine, fadePaint, fadeRowsOf, fadeText, normalizeLineEndings } from "./text.ts";
 import type { FgTheme } from "./types.ts";
 import { fillToolBackground, terminalWidth } from "./utils.ts";
+/** A tool's error text as a result body: indented under the title, every row painted red. */
 export function renderToolError(error: string, theme: FgTheme): string {
-	return fillToolBackground(theme.fg("error", error), BG_ERROR);
+	return fillToolBackground(bodyText(theme.fg("error", error), theme), BG_ERROR);
 }
 
 export type CollapsedToolStatus = "success" | "error" | "warning";
@@ -314,7 +315,7 @@ export function renderDimPreview(
 		theme,
 		maxLines,
 	);
-	const header = opts.header ? `${BODY_PAD}${theme.fg("dim", opts.header)}` : undefined;
+	const header = opts.header ? bodyLine(theme.fg("dim", opts.header), theme) : undefined;
 	const overflow =
 		lines.length > maxLines ? moreLines(lines.length - maxLines, theme, opts.ctx) : undefined;
 

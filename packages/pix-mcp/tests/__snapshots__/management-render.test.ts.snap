@@ -55,7 +55,7 @@ exports[`management previews show structured metadata and expansion retains sour
   "   <muted>2 matches</muted>                            ",
   "   <accent>mesh</accent><muted> · demo</muted>                          ",
   "   <warning>1 omitted by discovery limit; refine </warning>",
-  "<warning>search or raise limit</warning>                   ",
+  "<warning>   search or raise limit</warning>                ",
   "   <muted>(ctrl+o to expand)</muted>                   ",
   "<success>────────────────────────────────────────</success>",
 ]

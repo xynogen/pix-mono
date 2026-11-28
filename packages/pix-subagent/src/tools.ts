@@ -20,7 +20,7 @@
 
 import { lookupBenchmark } from "@xynogen/pix-data";
 import { commandPreview } from "@xynogen/pix-pretty/command-preview";
-import { frameToolResult } from "@xynogen/pix-pretty/frame";
+import { bodyText, frameToolResult, glyphBody } from "@xynogen/pix-pretty/frame";
 import { hideCollapsedToolCall, renderCall, renderTitle } from "@xynogen/pix-pretty/render-row";
 import { getTextContent } from "@xynogen/pix-pretty/result";
 import { Text, truncateToWidth } from "@xynogen/pix-pretty/tui";
@@ -46,6 +46,7 @@ import {
 	resolveModel,
 } from "./model-resolver.ts";
 import {
+	agentFinishedParts,
 	formatAgentCall,
 	formatAgentFinishedLine,
 	formatAgentRunningLine,
@@ -429,7 +430,7 @@ export function createAgentTool(
 			const details = result.details as AgentDetails | undefined;
 			if (!details) {
 				const text = result.content[0]?.type === "text" ? result.content[0].text : "";
-				const component = new Text(text, 0, 0);
+				const component = new Text(bodyText(text, theme), 0, 0);
 				return isPartial ? component : frameToolResult(component, theme, renderCtx.isError);
 			}
 
@@ -481,18 +482,14 @@ export function createAgentTool(
 				renderCtx.invalidate,
 				expanded,
 			);
-			let line = formatAgentFinishedLine(details, theme);
-			if (!collapsed) {
-				const resultText = getTextContent(result);
-				if (resultText) {
-					const resultLines = resultText.split("\n");
-					for (const resultLine of resultLines) {
-						line += `\n${theme.fg("dim", `  ${resultLine}`)}`;
-					}
-				}
-			}
-			const component = new Text(line, 0, 0);
-			if (collapsed) return component;
+			if (collapsed) return new Text(formatAgentFinishedLine(details, theme), 0, 0);
+			// The status row wraps under its marker; the result text sits in the body column, dim.
+			const { marker, text } = agentFinishedParts(details, theme);
+			const resultText = getTextContent(result);
+			const component = glyphBody(
+				marker,
+				resultText ? `${text}\n${theme.fg("dim", resultText)}` : text,
+			);
 			if (details.status === "completed" || details.status === "steered")
 				return frameToolResult(component, theme, false);
 			if (

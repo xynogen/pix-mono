@@ -1,7 +1,7 @@
 /** proc tool card: call header and result body. */
 
 import { commandPreview } from "@xynogen/pix-pretty/command-preview";
-import { BODY_PAD, expandHint, frameToolResult } from "@xynogen/pix-pretty/frame";
+import { bodyRows, frameToolResult, indented, moreText } from "@xynogen/pix-pretty/frame";
 import {
 	hideCollapsedToolCall,
 	renderDimPreview,
@@ -50,49 +50,47 @@ export function renderProcCall(
 	);
 }
 
-/** Body rows below the heading: processes, notes, error, log path, output preview. */
-function bodyRows(
+/** Body parts below the heading: processes, notes, error, log path, output preview. */
+function bodyParts(
 	details: ProcResultDetails | undefined,
 	fallback: string,
 	expanded: boolean,
 	width: number,
 	theme: Theme,
 	context: ProcRenderContext,
-): string[] {
-	const rows: string[] = [];
+) {
 	const now = Date.now();
 	const processes = details?.processes ?? [];
 	const shown = expanded ? processes : processes.slice(0, 6);
-	for (const proc of shown) {
-		rows.push(`${BODY_PAD}${processRow(proc, now, Math.max(1, width - 3), theme)}`);
-		rows.push(
-			`${BODY_PAD}${theme.fg("muted", `${clean(proc.handle)} · pid ${proc.pid} · ${clean(proc.cwd)}${proc.foreign ? " · read-only" : ""}`)}`,
-		);
-		if (proc.logError) rows.push(`${BODY_PAD}${theme.fg("error", clean(proc.logError))}`);
-	}
 	const notes = details?.notes ?? [];
 	const noteRole = details?.action === "stop" || details?.action === "rm" ? "muted" : "warning";
-	for (const note of notes) rows.push(`${BODY_PAD}${theme.fg(noteRole, clean(note))}`);
-	if (details?.error) rows.push(`${BODY_PAD}${theme.fg("error", details.error)}`);
-	if (details?.logPath)
-		rows.push(`${BODY_PAD}${theme.fg("muted", `Full log · ${clean(details.logPath)}`)}`);
 	const output =
 		details?.output ??
 		(processes.length || notes.length || details?.error
 			? []
 			: (details?.lines ?? fallback.split("\n")));
-	if (output.length)
-		rows.push(
-			renderDimPreview(output.join("\n"), theme, {
-				maxLines: expanded ? output.length : 8,
-				ctx: context,
-			}),
-		);
-	if (processes.length > shown.length)
-		rows.push(
-			`${BODY_PAD}${theme.fg("muted", `… ${processes.length - shown.length} more processes `)}${expandHint(theme, context)}`,
-		);
-	return rows;
+	return [
+		...shown.flatMap((proc) => [
+			processRow(proc, now, width, theme),
+			theme.fg(
+				"muted",
+				`${clean(proc.handle)} · pid ${proc.pid} · ${clean(proc.cwd)}${proc.foreign ? " · read-only" : ""}`,
+			),
+			proc.logError && theme.fg("error", clean(proc.logError)),
+		]),
+		...notes.map((note) => theme.fg(noteRole, clean(note))),
+		details?.error && theme.fg("error", details.error),
+		details?.logPath && theme.fg("muted", `Full log · ${clean(details.logPath)}`),
+		output.length > 0 &&
+			indented(
+				renderDimPreview(output.join("\n"), theme, {
+					maxLines: expanded ? output.length : 8,
+					ctx: context,
+				}),
+			),
+		processes.length > shown.length &&
+			moreText(processes.length - shown.length, "more process", theme, context, "more processes"),
+	];
 }
 
 export function renderProcResult(
@@ -119,12 +117,14 @@ export function renderProcResult(
 		!options.isPartial &&
 		tickCollapse("proc", context.state as CollapseState, context.invalidate, options.expanded);
 	// The call row shows title and target; the heading only replaces it once collapsed hides it.
+	const body = bodyRows((width) =>
+		bodyParts(details, fallback, options.expanded, width, theme, context),
+	);
 	const component = {
 		render(width: number): readonly string[] {
 			if (collapsed)
 				return [renderRow(theme, title, target, meta, failed ? "error" : "success", width)];
-			const rows = bodyRows(details, fallback, options.expanded, width, theme, context);
-			return new Text(rows.join("\n"), 0, 0).render(width);
+			return body.render(width);
 		},
 		invalidate() {},
 	};

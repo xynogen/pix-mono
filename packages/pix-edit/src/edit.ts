@@ -8,7 +8,7 @@ import {
 	resolveDiffColors,
 	summarize,
 } from "@xynogen/pix-pretty/diff-render";
-import { BODY_PAD } from "@xynogen/pix-pretty/frame";
+import { bodyLine, bodyText } from "@xynogen/pix-pretty/frame";
 import { lang } from "@xynogen/pix-pretty/lang";
 import { dotJoin, renderTitle } from "@xynogen/pix-pretty/render-row";
 import { isTextContent, setResultDetails } from "@xynogen/pix-pretty/result";
@@ -253,7 +253,7 @@ export function registerEditTool(
 					if (renderCtx.state._edk !== key) {
 						renderCtx.state._edk = key;
 						// ponytail: call already shows `edit <file> <summary>`; don't repeat summary+loc header — gutter carries absolute line
-						renderCtx.state._edt = `${BODY_PAD}${theme.fg("muted", "rendering diff…")}`;
+						renderCtx.state._edt = bodyText(theme.fg("muted", "rendering diff…"), theme);
 						const dc = resolveDiffColors(theme);
 						const diff = parseDiff(
 							d.oldContent as string,
@@ -269,11 +269,11 @@ export function registerEditTool(
 							})
 							.catch(() => {
 								if (renderCtx.state._edk !== key) return;
-								renderCtx.state._edt = `${BODY_PAD}${d.summary}`;
+								renderCtx.state._edt = bodyText(String(d.summary), theme);
 								renderCtx.invalidate();
 							});
 					}
-					text.setText(renderCtx.state._edt ?? `${BODY_PAD}${d.summary}`);
+					text.setText(renderCtx.state._edt ?? bodyText(String(d.summary), theme));
 					return undefined;
 				}
 
@@ -284,7 +284,7 @@ export function registerEditTool(
 					if (renderCtx.state._edk !== key) {
 						renderCtx.state._edk = key;
 						// ponytail: call already shows summary; render diffs directly
-						renderCtx.state._edt = `${BODY_PAD}${theme.fg("muted", "rendering diff…")}`;
+						renderCtx.state._edt = bodyText(theme.fg("muted", "rendering diff…"), theme);
 						const dc = resolveDiffColors(theme);
 						Promise.all(
 							(
@@ -301,24 +301,26 @@ export function registerEditTool(
 						)
 							.then((rendered) => {
 								if (renderCtx.state._edk !== key) return;
-								const body = rendered.join(`\n${`${BODY_PAD}${theme.fg("muted", "···")}`}\n`);
+								const body = rendered.join(`\n${bodyLine(theme.fg("muted", "···"), theme)}\n`);
 								renderCtx.state._edt = body;
 								renderCtx.invalidate();
 							})
 							.catch(() => {
 								if (renderCtx.state._edk !== key) return;
-								renderCtx.state._edt = `${BODY_PAD}${d.editCount} edits ${d.summary}`;
+								renderCtx.state._edt = bodyText(`${d.editCount} edits ${d.summary}`, theme);
 								renderCtx.invalidate();
 							});
 					}
-					text.setText(renderCtx.state._edt ?? `${BODY_PAD}${d.editCount} edits ${d.summary}`);
+					text.setText(
+						renderCtx.state._edt ?? bodyText(`${d.editCount} edits ${d.summary}`, theme),
+					);
 					return undefined;
 				}
 
 				const fallback = result.content?.[0];
 				const fallbackText = fallback && isTextContent(fallback) ? fallback.text : "edited";
 				text.setText(
-					fillToolBackground(`${BODY_PAD}${theme.fg("dim", String(fallbackText).slice(0, 120))}`),
+					fillToolBackground(bodyText(theme.fg("dim", String(fallbackText).slice(0, 120)), theme)),
 				);
 				return undefined;
 			},

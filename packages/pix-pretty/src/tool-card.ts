@@ -10,7 +10,7 @@
 import { Box, Markdown } from "@earendil-works/pi-tui";
 import { type CollapseState, tickCollapse } from "@xynogen/pix-runtime/collapse";
 import { resolveBaseBackground } from "./ansi.ts";
-import { BODY_PAD, bodyLine, frameToolResult, moreLines, reuseText } from "./frame.ts";
+import { bodyLine, bodyText, frameToolResult, moreLines, reuseText } from "./frame.ts";
 import {
 	type CollapsedToolStatus,
 	hideCollapsedToolCall,
@@ -195,7 +195,10 @@ export function bodyCardRenderer<D = Record<string, unknown>, S extends RenderSt
 
 		if (ctx.isError || !body.trim()) {
 			text.setText(
-				`${BODY_PAD}${ctx.isError ? theme.fg("error", body || "Error") : theme.fg("muted", "(empty)")}`,
+				bodyText(
+					ctx.isError ? theme.fg("error", body || "Error") : theme.fg("muted", "(empty)"),
+					theme,
+				),
 			);
 			return isPartial ? text : frameToolResult(text, theme, ctx.isError);
 		}

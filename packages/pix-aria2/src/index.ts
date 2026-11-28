@@ -12,12 +12,11 @@
  * shared-daemon reuse yet — those are the named next steps.
  */
 
-import { BODY_PAD, expandHint, frameToolResult } from "@xynogen/pix-pretty/frame";
+import { bodyRows, frameToolResult, indented, moreText } from "@xynogen/pix-pretty/frame";
 import { renderCall, renderDimPreview, renderRow } from "@xynogen/pix-pretty/render-row";
 import { makeActionResult } from "@xynogen/pix-pretty/result";
 import { pluralize } from "@xynogen/pix-pretty/text";
 import { reportToolStatus } from "@xynogen/pix-pretty/tool-status";
-import { Text } from "@xynogen/pix-pretty/tui";
 import { abortable } from "@xynogen/pix-runtime/abort";
 import { type CollapseState, collapseDelayMs, tickCollapse } from "@xynogen/pix-runtime/collapse";
 import type { ExtensionAPI, ExtensionContext } from "@xynogen/pix-runtime/host";
@@ -302,39 +301,34 @@ function register(pi: ExtensionAPI): void {
 					);
 					// The call row carries the title; the heading only stands in once collapsed hides it.
 					if (collapsed) return [heading];
-					const rows: string[] = [];
-					if (downloads) {
-						const shown = options.expanded ? downloads : downloads.slice(0, 6);
-						for (const { handle, status } of shown) {
-							rows.push(...renderDownloadWidget([status], width, theme).slice(1));
-							rows.push(
-								`${BODY_PAD}${theme.fg("accent", handle)}${theme.fg("muted", ` · ${status.status}`)}`,
-							);
-							if (status.errorMessage)
-								rows.push(`${BODY_PAD}${theme.fg("error", status.errorMessage)}`);
-						}
-						if (downloads.length > shown.length)
-							rows.push(
-								`${BODY_PAD}${theme.fg("muted", `… ${downloads.length - shown.length} more downloads `)}${expandHint(theme, context)}`,
-							);
-					} else if (details?.url) {
-						rows.push(
-							`${BODY_PAD}${theme.fg("muted", "Source · ")}${theme.fg("dim", details.url)}`,
-						);
-						if (details.dir)
-							rows.push(
-								`${BODY_PAD}${theme.fg("muted", "Destination · ")}${theme.fg("dim", details.dir)}`,
-							);
-					} else {
-						const count = body.split("\n").length;
-						rows.push(
-							renderDimPreview(body, theme, {
-								maxLines: options.expanded || failed ? count : 8,
-								ctx: context,
-							}),
-						);
-					}
-					return new Text(rows.join("\n"), 0, 0).render(width);
+					const shown = downloads && (options.expanded ? downloads : downloads.slice(0, 6));
+					// The download widget rows carry their own indent; our rows go in the body column.
+					return bodyRows(() =>
+						downloads && shown
+							? [
+									...shown.flatMap(({ handle, status }) => [
+										...renderDownloadWidget([status], width, theme).slice(1).map(indented),
+										`${theme.fg("accent", handle)}${theme.fg("muted", ` · ${status.status}`)}`,
+										status.errorMessage && theme.fg("error", status.errorMessage),
+									]),
+									downloads.length > shown.length &&
+										moreText(downloads.length - shown.length, "more download", theme, context),
+								]
+							: details?.url
+								? [
+										`${theme.fg("muted", "Source · ")}${theme.fg("dim", details.url)}`,
+										details.dir &&
+											`${theme.fg("muted", "Destination · ")}${theme.fg("dim", details.dir)}`,
+									]
+								: [
+										indented(
+											renderDimPreview(body, theme, {
+												maxLines: options.expanded || failed ? body.split("\n").length : 8,
+												ctx: context,
+											}),
+										),
+									],
+					).render(width);
 				},
 				invalidate() {},
 			};

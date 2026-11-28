@@ -5,7 +5,7 @@ import {
 	withOptionalStringArray,
 } from "@xynogen/pix-pretty/batch";
 import type { ToolContext } from "@xynogen/pix-pretty/context";
-import { BODY_PAD, fadeRulePaint, ruleFrame } from "@xynogen/pix-pretty/frame";
+import { bodyText, fadeRulePaint, ruleFrame } from "@xynogen/pix-pretty/frame";
 import { renderTitle } from "@xynogen/pix-pretty/render-row";
 import { renderTree } from "@xynogen/pix-pretty/renderers";
 import { getTextContent, setResultDetails } from "@xynogen/pix-pretty/result";
@@ -144,15 +144,15 @@ export function registerLsTool(
 					text.setText(fillToolBackground(out.join("\n")));
 					return "framed" as const;
 				};
-				// Batch text is already `===== dir =====` sections, not one tree: a dim block.
+				// Batch text is already `===== dir =====` sections, not one tree: one body row per line.
 				if (d?._type === "lsResult" && Array.isArray(d.paths))
-					return framed(String(d.text ?? d.path).split("\n"));
+					return framed(bodyText(String(d.text ?? d.path), theme).split("\n"));
 				if (d?._type === "lsResult" && d.text)
 					return framed(
 						renderTree(d.text as string, d.path as string, theme, renderCtx).split("\n"),
 					);
 				const output = getTextContent(result) || "listed";
-				text.setText(fillToolBackground(`${BODY_PAD}${theme.fg("dim", output.slice(0, 120))}`));
+				text.setText(fillToolBackground(bodyText(theme.fg("dim", output.slice(0, 120)), theme)));
 				return undefined;
 			},
 		}),

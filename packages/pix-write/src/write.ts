@@ -7,7 +7,7 @@ import {
 	resolveDiffColors,
 	summarize,
 } from "@xynogen/pix-pretty/diff-render";
-import { BODY_PAD } from "@xynogen/pix-pretty/frame";
+import { bodyText } from "@xynogen/pix-pretty/frame";
 import { lang } from "@xynogen/pix-pretty/lang";
 import { renderTitle } from "@xynogen/pix-pretty/render-row";
 import { renderFileContent } from "@xynogen/pix-pretty/renderers";
@@ -171,7 +171,7 @@ export function registerWriteTool(
 					// (matches edit). The diff itself is the body.
 					if (renderCtx.state._wdk !== key) {
 						renderCtx.state._wdk = key;
-						renderCtx.state._wdt = theme.fg("muted", "  rendering diff…");
+						renderCtx.state._wdt = bodyText(theme.fg("muted", "rendering diff…"), theme);
 						const dc = resolveDiffColors(theme);
 						const diff = parseDiff(d.oldContent as string, d.newContent as string);
 						renderSplit(diff, d.language as string | undefined, MAX_RENDER_LINES, dc)
@@ -182,16 +182,16 @@ export function registerWriteTool(
 							})
 							.catch(() => {
 								if (renderCtx.state._wdk !== key) return;
-								renderCtx.state._wdt = `${BODY_PAD}${d.summary}`;
+								renderCtx.state._wdt = bodyText(String(d.summary), theme);
 								renderCtx.invalidate();
 							});
 					}
-					text.setText(renderCtx.state._wdt ?? `${BODY_PAD}${d.summary}`);
+					text.setText(renderCtx.state._wdt ?? bodyText(String(d.summary), theme));
 					return undefined;
 				}
 
 				if (d?._type === "noChange") {
-					text.setText(fillToolBackground(`${BODY_PAD}${theme.fg("muted", "✓ no changes")}`));
+					text.setText(fillToolBackground(bodyText(theme.fg("muted", "✓ no changes"), theme)));
 					return undefined;
 				}
 
@@ -201,7 +201,7 @@ export function registerWriteTool(
 						content: rawContent,
 						filePath: fp,
 					} = d as { lines: number; content: string; filePath: string };
-					const base = `${BODY_PAD}${theme.fg("success", `✓ new file (${lineCount} lines)`)}`;
+					const base = bodyText(theme.fg("success", `✓ new file (${lineCount} lines)`), theme);
 					const pk = `nf:${diffThemeCacheKey(theme)}:${fp}:${lineCount}:${renderCtx.expanded ? "full" : "preview"}`;
 					if (renderCtx.state._nfk !== pk) {
 						renderCtx.state._nfk = pk;
@@ -231,7 +231,7 @@ export function registerWriteTool(
 				const fallback = result.content?.[0];
 				const fallbackText = fallback && isTextContent(fallback) ? fallback.text : "written";
 				text.setText(
-					fillToolBackground(`${BODY_PAD}${theme.fg("dim", String(fallbackText).slice(0, 120))}`),
+					fillToolBackground(bodyText(theme.fg("dim", String(fallbackText).slice(0, 120)), theme)),
 				);
 				return undefined;
 			},

@@ -63,12 +63,12 @@ speak:collapsed-success
 speak:collapsed-error
 
    <error>first                                                                        </error>
-<error>second</error>                                                                          
+<error>   second</error>                                                                       
 <error>────────────────────────────────────────────────────────────────────────────────</error>
 speak:collapsed-cancelled
 
    <error>first                                                                        </error>
-<error>second</error>                                                                          
+<error>   second</error>                                                                       
 <error>────────────────────────────────────────────────────────────────────────────────</error>
 speak:hidden-call
 speak:expanded-result
@@ -85,7 +85,7 @@ transcribe:recovery-collapsed
 transcribe:recovery-expanded
 
    <error>Writing failed: permission denied                                            </error>
-<error>recovered transcript</error>                                                            
+<error>   recovered transcript</error>                                                         
 <error>────────────────────────────────────────────────────────────────────────────────</error>
 transcribe:written
 

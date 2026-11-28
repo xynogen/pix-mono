@@ -1,11 +1,16 @@
 /** Rendering for the `graph` tool: call line, live build progress, query trees and results. */
 
-import { BODY_PAD, expandHint, frameToolResult } from "@xynogen/pix-pretty/frame";
+import {
+	bodyText,
+	expandHint,
+	frameToolResult,
+	glyphBody,
+	moreText,
+} from "@xynogen/pix-pretty/frame";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import {
 	dotJoin,
 	hideCollapsedToolCall,
-	renderDimPreview,
 	renderRow,
 	renderTitle,
 } from "@xynogen/pix-pretty/render-row";
@@ -163,60 +168,59 @@ export function renderGraphResult(
 		return new Text(renderBuildProgress(details, t), 0, 0);
 	}
 	const isError = context.isError || details?.outcome === "error";
-	let component: Text;
+	let component: { render(width: number): readonly string[]; invalidate(): void };
 	if (isError) {
-		component = new Text(`${t.fg("error", icon("status.error"))} ${t.fg("error", text)}`, 0, 0);
+		component = glyphBody(t.fg("error", icon("status.error")), t.fg("error", text));
 	} else if (details?.impact || details?.summary) {
+		// Rows are plain; bodyText puts the whole list in the body column once.
 		const rows: string[] = [];
 		if (details.impact) {
 			const info = details.impact;
 			// The call row carries the title and question; keep only the counts.
 			rows.push(
-				`${BODY_PAD}${t.fg("muted", `${pluralize(info.dependents, "dependent")} · ${pluralize(info.files.length, "file")} · ${pluralize(info.tests.length, "test")}`)}`,
+				t.fg(
+					"muted",
+					`${pluralize(info.dependents, "dependent")} · ${pluralize(info.files.length, "file")} · ${pluralize(info.tests.length, "test")}`,
+				),
 			);
 			const packages = new Map<string, number>();
 			for (const file of info.files)
 				packages.set(packageOf(file), (packages.get(packageOf(file)) ?? 0) + 1);
 			const groups = [...packages];
 			for (const [name, count] of options.expanded ? groups : groups.slice(0, 12))
-				rows.push(
-					`${BODY_PAD}${t.fg("accent", name)}${t.fg("muted", ` · ${pluralize(count, "file")}`)}`,
-				);
+				rows.push(`${t.fg("accent", name)}${t.fg("muted", ` · ${pluralize(count, "file")}`)}`);
 			if (!options.expanded && groups.length > 12)
-				rows.push(
-					`${BODY_PAD}${t.fg("muted", `… ${groups.length - 12} more packages `)}${expandHint(t, context)}`,
-				);
+				rows.push(moreText(groups.length - 12, "more package", t, context));
 			if (!options.expanded && info.tests.length > 6)
-				rows.push(
-					`${BODY_PAD}${t.fg("muted", `… ${info.tests.length - 6} more tests `)}${expandHint(t, context)}`,
-				);
+				rows.push(moreText(info.tests.length - 6, "more test", t, context));
 			for (const file of info.tests.slice(0, options.expanded ? info.tests.length : 6))
-				rows.push(`${BODY_PAD}${t.fg("muted", "Test · ")}${t.fg("dim", file)}`);
+				rows.push(`${t.fg("muted", "Test · ")}${t.fg("dim", file)}`);
 			if (info.truncated)
 				rows.push(
-					`${BODY_PAD}${t.fg("warning", "Impact truncated; narrow with path before assuming all callers are covered.")}`,
+					t.fg(
+						"warning",
+						"Impact truncated; narrow with path before assuming all callers are covered.",
+					),
 				);
 		} else if (details.summary) {
 			rows.push(
-				`${BODY_PAD}${t.fg("muted", `${details.summary.remaining}/${details.summary.total} missing or stale`)}`,
+				t.fg("muted", `${details.summary.remaining}/${details.summary.total} missing or stale`),
 			);
 			for (const module of details.summary.modules)
 				rows.push(
-					`${BODY_PAD}${t.fg("accent", module.name)}${t.fg(module.status === "stored" ? "success" : "warning", ` · ${module.status}`)}`,
+					`${t.fg("accent", module.name)}${t.fg(module.status === "stored" ? "success" : "warning", ` · ${module.status}`)}`,
 				);
-			if (!details.summary.modules.length)
-				rows.push(`${BODY_PAD}${t.fg("success", "All summaries are current")}`);
+			if (!details.summary.modules.length) rows.push(t.fg("success", "All summaries are current"));
 		}
-		if (options.expanded)
-			rows.push(renderDimPreview(text, t, { maxLines: Number.MAX_SAFE_INTEGER, ctx: context }));
-		else rows.push(`${BODY_PAD}${expandHint(t, context)}`);
-		component = new Text(rows.join("\n"), 0, 0);
+		if (options.expanded) rows.push(t.fg("dim", text));
+		else rows.push(expandHint(t, context));
+		component = new Text(bodyText(rows.join("\n"), t), 0, 0);
 	} else if (details?.query) {
-		component = new Text(renderQuery(details.query, t), 0, 0);
+		component = new Text(bodyText(renderQuery(details.query, t), t), 0, 0);
 	} else if (details?.action === "build") {
-		component = new Text(`${t.fg("success", icon("status.done"))} ${text}`, 0, 0);
+		component = glyphBody(t.fg("success", icon("status.done")), text);
 	} else {
-		component = new Text(text, 0, 0);
+		component = new Text(bodyText(text, t), 0, 0);
 	}
 	if (options.isPartial) return component;
 	if (!details) return frameToolResult(component, theme, isError);

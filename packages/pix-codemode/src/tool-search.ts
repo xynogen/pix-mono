@@ -1,5 +1,5 @@
 import { resolveBaseBackground } from "@xynogen/pix-pretty/ansi";
-import { frameToolResult } from "@xynogen/pix-pretty/frame";
+import { bodyBlock, bodyColumn, frameToolResult } from "@xynogen/pix-pretty/frame";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import {
 	dotJoin,
@@ -33,18 +33,6 @@ type Context = {
 	invalidate: () => void;
 };
 
-// Body aligns under the tool name: status glyph (2 cols) + space. Rows share the heading column.
-const BODY = "   ";
-
-/** Wrapped text, every row indented to the body column. */
-function bodyText(text: string) {
-	return {
-		render: (width: number) =>
-			wrapTextWithAnsi(text, Math.max(10, width - BODY.length)).map((line) => BODY + line),
-		invalidate() {},
-	};
-}
-
 /**
  * Indented two-column list: names padded to one column so descriptions line up.
  * Collapsed clips each description to one row; expanded wraps it under its column.
@@ -56,20 +44,21 @@ function toolTable(
 	expanded: boolean,
 ) {
 	const glyph = theme.fg("muted", padIcon(icon("tools")));
-	return {
+	// Rows are laid out inside the body column; bodyColumn adds the indent.
+	return bodyColumn({
 		render(width: number) {
 			// ponytail: the name column caps at half the width. Longer names push their description to the next row.
 			const col = Math.min(
 				Math.max(...rows.map((row) => visibleWidth(row.name))),
 				Math.floor(width / 2),
 			);
-			const lead = BODY.length + visibleWidth(padIcon(icon("tools"))) + 1;
+			const lead = visibleWidth(padIcon(icon("tools"))) + 1;
 			const gutter = " ".repeat(lead + col + 2);
 			const descWidth = Math.max(10, width - gutter.length);
-			const out = [BODY + truncateToWidth(heading, width - BODY.length, "…")];
+			const out = [truncateToWidth(heading, width, "…")];
 			for (const { name, desc } of rows) {
 				const nameWidth = visibleWidth(name);
-				const head = `${BODY}${glyph} ${theme.fg("accent", name)}`;
+				const head = `${glyph} ${theme.fg("accent", name)}`;
 				const body = expanded
 					? wrapTextWithAnsi(theme.fg("dim", desc), descWidth)
 					: [truncateToWidth(theme.fg("dim", desc), descWidth, "…")];
@@ -85,7 +74,7 @@ function toolTable(
 			return out;
 		},
 		invalidate() {},
-	};
+	});
 }
 
 export function renderToolSearchCall(args: Args, theme: ThemeLike, ctx: Context) {
@@ -113,7 +102,7 @@ export function renderToolSearchResult(
 	resolveBaseBackground(theme);
 	const body = getTextContent(result);
 	if (options.isPartial) return new Text("", 0, 0);
-	if (ctx.isError) return frameToolResult(bodyText(theme.fg("error", body)), theme, true);
+	if (ctx.isError) return frameToolResult(bodyBlock(theme.fg("error", body)), theme, true);
 	const loaded = result.details?.loaded ?? [];
 	if (tickCollapse("tool_search", ctx.state, ctx.invalidate, options.expanded)) {
 		return new Text(
@@ -127,7 +116,7 @@ export function renderToolSearchResult(
 			0,
 		);
 	}
-	if (!loaded.length) return frameToolResult(bodyText(theme.fg("muted", body)), theme, false);
+	if (!loaded.length) return frameToolResult(bodyBlock(theme.fg("muted", body)), theme, false);
 	// ponytail: Pi's text format is `- name: first description line`. Unknown lines still show the name.
 	const descriptions = new Map(
 		body

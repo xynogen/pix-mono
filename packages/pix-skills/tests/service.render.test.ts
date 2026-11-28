@@ -103,7 +103,8 @@ test("captures registered skill Text output and complete expanded instructions",
 				expect(
 					rendered
 						.slice(2, -1)
-						.map((row) => row.match(/<muted>(.*?)<\/muted>/)?.[1] ?? "")
+						// Wrapped rows keep the body indent; only the text must survive the wrap.
+						.map((row) => row.match(/<muted>(.*?)<\/muted>/)?.[1]?.trimStart() ?? "")
 						.join(""),
 				).toBe(`${"x".repeat(101)}`);
 			await fixture.runtime.update(collapseSection, (current) => ({

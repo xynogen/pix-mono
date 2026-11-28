@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { rgbColor, styleText, Text, type TextStyle, visibleWidth } from "@earendil-works/pi-tui";
 import { MAX_PREVIEW_LINES } from "../src/config.ts";
+import { BODY_PAD } from "../src/frame.ts";
 import { getIconMode, icon, iconFor, setIconMode } from "../src/icon-catalog.ts";
 import {
 	clickToggle,
@@ -323,7 +324,10 @@ describe("renderDimPreview", () => {
 		const lines = plain(renderDimPreview("a\nb", theme, { frame: true, header: "2 files" })).split(
 			"\n",
 		);
-		expect(lines.slice(0, -1).map((line) => line.trimEnd())).toEqual(["	a", "	b"]);
+		expect(lines.slice(0, -1).map((line) => line.trimEnd())).toEqual([
+			`${BODY_PAD}a`,
+			`${BODY_PAD}b`,
+		]);
 		expect(lines.at(-1)).toMatch(/^─{3,}$/);
 	});
 

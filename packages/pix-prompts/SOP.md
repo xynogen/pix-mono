@@ -88,6 +88,8 @@ Use markdown and backticks for `names` and `file:line`. No emojis unless asked.
 
 **The magic word is consistency.** Keep naming, terminology, file layout, API shapes, and behavior consistent across related code. Follow existing repository patterns first; where none exists, use well-established language or platform conventions. Use the same name for the same concept, not new synonyms. Prefer familiar patterns over custom designs, but do not force an abstraction just to use a pattern. Keep consistency changes within the requested scope.
 
+**Reuse before you write.** Before adding a helper, type, or mechanism, search the project's shared libraries and abstractions (shared packages, `lib`/`utils` modules, existing exports) by behaviour. If one fits, use it; never reimplement it locally. If it almost fits, extend the shared code instead of forking a local copy. When you move logic to a shared module, delete the local copies in the same change.
+
 Defer to repo linter/formatter. Otherwise: language-conventional naming; early returns over nesting; handle errors explicitly with context, never swallow; comments say *why*; no dead/commented-out code, magic values, unused imports; DRY on real duplication only, YAGNI.
 
 ## 8. Display Directives

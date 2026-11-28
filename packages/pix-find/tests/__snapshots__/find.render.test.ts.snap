@@ -34,7 +34,7 @@ exports[`captures registered find scopes, highlights, batch and result states 1`
   ],
   "error": [
     "",
-    "<error>Invalid glob pattern: [</error>                                                         ",
+    "   <error>Invalid glob pattern: [</error>                                                      ",
     "<error>────────────────────────────────────────────────────────────────────────────────</error>",
   ],
   "expanded": [
@@ -47,7 +47,7 @@ exports[`captures registered find scopes, highlights, batch and result states 1`
   ],
   "expandedError": [
     "",
-    "<error>Invalid glob pattern: [</error>                                                         ",
+    "   <error>Invalid glob pattern: [</error>                                                      ",
     "<error>────────────────────────────────────────────────────────────────────────────────</error>",
   ],
   "hiddenCall": [],

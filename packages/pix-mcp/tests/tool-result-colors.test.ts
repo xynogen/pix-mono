@@ -81,9 +81,10 @@ test("default terminal MCP results use a status-colored solid close", () => {
 		{ isError: true, expanded: false },
 	).render(40);
 
-	expect(success[0]).toBe("«toolOutput»done");
+	// The body sits in the body column, under the tool title.
+	expect(success[0]).toBe("   «toolOutput»done");
 	expect(success.at(-1)).toBe(`«success»${"─".repeat(40)}`);
-	expect(failed[0]).toBe("«toolOutput»done");
+	expect(failed[0]).toBe("   «toolOutput»done");
 	expect(failed.at(-1)).toBe(`«error»${"─".repeat(40)}`);
 });
 
@@ -100,9 +101,9 @@ test("expanded MCP results use the same status-colored solid close", () => {
 		{ isError: true, expanded: true },
 	).render(8);
 
-	expect(success[0]).toBe("«toolOut");
+	expect(success[0]).toBe("   «tool");
 	expect(success.at(-1)).toBe("«success»────────");
-	expect(failed[0]).toBe("«toolOut");
+	expect(failed[0]).toBe("   «tool");
 	expect(failed.at(-1)).toBe("«error»────────");
 });
 
