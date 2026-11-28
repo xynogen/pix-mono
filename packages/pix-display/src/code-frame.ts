@@ -1,6 +1,7 @@
 /**
- * Interactions on a code frame's header row: the arrow at the left folds the block,
- * the `copy` button at the right end writes its source to the system clipboard.
+ * Interactions on a code frame's header row: a click anywhere on the row folds the
+ * block, except the `copy` button at its right end, which writes the source to the
+ * system clipboard.
  *
  * Rows come from the same render that drew the frames, so a hit test cannot drift
  * from what the user sees. Display only: the session keeps the raw text.
@@ -66,20 +67,19 @@ function copyFrame(frame: CodeFrame): void {
 }
 
 /**
- * Left click on a frame's header: the arrow folds the block, the trailing `copy`
- * button writes it. Returns true when the click was ours.
+ * Left click on a frame's header row: the trailing `copy` button writes the block,
+ * anywhere else on the row folds it. Returns true when the click was ours.
  */
 export function frameClickAt(owner: Owner, event: Click): boolean {
 	if (event.type !== "click" || event.button !== "left") return false;
 	const frame = frames.get(owner)?.find((candidate) => candidate.row === event.y);
 	if (!frame) return false;
-	if (event.x < FOLD_ARROW) {
-		if (folded.has(frame.text)) folded.delete(frame.text);
-		else folded.add(frame.text);
-		owner.invalidate?.();
+	if (event.x >= event.width - COPY_BUTTON.length) {
+		copyFrame(frame);
 		return true;
 	}
-	if (event.x < event.width - COPY_BUTTON.length) return false;
-	copyFrame(frame);
+	if (folded.has(frame.text)) folded.delete(frame.text);
+	else folded.add(frame.text);
+	owner.invalidate?.();
 	return true;
 }

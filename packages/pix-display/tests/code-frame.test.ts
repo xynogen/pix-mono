@@ -6,6 +6,7 @@ import {
 	type CodeFrame,
 	frameClickAt,
 	initCodeFrames,
+	isFolded,
 	rememberFrames,
 	setCodeFramesExpanded,
 } from "../src/code-frame.js";
@@ -46,7 +47,7 @@ describe("code frame header", () => {
 		expect(frames).toEqual([{ row: 0, text: "if x:\n    y()" }]);
 	});
 
-	it("copies on a click inside the button and ignores the rest of the row", () => {
+	it("copies on a click inside the button and folds anywhere else on the row", () => {
 		const ui = fakeUi();
 		const written: string[] = [];
 		initCodeFrames(ui, (text) => {
@@ -59,8 +60,14 @@ describe("code frame header", () => {
 
 		expect(frameClickAt(owner, click(width - COPY_BUTTON.length, 2, width))).toBe(true);
 		expect(written).toEqual(["a\nb"]);
-		expect(frameClickAt(owner, click(width - COPY_BUTTON.length - 1, 2, width))).toBe(false);
 		expect(frameClickAt(owner, click(width - 1, 1, width))).toBe(false);
+		expect(written).toEqual(["a\nb"]);
+
+		// The whole header row folds: the label, the rule, and just left of the button.
+		expect(frameClickAt(owner, click(3, 2, width))).toBe(true);
+		expect(isFolded("a\nb")).toBe(true);
+		expect(frameClickAt(owner, click(width - COPY_BUTTON.length - 1, 2, width))).toBe(true);
+		expect(isFolded("a\nb")).toBe(false);
 		expect(written).toEqual(["a\nb"]);
 	});
 
