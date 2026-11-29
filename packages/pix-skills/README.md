@@ -166,6 +166,7 @@ as `/skill:<name>` slash commands.
 | `explain` | Trace and explain existing code in plain STE-style language |
 | `finish` | Branch completion — verify, decide merge/PR/keep, clean up |
 | `format` | Select and run the project's formatter, check mode before write mode |
+| `freecad` | FreeCAD parts with an engineer's mindset: ISO/DIN/ANSI standards, proven patterns, simple joinery, clearance per production method |
 | `handoff` | Toggle session handoff — write or read+delete `HANDOFF.md` |
 | `harden` | Retrofit a fail-fast static-analysis gate onto an existing project |
 | `human` | Audit and rewrite text to remove AI writing patterns (bundle with references) |
