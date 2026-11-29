@@ -3,29 +3,29 @@
 exports[`W1 capture: resume restarts progress polling after paused downloads clear it: single active widget 1`] = `
 [
   "<borderMuted>────────────────────────────────────────────────────────────────────────────────</borderMuted>",
-  "<toolTitle>↓︎   Download</toolTitle><muted> │ </muted><dim>file.iso</dim>            <accent>█████</accent><muted>░░░░</muted>  <muted>50% · 50 B/100 B · 10 B/s · eta 5s</muted>",
+  "<toolTitle>↓︎   Download</toolTitle><muted> │ </muted><accent>dl-fixed-otter-42</accent><muted> · </muted><dim>file.iso</dim><right/><muted>50% · 50 B/100 B · 10 B/s · eta 5s</muted>",
 ]
 `;
 
 exports[`W1 capture: resume restarts progress polling after paused downloads clear it: active widget 1`] = `
 [
   "<borderMuted>────────────────────────────────────────────────────────────────────────────────</borderMuted>",
-  "<toolTitle>↓︎   Download</toolTitle><muted> │ </muted><dim>file.iso</dim>          <accent>████</accent><muted>░░░░</muted>  <muted>   50% · 50 B/100 B · 10 B/s · eta 5s</muted>",
-  "<toolTitle>            </toolTitle><muted> │ </muted><dim>a-long-d</dim><muted>ownload-</muted>  <accent>██</accent><muted>░░░░░░</muted>  <muted>25% · 250 B/1000 B · 100 B/s · eta 8s</muted>",
+  "<toolTitle>↓︎   Download</toolTitle><muted> │ </muted><accent>dl-fixed-otter-42</accent><muted> · file.i</muted>  <muted><right/>50% · 50 B/100 B · 10 B/s · eta 5s</muted>",
+  "<toolTitle>            </toolTitle><muted> │ </muted><accent>dl-fixed-otter-43</accent><muted> · a-long</muted><right/><muted>25% · 250 B/1000 B · 100 B/s · eta 8s</muted>",
 ]
 `;
 
 exports[`W1 capture: resume restarts progress polling after paused downloads clear it: wide widget 1`] = `
 [
   "<borderMuted>────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────</borderMuted>",
-  "<toolTitle>↓︎   Download</toolTitle><muted> │ </muted><dim>file.iso</dim>                                    <accent>███████████</accent><muted>░░░░░░░░░░░</muted>  <muted>   50% · 50 B/100 B · 10 B/s · eta 5s</muted>",
-  "<toolTitle>            </toolTitle><muted> │ </muted><dim>a-long-download-name-for-width-sen</dim><muted>sitive-p</muted>  <accent>██████</accent><muted>░░░░░░░░░░░░░░░░</muted>  <muted>25% · 250 B/1000 B · 100 B/s · eta 8s</muted>",
+  "<toolTitle>↓︎   Download</toolTitle><muted> │ </muted><accent>dl-fixed-otter-42</accent><muted> · </muted><dim>file.iso</dim>                      <accent>████████</accent><muted>░░░░░░░░</muted>  <muted><right/>50% · 50 B/100 B · 10 B/s · eta 5s</muted>",
+  "<toolTitle>            </toolTitle><muted> │ </muted><accent>dl-fixed-otter-43</accent><muted> · </muted><dim>a-long-download-name</dim><muted>-for-wid</muted>  <accent>████</accent><muted>░░░░░░░░░░░░</muted><right/><muted>25% · 250 B/1000 B · 100 B/s · eta 8s</muted>",
 ]
 `;
 
 exports[`W1 capture: resume restarts progress polling after paused downloads clear it: retained completion 1`] = `
 [
   "<borderMuted>────────────────────────────────────────────────────────────────────────────────</borderMuted>",
-  "<toolTitle>↓︎   Download</toolTitle><muted> │ </muted><dim>file.iso</dim>                      <success>███████████████</success>  <muted>100% · 100 B/100 B</muted>",
+  "<toolTitle>↓︎   Download</toolTitle><muted> │ </muted><accent>dl-fixed-otter-42</accent><muted> · </muted><dim>file.iso</dim>        <success>█████████</success><right/><muted>100% · 100 B/100 B</muted>",
 ]
 `;

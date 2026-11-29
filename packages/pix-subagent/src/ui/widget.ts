@@ -276,6 +276,7 @@ export class AgentWidget {
 			`${icon} ` +
 			[
 				name === "Agent" ? "" : theme.fg("toolTitle", name),
+				theme.fg("accent", a.id),
 				modelLabel.trimStart(),
 				modeTag.trimStart(),
 				statusText.trimStart(),
@@ -357,6 +358,7 @@ export class AgentWidget {
 				`${theme.fg("toolTitle", padIcon(frame))} ` +
 				[
 					name === "Agent" ? "" : theme.fg("toolTitle", theme.bold(name)),
+					theme.fg("accent", a.id),
 					modelLabel.trimStart(),
 					modeTag.trimStart(),
 				]
@@ -373,6 +375,7 @@ export class AgentWidget {
 				`${theme.fg("muted", padIcon(icon("status.pending")))} ` +
 					[
 						getDisplayName(a.type) === "Agent" ? "" : theme.fg("toolTitle", getDisplayName(a.type)),
+						theme.fg("accent", a.id),
 						a.invocation?.modelName ? theme.fg("muted", `[${a.invocation.modelName}]`) : "",
 					]
 						.filter(Boolean)

@@ -94,7 +94,7 @@ test("captures BTW card and widget with fixed settings, clock, and spinner", asy
 			// Empty Text renders a blank row. The host omits the widget when jobs are not visible.
 			const rows =
 				jobs.length && label !== "expired"
-					? captureRows(component, { width: 80, surface: "component" })
+					? captureRows(component, { width: 80, surface: "component", anchor: true })
 					: renderBtwWidget([...jobs], theme, 0, now, 80, 10_000);
 			output.push(`widget:${label}`, ...rows);
 			if (label === "overflow") expect(rows).toHaveLength(12);

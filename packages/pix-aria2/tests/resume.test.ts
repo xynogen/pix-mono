@@ -98,9 +98,9 @@ test("W1 capture: resume restarts progress polling after paused downloads clear 
 		const rendered = component.render(60) as string[];
 		expect(rendered[0]).toBe("─".repeat(60));
 		expect(rendered).toHaveLength(2);
-		expect(rendered[1]).toMatch(/^\S+\s+Download │ file\.iso.*50%/);
+		expect(rendered[1]).toMatch(/^\S+\s+Download │ dl-fixed-otter-\d+ · file\.iso.*50%/);
 		expect(
-			captureRows(widget({}, roleTheme()), { width: 80, surface: "component" }),
+			captureRows(widget({}, roleTheme()), { width: 80, surface: "component", anchor: true }),
 		).toMatchSnapshot("single active widget");
 		active.push({
 			gid: "gid-2",
@@ -112,12 +112,12 @@ test("W1 capture: resume restarts progress polling after paused downloads clear 
 		});
 		await poll();
 		const progress = widget({}, roleTheme());
-		expect(captureRows(progress, { width: 80, surface: "component" })).toMatchSnapshot(
-			"active widget",
-		);
-		expect(captureRows(progress, { width: 120, surface: "component" })).toMatchSnapshot(
-			"wide widget",
-		);
+		expect(
+			captureRows(progress, { width: 80, surface: "component", anchor: true }),
+		).toMatchSnapshot("active widget");
+		expect(
+			captureRows(progress, { width: 120, surface: "component", anchor: true }),
+		).toMatchSnapshot("wide widget");
 
 		active = [
 			{
@@ -132,7 +132,7 @@ test("W1 capture: resume restarts progress polling after paused downloads clear 
 		await poll();
 		expect(widget).toBeDefined();
 		expect(
-			captureRows(widget({}, roleTheme()), { width: 80, surface: "component" }),
+			captureRows(widget({}, roleTheme()), { width: 80, surface: "component", anchor: true }),
 		).toMatchSnapshot("retained completion");
 		now += collapseDelayMs() + 1;
 		await poll();

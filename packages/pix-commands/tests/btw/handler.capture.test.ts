@@ -105,7 +105,10 @@ async function captureBtw(onStage = (_stage: string) => {}) {
 		);
 		expect(runs[0]?.contextPreamble?.match(/User: message-/g)).toHaveLength(10);
 		if (!widget) throw new Error("BTW widget is missing");
-		output.push("registered:running", ...captureRows(widget, { width: 80, surface: "component" }));
+		output.push(
+			"registered:running",
+			...captureRows(widget, { width: 80, surface: "component", anchor: true }),
+		);
 		now += 2_100;
 		results[0]?.resolve({
 			text: "Read the file.",
@@ -115,7 +118,7 @@ async function captureBtw(onStage = (_stage: string) => {}) {
 		await published.promise;
 		output.push(
 			"registered:completed",
-			...captureRows(widget, { width: 80, surface: "component" }),
+			...captureRows(widget, { width: 80, surface: "component", anchor: true }),
 		);
 		expect(cards[0]).toMatchObject({
 			question: "What did we change?",

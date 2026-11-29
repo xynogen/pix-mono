@@ -28,10 +28,10 @@ describe("todo progress widget", () => {
 		const rows = renderTodoWidget(items, true, 80, theme);
 		expect(plain(rows)).toEqual([
 			"─".repeat(80),
-			`${title}in progress · Implement the widget · 2/3`,
+			`${title}in progress · Implement the widget · #2 · 2/3`,
 		]);
 		expect(semanticRow(rows[1]!)).toMatch(
-			/<accent>in progress<\/accent>.*<accent>Implement the widget<\/accent><muted> · 2\/3<\/muted>/,
+			/<accent>in progress<\/accent>.*<accent>Implement the widget<\/accent><muted> · <\/muted><accent>#2<\/accent><muted> · 2\/3<\/muted>/,
 		);
 		expect(semanticRow(rows[1]!)).toMatch(
 			/^<toolTitle>.+ Todo {4}<\/toolTitle><muted> │ <\/muted><accent>in progress<\/accent>/,
@@ -48,13 +48,13 @@ describe("todo progress widget", () => {
 			),
 		);
 		expect(rows).toHaveLength(2);
-		expect(rows[1]).toBe(`${title}in progress · 1 blocked · Implement the widget · 1/4 done`);
+		expect(rows[1]).toBe(`${title}in progress · 1 blocked · Implement the widget · #2 · 1/4 done`);
 	});
 
 	test("shows next pending task without claiming it has started; caps independent tasks", () => {
 		const pending: TodoItem[] = [{ id: 4, text: "Not started", status: "pending" }];
 		expect(plain(renderTodoWidget(pending, true, 80, theme))[1]).toBe(
-			`${title}pending · Not started · 1/1`,
+			`${title}pending · Not started · #4 · 1/1`,
 		);
 		const many = Array.from(
 			{ length: 5 },
@@ -62,7 +62,7 @@ describe("todo progress widget", () => {
 		);
 		const rows = plain(renderTodoWidget(many, false, 80, theme));
 		expect(rows).toHaveLength(2);
-		expect(rows[1]).toBe(`${title}in progress · 5 active · Work · 0/5 done`);
+		expect(rows[1]).toBe(`${title}in progress · 5 active · Work · #1 · 0/5 done`);
 	});
 
 	test("fades long descriptions and fits Unicode in narrow terminals", () => {
@@ -122,11 +122,11 @@ describe("todo progress widget", () => {
 				},
 			} as never);
 			await handlers.get("session_start")!({}, ctx);
-			expect(show()).toMatch(/Todo {5}│ in progress · Implement the widget · 2\/3/);
+			expect(show()).toMatch(/Todo {5}│ in progress · Implement the widget · #2 · 2\/3/);
 			const call = (params: Record<string, unknown>) =>
 				tool.execute("widget-test", params, undefined, undefined, ctx as never);
 			await call({ action: "update", id: 3, status: "in_progress" });
-			expect(show()).toMatch(/Todo {5}│ in progress · Run checks · 3\/3/);
+			expect(show()).toMatch(/Todo {5}│ in progress · Run checks · #3 · 3\/3/);
 			const unchanged = show();
 			expect((await call({ action: "update", id: 99, status: "done" })).isError).toBe(true);
 			expect(show()).toBe(unchanged);
@@ -135,14 +135,14 @@ describe("todo progress widget", () => {
 			jest.advanceTimersByTime(1_100);
 			expect(widget).toBeUndefined();
 			await call({ action: "set", items: "Fresh task" });
-			expect(show()).toMatch(/Todo {5}│ pending · Fresh task · 1\/1/);
+			expect(show()).toMatch(/Todo {5}│ pending · Fresh task · #1 · 1\/1/);
 			await call({ action: "clear" });
 			expect(widget).toBeUndefined();
 			await call({ action: "set", items: "Finish" });
 			await call({ action: "update", id: 1, status: "done" });
 			await call({ action: "add", items: "More work" });
 			jest.advanceTimersByTime(1_100);
-			expect(show()).toMatch(/Todo {5}│ pending · More work · 2\/2/);
+			expect(show()).toMatch(/Todo {5}│ pending · More work · #2 · 2\/2/);
 			entries.length = 0;
 			await handlers.get("session_start")!({}, ctx);
 			expect(widget).toBeUndefined();

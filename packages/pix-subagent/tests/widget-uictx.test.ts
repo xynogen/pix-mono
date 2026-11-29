@@ -140,7 +140,7 @@ test("long agent descriptions fade after fixed model, stats and status columns",
 			const rows = component.render();
 			expect(rows).toHaveLength(2);
 			expect(stripTerminalSequences(rows[1]!)).toMatch(
-				/^\S+\s+Agent +│ \S+\s+\[GPT\] \(fork\) · 界.* {2,}\d+(?:\.\d+)?s$/,
+				/^\S+\s+Agent +│ \S+\s+a1 \[GPT\] \(fork\) · 界.* {2,}\d+(?:\.\d+)?s$/,
 			);
 			expect(rows[1]).toContain("\x1b[38;2;20;20;20m");
 			for (const row of rows) expect(visibleWidth(row)).toBeLessThanOrEqual(width);
@@ -190,8 +190,8 @@ test("a second agent adds only one row; live activity replaces the description",
 		const component = ctx.widgetContent({ terminal: { columns: 120 } }, ctx.theme);
 		const rows = component.render();
 		expect(rows).toHaveLength(3);
-		expect(rows[1]).toMatch(/^\S+\s+Agent +│ \S+\s+\(fork\) · reading.*\d.*s$/);
-		expect(rows[2]).toMatch(/^ +│ \S+\s+\(fork\) · long job.*\d.*s$/);
+		expect(rows[1]).toMatch(/^\S+\s+Agent +│ \S+\s+a1 \(fork\) · reading.*\d.*s$/);
+		expect(rows[2]).toMatch(/^ +│ \S+\s+a2 \(fork\) · long job.*\d.*s$/);
 		expect(visibleWidth(rows[1]!.split("│")[0]!)).toBe(visibleWidth(rows[2]!.split("│")[0]!));
 		expect(rows.join("\n").match(/\bAgent\b/g)).toHaveLength(1);
 		agents.pop();

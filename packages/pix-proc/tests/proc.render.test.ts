@@ -134,7 +134,8 @@ test("proc registered self shell, modal, and widget with a fake manager", async 
 			name: string,
 			component: Component,
 			surface: "component" | "host-self" = "component",
-		) => states.push(name, ...captureRows(component, { width: 80, surface }));
+			anchor = false,
+		) => states.push(name, ...captureRows(component, { width: 80, surface, anchor }));
 		capture(
 			"wrapped call",
 			tool.renderCall(
@@ -245,7 +246,7 @@ test("proc registered self shell, modal, and widget with a fake manager", async 
 		shutdown = () => events.get("session_shutdown")!({}, { ui });
 		await events.get("session_start")!({}, { ui });
 		if (!widget) throw new Error("Widget not registered");
-		capture("running capped and recent widget", widget);
+		capture("running capped and recent widget", widget, "component", true);
 		now += 1_000;
 		for (const callback of timers.values()) callback();
 		const updatedRows = widget.render(80).map(stripTerminalSequences);

@@ -42,7 +42,9 @@ export function renderTodoWidget(
 			(text) => theme.fg("muted", text),
 		);
 	const separator = theme.fg("muted", " · ");
-	const metadata = separator + theme.fg("muted", position);
+	// The item id is what tools take: it follows the task and is never faded.
+	const id = current ? separator + theme.fg("accent", `#${current.id}`) : "";
+	const metadata = id + separator + theme.fg("muted", position);
 	const room = width - visibleWidth(prefix) - visibleWidth(metadata) - visibleWidth(separator);
 	const paint = (text: string, fade: number) =>
 		fade === 0

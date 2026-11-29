@@ -48,7 +48,7 @@ describe("process activity row", () => {
 		] as const) {
 			const row = processRow({ ...meta, status, exitCode }, 65_000, 100, theme);
 			expect(stripTerminalSequences(row)).toMatch(
-				new RegExp(`^\\S+ ${word.replace(/[()]/g, "\\$&")} · proc-dev · `),
+				new RegExp(`^\\S+ ${word.replace(/[()]/g, "\\$&")} · proc-dev · bun run dev `),
 			);
 			expect(stripTerminalSequences(row)).toMatch(/ 1m05s$/);
 		}
@@ -93,14 +93,16 @@ describe("process activity row", () => {
 		});
 	}
 
-	test("puts status and friendly name before the dim command, with only time anchored right", () => {
+	test("puts status, handle and friendly name before the dim command, with only time anchored right", () => {
 		const row = processRow(
 			{ ...meta, name: "Frontend", command: "bun run dev" },
 			42_000,
 			100,
 			theme,
 		);
-		expect(stripTerminalSequences(row)).toMatch(/^\S+ running · Frontend · bun run dev +42s$/);
+		expect(stripTerminalSequences(row)).toMatch(
+			/^\S+ running · Frontend · proc-dev · bun run dev +42s$/,
+		);
 	});
 
 	test("keeps terminal controls and masked environment secrets out of labels", () => {
@@ -110,6 +112,8 @@ describe("process activity row", () => {
 			120,
 			theme,
 		);
-		expect(stripTerminalSequences(row)).toMatch(/server name · TOKEN=\*\*\* bun run dev/);
+		expect(stripTerminalSequences(row)).toMatch(
+			/server name · proc-dev · TOKEN=\*\*\* bun run dev/,
+		);
 	});
 });

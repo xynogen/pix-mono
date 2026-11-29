@@ -3,8 +3,8 @@
 exports[`BTW handler keeps bounded default context, opt-out, model inheritance, and display isolation 1`] = `
 "registered:running
 <borderMuted>────────────────────────────────────────────────────────────────────────────────</borderMuted>
-<toolTitle>⠋   BTW     </toolTitle><muted> │ </muted><toolTitle+bold>#1</toolTitle+bold> <muted>[Selected model] · </muted><dim>thinking…</dim>                              <muted>0.0s</muted>
+<toolTitle>⠋   BTW     </toolTitle><muted> │ </muted><toolTitle+bold>#1</toolTitle+bold> <muted>[Selected model] · </muted><dim>thinking…</dim><right/><muted>0.0s</muted>
 registered:completed
 <borderMuted>────────────────────────────────────────────────────────────────────────────────</borderMuted>
-<toolTitle>✓︎   BTW     </toolTitle><muted> │ </muted><toolTitle+bold>#1</toolTitle+bold> <muted>[Selected model]</muted><success> · completed</success><muted> · </muted><dim>Read the file.</dim>             <muted>2.1s</muted>"
+<toolTitle>✓︎   BTW     </toolTitle><muted> │ </muted><toolTitle+bold>#1</toolTitle+bold> <muted>[Selected model]</muted><success> · completed</success><muted> · </muted><dim>Read the file.</dim><right/><muted>2.1s</muted>"
 `;

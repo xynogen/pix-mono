@@ -8,7 +8,7 @@ import {
 } from "@earendil-works/pi-tui";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import type { DlStatus } from "../src/format.ts";
-import { renderDownloadWidget } from "../src/widget.ts";
+import { renderDownloadWidget as renderWithHandle } from "../src/widget.ts";
 
 const theme = {
 	fg: (_role: string, text: string) => text,
@@ -31,6 +31,8 @@ const download: DlStatus = {
 		},
 	],
 };
+const renderDownloadWidget = (downloads: DlStatus[], width: number, t: typeof theme) =>
+	renderWithHandle(downloads, width, t, () => "dl-x");
 
 test("download rows keep faded filename/URL left, a proportional bar, and aligned stats right", () => {
 	const rows = renderDownloadWidget(
@@ -42,9 +44,9 @@ test("download rows keep faded filename/URL left, a proportional bar, and aligne
 	expect(rows).toHaveLength(3);
 	expect(plain[0]).toBe("─".repeat(150));
 	expect(plain[1]).toMatch(
-		/^\S+\s+Download │ 界.*https:.*█{6}░{18} {2}25% · 250 B\/1000 B · 100 B\/s · eta 8s$/,
+		/^\S+\s+Download │ dl-x · 界.*https:.*█{6}░{18} {2}25% · 250 B\/1000 B · 100 B\/s · eta 8s$/,
 	);
-	expect(plain[2]).toMatch(/^ +│ short\.iso.*█{6}░{18} {2}25%/);
+	expect(plain[2]).toMatch(/^ +│ dl-x · short\.iso +█{6}░{18} {2}25%/);
 	expect(visibleWidth(plain[1]!.split("│")[0]!)).toBe(visibleWidth(plain[2]!.split("│")[0]!));
 	expect(visibleWidth(plain[1]!.split("25%")[0]!)).toBe(visibleWidth(plain[2]!.split("25%")[0]!));
 	expect(rows[1]).toContain("\x1b[38;2;60;60;60m");
@@ -61,7 +63,7 @@ test("download rows keep faded filename/URL left, a proportional bar, and aligne
 test("each download adds one content row without a separate heading", () => {
 	const single = renderDownloadWidget([download], 150, theme).map(stripTerminalSequences);
 	expect(single).toHaveLength(2);
-	expect(single[1]).toMatch(/^\S+\s+Download │ 界.*https:.*█.*25%/);
+	expect(single[1]).toMatch(/^\S+\s+Download │ dl-x · 界.*https:.*█.*25%/);
 	const multiple = renderDownloadWidget([download, download], 150, theme).map(
 		stripTerminalSequences,
 	);

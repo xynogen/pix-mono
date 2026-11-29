@@ -131,7 +131,8 @@ class DownloadManager {
 		this.ui.setWidget(
 			WIDGET_KEY,
 			(_tui, theme) => ({
-				render: (width: number) => renderDownloadWidget(visible, width, theme),
+				render: (width: number) =>
+					renderDownloadWidget(visible, width, theme, (gid) => this.handleFor(gid)),
 				invalidate() {},
 			}),
 			{ placement: "aboveEditor" },

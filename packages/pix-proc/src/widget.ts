@@ -43,18 +43,26 @@ export function processRow(m: ProcMeta, now: number, width: number, theme: Theme
 		...(m.logError ? [theme.fg("error", "log error")] : []),
 		...(m.capped ? [theme.fg("warning", "capped")] : []),
 	].join(separator);
-	const identity = stripTerminalSequences(
-		procLabel({ command: (m.name || m.handle).replace(/\s+/g, " ") }),
-	).replace(/[\x00-\x1f\x7f-\x9f]/g, " ");
-	const prefix = `${chips}${separator}${fadeText(identity, 24, (t, f) => (f === 0 ? theme.fg("accent", t) : theme.style(t, { fg: mixColors(theme.colors.accent, theme.colors.muted, f) })))}${separator}`;
+	const clean = (text: string) =>
+		stripTerminalSequences(procLabel({ command: text.replace(/\s+/g, " ") })).replace(
+			/[\x00-\x1f\x7f-\x9f]/g,
+			" ",
+		);
+	const accent = (t: string, f: number) =>
+		f === 0
+			? theme.fg("accent", t)
+			: theme.style(t, { fg: mixColors(theme.colors.accent, theme.colors.muted, f) });
+	const name = m.name ? fadeText(clean(m.name), 24, accent) + separator : "";
+	// The handle is what tools take: last of the identity, never faded; the dim command yields.
+	const prefix = `${chips}${separator}${name}${theme.fg("accent", clean(m.handle))}${separator}`;
 	const metadata = badge;
 	const metadataWidth = visibleWidth(metadata);
 	const available = width - metadataWidth - 1;
-	const prefixWidth = visibleWidth(prefix);
 	const label = stripTerminalSequences(procLabel({ command: m.command }))
 		.replace(/[\x00-\x1f\x7f-\x9f]/g, " ")
 		.replace(/\s+/g, " ")
 		.trim();
+	const prefixWidth = visibleWidth(prefix);
 	const body =
 		prefixWidth >= available
 			? fadeLine(prefix, available, paint)

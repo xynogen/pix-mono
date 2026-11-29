@@ -2,6 +2,7 @@ import { expect, spyOn, test } from "bun:test";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { benchlm, modelgrep } from "@xynogen/pix-data";
+import * as lfid from "@xynogen/pix-runtime/lfid";
 import { collapseSection } from "@xynogen/pix-runtime/sections";
 import { captureRows, roleTheme, withUiFixture } from "../../../scripts/ui-capture.ts";
 import {
@@ -583,7 +584,11 @@ test("captures the registered widget and status through same-component transitio
 					label,
 					width: tui.terminal.columns,
 					surface: "component",
-					rows: captureRows(original, { width: tui.terminal.columns, surface: "component" }),
+					rows: captureRows(original, {
+						width: tui.terminal.columns,
+						surface: "component",
+						anchor: true,
+					}),
 					status: captureRows(new Text(status ?? "", 0, 0), { width: 80, surface: "component" }),
 				}),
 			);
@@ -652,6 +657,9 @@ test("captures registered lifecycle delivery and consumption without a real runn
 	const cwd = process.cwd();
 	const agentDir = process.env.PI_CODING_AGENT_DIR;
 	const clock = spyOn(Date, "now").mockReturnValue(NOW - 12_000);
+	// Agent ids are random LFIDs whose length moves the widget fade point; pin them.
+	let nextId = 0;
+	const ids = spyOn(lfid, "uniqueLfid").mockImplementation(() => `agent-fixed-${++nextId}`);
 	const timeouts = new Map<number, { callback: () => void; delay: number }>();
 	const intervals = new Map<number, () => void>();
 	let timerId = 0;
@@ -757,9 +765,10 @@ test("captures registered lifecycle delivery and consumption without a real runn
 		const rows = (
 			component: { render(width: number): readonly string[] } | undefined,
 			surface: "component" | "host-self" = "component",
+			anchor = false,
 		) => {
 			if (!component) throw new Error("Missing lifecycle component");
-			return captureRows(component, { width: 120, surface });
+			return captureRows(component, { width: 120, surface, anchor });
 		};
 		const card = agent.renderResult?.(
 			launched as never,
@@ -771,7 +780,7 @@ test("captures registered lifecycle delivery and consumption without a real runn
 			JSON.stringify({
 				label: "registered running",
 				card: rows(card, "host-self"),
-				widget: rows(widget),
+				widget: rows(widget, "component", true),
 				status: rows(new Text(status ?? "", 0, 0)),
 			}),
 		];
@@ -858,6 +867,7 @@ test("captures registered lifecycle delivery and consumption without a real runn
 		} finally {
 			__resetAgentRunnersForTests();
 			spawn.mockRestore();
+			ids.mockRestore();
 			timeout.mockRestore();
 			interval.mockRestore();
 			clearTimeoutSpy.mockRestore();

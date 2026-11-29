@@ -49,28 +49,28 @@ card:long-question
 widget:empty
 widget:running
 <borderMuted>────────────────────────────────────────────────────────────────────────────────</borderMuted>
-<toolTitle>⠋   BTW     </toolTitle><muted> │ </muted><toolTitle+bold>#7</toolTitle+bold> <muted>[Selected model] · </muted><dim>reading,</dim><muted> searchi</muted>  <muted>↻︎ 1 · ⚒︎ 2 · 20 t/s · 2.1s</muted>
+<toolTitle>⠋   BTW     </toolTitle><muted> │ </muted><toolTitle+bold>#7</toolTitle+bold> <muted>[Selected model] · </muted><dim>reading,</dim><muted> searchi</muted><right/><muted>↻︎ 1 · ⚒︎ 2 · 20 t/s · 2.1s</muted>
 widget:mixed
 <borderMuted>────────────────────────────────────────────────────────────────────────────────</borderMuted>
-<toolTitle>⠋   BTW     </toolTitle><muted> │ </muted><toolTitle+bold>#7</toolTitle+bold> <muted>[Selected model] · </muted><dim>Reading auth.ts</dim>   <muted>↻︎ 1 · ⚒︎ 2 · 20 t/s · 2.1s</muted>
-<toolTitle>            </toolTitle><muted> │ </muted><toolTitle+bold>#8</toolTitle+bold> <muted>[Selected model]</muted><success> · completed</success><muted> · Read</muted>  <muted>↻︎ 1 · ⚒︎ 2 · 20 t/s · 2.1s</muted>
-<toolTitle>            </toolTitle><muted> │ </muted><toolTitle+bold>#9</toolTitle+bold> <muted>[Selected model]</muted><error> · error</error><muted> · </muted><dim>offline</dim>   <muted>↻︎ 1 · ⚒︎ 2 · 20 t/s · 2.1s</muted>
-<toolTitle>            </toolTitle><muted> │ </muted><toolTitle+bold>#10</toolTitle+bold> <muted>[Selected model] · stopped · Readi</muted>  <muted>↻︎ 1 · ⚒︎ 2 · 20 t/s · 2.1s</muted>
+<toolTitle>⠋   BTW     </toolTitle><muted> │ </muted><toolTitle+bold>#7</toolTitle+bold> <muted>[Selected model] · </muted><dim>Reading auth.ts</dim><right/><muted>↻︎ 1 · ⚒︎ 2 · 20 t/s · 2.1s</muted>
+<toolTitle>            </toolTitle><muted> │ </muted><toolTitle+bold>#8</toolTitle+bold> <muted>[Selected model]</muted><success> · completed</success><muted> · Read</muted><right/><muted>↻︎ 1 · ⚒︎ 2 · 20 t/s · 2.1s</muted>
+<toolTitle>            </toolTitle><muted> │ </muted><toolTitle+bold>#9</toolTitle+bold> <muted>[Selected model]</muted><error> · error</error><muted> · </muted><dim>offline</dim><right/><muted>↻︎ 1 · ⚒︎ 2 · 20 t/s · 2.1s</muted>
+<toolTitle>            </toolTitle><muted> │ </muted><toolTitle+bold>#10</toolTitle+bold> <muted>[Selected model] · stopped · Readi</muted><right/><muted>↻︎ 1 · ⚒︎ 2 · 20 t/s · 2.1s</muted>
 widget:finished
 <borderMuted>────────────────────────────────────────────────────────────────────────────────</borderMuted>
-<toolTitle>✓︎   BTW     </toolTitle><muted> │ </muted><toolTitle+bold>#7</toolTitle+bold> <muted>[Selected model]</muted><success> · completed</success><muted> · Read</muted>  <muted>↻︎ 1 · ⚒︎ 2 · 20 t/s · 2.1s</muted>
+<toolTitle>✓︎   BTW     </toolTitle><muted> │ </muted><toolTitle+bold>#7</toolTitle+bold> <muted>[Selected model]</muted><success> · completed</success><muted> · Read</muted><right/><muted>↻︎ 1 · ⚒︎ 2 · 20 t/s · 2.1s</muted>
 widget:expired
 widget:overflow
 <borderMuted>────────────────────────────────────────────────────────────────────────────────</borderMuted>
-<toolTitle>⠋   BTW     </toolTitle><muted> │ </muted><toolTitle+bold>#1</toolTitle+bold> <muted>[Selected model] · </muted><dim>Reading auth.ts</dim>   <muted>↻︎ 1 · ⚒︎ 2 · 20 t/s · 2.1s</muted>
-<toolTitle>            </toolTitle><muted> │ </muted><toolTitle+bold>#2</toolTitle+bold> <muted>[Selected model] · </muted><dim>Reading auth.ts</dim>   <muted>↻︎ 1 · ⚒︎ 2 · 20 t/s · 2.1s</muted>
-<toolTitle>            </toolTitle><muted> │ </muted><toolTitle+bold>#3</toolTitle+bold> <muted>[Selected model] · </muted><dim>Reading auth.ts</dim>   <muted>↻︎ 1 · ⚒︎ 2 · 20 t/s · 2.1s</muted>
-<toolTitle>            </toolTitle><muted> │ </muted><toolTitle+bold>#4</toolTitle+bold> <muted>[Selected model] · </muted><dim>Reading auth.ts</dim>   <muted>↻︎ 1 · ⚒︎ 2 · 20 t/s · 2.1s</muted>
-<toolTitle>            </toolTitle><muted> │ </muted><toolTitle+bold>#5</toolTitle+bold> <muted>[Selected model] · </muted><dim>Reading auth.ts</dim>   <muted>↻︎ 1 · ⚒︎ 2 · 20 t/s · 2.1s</muted>
-<toolTitle>            </toolTitle><muted> │ </muted><toolTitle+bold>#6</toolTitle+bold> <muted>[Selected model] · </muted><dim>Reading auth.ts</dim>   <muted>↻︎ 1 · ⚒︎ 2 · 20 t/s · 2.1s</muted>
-<toolTitle>            </toolTitle><muted> │ </muted><toolTitle+bold>#7</toolTitle+bold> <muted>[Selected model] · </muted><dim>Reading auth.ts</dim>   <muted>↻︎ 1 · ⚒︎ 2 · 20 t/s · 2.1s</muted>
-<toolTitle>            </toolTitle><muted> │ </muted><toolTitle+bold>#8</toolTitle+bold> <muted>[Selected model] · </muted><dim>Reading auth.ts</dim>   <muted>↻︎ 1 · ⚒︎ 2 · 20 t/s · 2.1s</muted>
-<toolTitle>            </toolTitle><muted> │ </muted><toolTitle+bold>#9</toolTitle+bold> <muted>[Selected model] · </muted><dim>Reading auth.ts</dim>   <muted>↻︎ 1 · ⚒︎ 2 · 20 t/s · 2.1s</muted>
-<toolTitle>            </toolTitle><muted> │ </muted><toolTitle+bold>#10</toolTitle+bold> <muted>[Selected model] · </muted><dim>Reading auth.ts</dim>  <muted>↻︎ 1 · ⚒︎ 2 · 20 t/s · 2.1s</muted>
+<toolTitle>⠋   BTW     </toolTitle><muted> │ </muted><toolTitle+bold>#1</toolTitle+bold> <muted>[Selected model] · </muted><dim>Reading auth.ts</dim><right/><muted>↻︎ 1 · ⚒︎ 2 · 20 t/s · 2.1s</muted>
+<toolTitle>            </toolTitle><muted> │ </muted><toolTitle+bold>#2</toolTitle+bold> <muted>[Selected model] · </muted><dim>Reading auth.ts</dim><right/><muted>↻︎ 1 · ⚒︎ 2 · 20 t/s · 2.1s</muted>
+<toolTitle>            </toolTitle><muted> │ </muted><toolTitle+bold>#3</toolTitle+bold> <muted>[Selected model] · </muted><dim>Reading auth.ts</dim><right/><muted>↻︎ 1 · ⚒︎ 2 · 20 t/s · 2.1s</muted>
+<toolTitle>            </toolTitle><muted> │ </muted><toolTitle+bold>#4</toolTitle+bold> <muted>[Selected model] · </muted><dim>Reading auth.ts</dim><right/><muted>↻︎ 1 · ⚒︎ 2 · 20 t/s · 2.1s</muted>
+<toolTitle>            </toolTitle><muted> │ </muted><toolTitle+bold>#5</toolTitle+bold> <muted>[Selected model] · </muted><dim>Reading auth.ts</dim><right/><muted>↻︎ 1 · ⚒︎ 2 · 20 t/s · 2.1s</muted>
+<toolTitle>            </toolTitle><muted> │ </muted><toolTitle+bold>#6</toolTitle+bold> <muted>[Selected model] · </muted><dim>Reading auth.ts</dim><right/><muted>↻︎ 1 · ⚒︎ 2 · 20 t/s · 2.1s</muted>
+<toolTitle>            </toolTitle><muted> │ </muted><toolTitle+bold>#7</toolTitle+bold> <muted>[Selected model] · </muted><dim>Reading auth.ts</dim><right/><muted>↻︎ 1 · ⚒︎ 2 · 20 t/s · 2.1s</muted>
+<toolTitle>            </toolTitle><muted> │ </muted><toolTitle+bold>#8</toolTitle+bold> <muted>[Selected model] · </muted><dim>Reading auth.ts</dim><right/><muted>↻︎ 1 · ⚒︎ 2 · 20 t/s · 2.1s</muted>
+<toolTitle>            </toolTitle><muted> │ </muted><toolTitle+bold>#9</toolTitle+bold> <muted>[Selected model] · </muted><dim>Reading auth.ts</dim><right/><muted>↻︎ 1 · ⚒︎ 2 · 20 t/s · 2.1s</muted>
+<toolTitle>            </toolTitle><muted> │ </muted><toolTitle+bold>#10</toolTitle+bold> <muted>[Selected model] · </muted><dim>Reading auth.ts</dim><right/><muted>↻︎ 1 · ⚒︎ 2 · 20 t/s · 2.1s</muted>
   <muted>+10 more</muted>                                                                      "
 `;
