@@ -184,7 +184,7 @@ describe("proc renderer", () => {
 			.join("\n");
 		// The call row already carries the title; the expanded body must not repeat it.
 		expect(rendered).not.toContain("proc · start");
-		expect(rendered).toContain("pid 42 · /project · read-only");
+		expect(rendered).toContain("pid 42 · /project · other agent");
 		expect(rendered).toContain("<warning>log stopped: disk full</warning>");
 		expect(rendered).toContain("Full log · /logs/proc-dev.log");
 		expect(rendered).toContain("ready on :5173");

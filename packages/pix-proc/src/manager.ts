@@ -379,10 +379,10 @@ export class ProcManager {
 		}
 	}
 
-	/** SIGTERM the whole group, then SIGKILL after grace. */
+	/** SIGTERM the whole group, then SIGKILL after grace. Works on another session's processes too. */
 	async stop(handle: string, graceMs = 2000): Promise<{ ok: boolean; note: string }> {
 		const live = this.procs.get(handle);
-		if (!live) return { ok: false, note: this.unknownNote(handle) };
+		if (!live) return this.stopForeign(handle, graceMs);
 		if (live.meta.status !== "running") {
 			return {
 				ok: true,
@@ -400,7 +400,7 @@ export class ProcManager {
 	/** Remove a stopped process + its files. Refuses while running. */
 	rm(handle: string): { ok: boolean; note: string } {
 		const live = this.procs.get(handle);
-		if (!live) return { ok: false, note: this.unknownNote(handle) };
+		if (!live) return { ok: false, note: `unknown handle ${handle}` };
 		if (live.meta.status === "running")
 			return { ok: false, note: `${handle} still running — stop it first` };
 		this.closeFd(live);
@@ -414,14 +414,22 @@ export class ProcManager {
 		return this.foreignCache.some((m) => m.handle === handle);
 	}
 
-	private unknownNote(handle: string): string {
-		return this.isForeign(handle)
-			? `${handle} belongs to another agent — stop it there`
-			: `unknown handle ${handle}`;
+	private async stopForeign(
+		handle: string,
+		graceMs: number,
+	): Promise<{ ok: boolean; note: string }> {
+		const meta = this.foreign().find((m) => m.handle === handle);
+		if (!meta) return { ok: false, note: `unknown handle ${handle}` };
+		killGroup(meta.pgid, "SIGTERM");
+		await new Promise((r) => setTimeout(r, graceMs));
+		if (pgidAlive(meta.pgid)) killGroup(meta.pgid, "SIGKILL");
+		// The owner's exit handler would remove it, but the owner may be gone.
+		silent(() => rmSync(this.pidPath(handle), { force: true }));
+		return { ok: true, note: `${handle} stopped` };
 	}
 
 	/**
-	 * Live processes another session started (subagent, other Pi), read-only.
+	 * Live processes another session started (subagent, other Pi). stop/rm work on them.
 	 * Pidfiles are re-parsed only when PROC_DIR's mtime moves (an entry was added
 	 * or removed); otherwise a call costs one stat plus one signal-0 per row.
 	 */

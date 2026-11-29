@@ -104,7 +104,7 @@ describe.skipIf(process.platform === "win32")("ProcManager lifecycle", () => {
 		const started = first.start("sleep 5", "/tmp", "frontend");
 		mgr = new ProcManager();
 		try {
-			// While its owner lives it is a read-only foreign row, not an orphan.
+			// While its owner lives it is a foreign row, not an orphan.
 			expect(mgr.foreign()).toContainEqual(
 				expect.objectContaining({ handle: started.handle, name: "frontend", foreign: true }),
 			);
@@ -119,6 +119,24 @@ describe.skipIf(process.platform === "win32")("ProcManager lifecycle", () => {
 			expect(mgr.adoptOrphan(orphan)).toMatchObject({ name: "frontend", cwd: "/tmp" });
 		} finally {
 			await first.shutdown();
+		}
+	});
+
+	test("stop works on a process another session started", async () => {
+		const other = new ProcManager();
+		const started = other.start("sleep 30", process.cwd());
+		mgr = new ProcManager();
+		try {
+			expect(mgr.foreign().map((m) => m.handle)).toContain(started.handle);
+			expect(await mgr.stop(started.handle, 100)).toEqual({
+				ok: true,
+				note: `${started.handle} stopped`,
+			});
+			await until(() => other.list()[0]?.status !== "running");
+			expect(other.list()[0]?.status).toBe("killed");
+			expect(mgr.foreign().map((m) => m.handle)).not.toContain(started.handle);
+		} finally {
+			await other.shutdown();
 		}
 	});
 

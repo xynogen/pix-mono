@@ -74,7 +74,7 @@ function bodyParts(
 			processRow(proc, now, width, theme),
 			theme.fg(
 				"muted",
-				`${clean(proc.handle)} · pid ${proc.pid} · ${clean(proc.cwd)}${proc.foreign ? " · read-only" : ""}`,
+				`${clean(proc.handle)} · pid ${proc.pid} · ${clean(proc.cwd)}${proc.foreign ? " · other agent" : ""}`,
 			),
 			proc.logError && theme.fg("error", clean(proc.logError)),
 		]),
