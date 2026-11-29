@@ -219,6 +219,8 @@ export function captureRows(
 		width: number;
 		surface: "component" | "host-self" | "host-box";
 		osc133?: boolean;
+		/** Encode a right-anchored tail as `<right/>` instead of its padding (widget rows). */
+		anchor?: boolean;
 	},
 ): string[] {
 	const { width, surface } = options;
@@ -246,10 +248,28 @@ export function captureRows(
 			throw new Error("Invalid native OSC 133 boundaries");
 	}
 	return rows.map((row) => {
-		const semantic = semanticRow(row, options);
 		if (visibleWidth(row) > width) throw new Error(`Capture row exceeds ${width} columns`);
-		return semantic;
+		if (!options.anchor) return semanticRow(row, options);
+		return semanticRow(anchorRight(row, width), options).replace(RIGHT, "<right/>");
 	});
+}
+
+// Private-use sentinel: survives semanticRow's control-character check, never rendered.
+const RIGHT = "\uE000";
+
+/**
+ * Encode right anchoring as a position tag, as colors are role tags: a full-width row whose
+ * tail sits after its last gap of 2+ spaces drops the padding for `<right/>`, so snapshots
+ * assert the anchor instead of counting spaces. Opt-in: box borders would match too.
+ */
+function anchorRight(row: string, width: number): string {
+	if (visibleWidth(row) !== width) return row;
+	const gap = [...row.matchAll(/ {2,}/g)].at(-1);
+	if (gap?.index === undefined) return row;
+	const before = row.slice(0, gap.index);
+	const after = row.slice(gap.index + gap[0].length);
+	if (!visibleWidth(before) || !visibleWidth(after)) return row;
+	return before + RIGHT + after;
 }
 
 /** Call restore in finally. Await every config write before restoration. */

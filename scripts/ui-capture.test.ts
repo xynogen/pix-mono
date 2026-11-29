@@ -65,6 +65,27 @@ test("real Text preserves padding, blanks, roles and three-cell tabs", () => {
 	]);
 });
 
+test("anchor encodes a right-anchored tail as <right/>, opt-in only", () => {
+	const row = (width: number) => ({
+		render: () => [
+			`${theme.fg("accent", "id")} · body${" ".repeat(width - 12)}${theme.fg("muted", "42s")}`,
+		],
+	});
+	const anchored = (width: number) =>
+		captureRows(row(width), { width, surface: "component", anchor: true });
+	// Width-independent: the padding becomes the tag, so 40 and 80 columns capture alike.
+	expect(anchored(40)).toEqual(["<accent>id</accent> · body<right/><muted>42s</muted>"]);
+	expect(anchored(80)).toEqual(anchored(40));
+	expect(captureRows(row(40), { width: 40, surface: "component" })[0]).toContain(" ".repeat(28));
+	// Rows narrower than the width, or without a gap, have no right anchor.
+	const short = { render: () => ["a  b"] };
+	expect(captureRows(short, { width: 10, surface: "component", anchor: true })).toEqual(["a  b"]);
+	const full = { render: () => ["x".repeat(10)] };
+	expect(captureRows(full, { width: 10, surface: "component", anchor: true })).toEqual([
+		"x".repeat(10),
+	]);
+});
+
 test("narrow adapters match installed host shell source and real Box geometry", () => {
 	const entry = import.meta.resolve("@earendil-works/pi-coding-agent");
 	// ponytail: validate only shell geometry, not host lifecycle, images, mouse input, or whole-screen painting.
