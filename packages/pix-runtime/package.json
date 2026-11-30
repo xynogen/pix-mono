@@ -1,6 +1,6 @@
 {
 	"name": "@xynogen/pix-runtime",
-	"version": "0.24.1",
+	"version": "0.25.0",
 	"description": "Pix shared runtime — versioned pix.json config, atomic persistence, typed change events",
 	"type": "module",
 	"main": "src/index.ts",
@@ -45,6 +45,7 @@
 		"./output": "./src/output.ts",
 		"./path-access": "./src/path-access.ts",
 		"./patch": "./src/patch.ts",
+		"./privileged-files": "./src/privileged-files.ts",
 		"./pi-settings": "./src/pi-settings.ts",
 		"./paths": "./src/paths.ts",
 		"./platform": "./src/platform.ts",

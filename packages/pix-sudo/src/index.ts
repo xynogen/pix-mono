@@ -27,10 +27,13 @@ import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import { normalizeLineEndings } from "@xynogen/pix-pretty/text";
 import { getUnattendedMode } from "@xynogen/pix-runtime";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
+import { editSchema, prepareEditArguments, readText } from "@xynogen/pix-runtime/files";
+import { initHashline } from "@xynogen/pix-runtime/hashline";
 import type { AgentToolUpdateCallback, EventBus, ExtensionAPI } from "@xynogen/pix-runtime/host";
 import { once } from "@xynogen/pix-runtime/once";
 import { truncateOutput } from "@xynogen/pix-runtime/output";
 import { currentPlatform } from "@xynogen/pix-runtime/platform";
+import { privilegedFile } from "@xynogen/pix-runtime/privileged-files";
 import { runToolExecution } from "@xynogen/pix-runtime/tool-execution";
 import { Type } from "typebox";
 import {
@@ -59,7 +62,18 @@ export type { SudoResultDetails } from "./result.ts";
 const ROOT_PROMPT_TIMEOUT_MS = 60_000;
 const MAX_PASSWORD_ATTEMPTS = 3;
 
-type SudoParams = { command: string; reason?: string };
+type SudoParams = {
+	command?: string;
+	reason: string;
+	action?: "command" | "read" | "write" | "edit";
+	path?: string;
+	content?: string;
+	offset?: number;
+	limit?: number;
+	edits?: unknown;
+};
+const displayCommand = (p: SudoParams) =>
+	p.action && p.action !== "command" ? `${p.action} ${p.path ?? ""}` : (p.command ?? "");
 /** Root allowed for this session. Only under /nuclear; dropped when it turns off or on /new. */
 type RootSession = { allowed: boolean; password: string };
 const SESSION_CHOICE = {
@@ -75,13 +89,13 @@ type SudoToolResult = {
 };
 
 function fail(
-	{ command, reason }: SudoParams,
+	{ command: rawCommand, reason, ...rest }: SudoParams,
 	text: string,
 	fields: SudoDetailFields,
 ): SudoToolResult {
 	return {
 		content: [{ type: "text", text }],
-		details: makeDetails(command, reason, fields),
+		details: makeDetails(displayCommand({ command: rawCommand, reason, ...rest }), reason, fields),
 		...(fields.outcome === "error" ? { isError: true } : {}),
 	};
 }
@@ -189,7 +203,7 @@ function commandResult(params: SudoParams, result: SudoResult): SudoToolResult {
 		.replace(/^\n+|\n+$/g, "");
 	return {
 		content: [{ type: "text", text: `Exit code: ${result.code}\n\n${truncatedText}${suffix}` }],
-		details: makeDetails(params.command, params.reason, {
+		details: makeDetails(displayCommand(params), params.reason, {
 			outcome: result.code === 0 ? "success" : "error",
 			exitCode: result.code,
 			lineCount: outputLineCount(rendered),
@@ -209,7 +223,19 @@ async function runSudo(
 	events: EventBus,
 	session: RootSession,
 ): Promise<SudoToolResult> {
-	const { command, reason } = params;
+	const command = displayCommand(params);
+	const { reason } = params;
+	if (params.action && params.action !== "command") {
+		if (!params.path) throw new Error("path is required for file actions");
+		if (params.action === "write" && typeof params.content !== "string")
+			throw new Error("content is required for write");
+		if (params.action === "edit")
+			params.edits = (
+				prepareEditArguments({ path: params.path, edits: params.edits }) as { edits: unknown }
+			).edits;
+		await initHashline();
+		if (params.action === "read") readText(Buffer.alloc(0), params.offset, params.limit);
+	} else if (!command.trim()) throw new Error("command is required");
 	const mode = getUnattendedMode(events);
 	const yolo = mode === "yolo" || mode === "nuclear";
 	// The session allowance is nuclear-only: leaving nuclear forgets it and the password.
@@ -275,7 +301,21 @@ async function runSudo(
 	updatePresentation(update, command, reason, "running");
 	// Password validation (`sudo -v`) only gates the overlay; its ticket may not
 	// carry over to a new process, so the command gets the password again.
-	const result = await runWithSudo(command, overlayResult.password ?? "", signal);
+	const result =
+		params.action && params.action !== "command"
+			? await privilegedFile(
+					params.action,
+					params.path!,
+					params,
+					async (script, input) => {
+						const r = await runWithSudo(script, overlayResult.password ?? "", signal, input);
+						if (detectAuthFailure(r.code, r.stderr)) session.password = "";
+						return r;
+					},
+					signal,
+					`sudo:${params.path}`,
+				).then((stdout) => ({ stdout, stderr: "", code: 0 }))
+			: await runWithSudo(command, overlayResult.password ?? "", signal);
 	// A stored password that sudo now rejects is dropped, so the next call prompts.
 	if (detectAuthFailure(result.code, result.stderr)) session.password = "";
 	return commandResult(params, result);
@@ -296,25 +336,43 @@ function register(pi: ExtensionAPI): void {
 		...({ exposure: "deferred" } as const),
 		label: "Run as root",
 		description:
-			"Execute a shell command as root on the LOCAL machine (sudo). " +
-			"For a non-root local command use `bash`; for anything on a REMOTE host use `ssh_run` " +
-			"(with `sudo: true` for remote root) — do not use sudo_run for remote work. " +
+			"Run a root action on the LOCAL machine (sudo); remote root uses ssh_run with sudo:true. " +
 			"Never runs without the user's explicit approval and password. " +
 			"Use only when the task genuinely requires elevated permissions " +
 			"(e.g. writing to /etc, managing system services, installing packages system-wide). " +
 			"You MUST provide a clear `reason` explaining why root is needed.",
-		promptSnippet: "Execute a shell command as root on the local machine",
+		promptSnippet: "Run a root command or edit a root-owned local file",
 		promptGuidelines: [
-			"sudo_run: LOCAL root only — never raw `sudo` in bash. Use `bash` for non-root local, `ssh_run` (`sudo: true`) for remote. Prefer plain bash; use only when root is strictly required. Set `reason` to a short why-root sentence.",
+			"sudo_run: LOCAL root only. command runs a shell command; read/write/edit operate on root-owned local text files with the same hashline/exact edit schema as read/edit. Use bash/read/edit without root whenever possible; ssh_run sudo:true for remote. Always supply reason.",
 		],
 
 		// Full-width framing (rules + bg fill) baked at terminalWidth(), like pix-bash.
 		renderShell: "self",
 
 		parameters: Type.Object({
-			command: Type.String({
-				description: "Shell command to run as root (passed to `sh -c`).",
-			}),
+			command: Type.Optional(
+				Type.String({ description: "[command] Shell command to run as root (passed to sh -c)." }),
+			),
+			action: Type.Optional(
+				Type.Union([
+					Type.Literal("command"),
+					Type.Literal("read"),
+					Type.Literal("write"),
+					Type.Literal("edit"),
+				]),
+			),
+			path: Type.Optional(
+				Type.String({
+					minLength: 1,
+					description: "[read|write|edit] Absolute local file path (root-owned).",
+				}),
+			),
+			content: Type.Optional(
+				Type.String({ description: "[write] Full UTF-8 replacement content." }),
+			),
+			offset: Type.Optional(Type.Integer({ minimum: 1 })),
+			limit: Type.Optional(Type.Integer({ minimum: 1 })),
+			edits: Type.Optional(editSchema.properties.edits),
 			reason: Type.String({
 				description:
 					"Short plain-English explanation of why root is needed. " +
@@ -336,7 +394,7 @@ function register(pi: ExtensionAPI): void {
 						},
 					],
 					details: makeDetails(
-						params.command,
+						displayCommand(params),
 						params.reason,
 						cancelled
 							? { outcome: "cancelled", cancellationKind: "aborted" }

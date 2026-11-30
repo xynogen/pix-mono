@@ -360,7 +360,8 @@ test("SFTP actions validate before auth, retain approval, and use the file backe
 		{ action: "read", path: "bad\n!command" },
 		{ action: "edit", path: "/a", edits: [] },
 		{ action: "read", path: "/a", offset: 0 },
-		{ action: "write", path: "/a", content: "x", sudo: true },
+		// Root file actions need an absolute POSIX path, and are checked before any connection.
+		{ action: "write", path: "relative.txt", content: "x", sudo: true },
 	]) {
 		expect((await call(params)).isError).toBe(true);
 	}

@@ -77,16 +77,22 @@ export function runWithSudo(
 	command: string,
 	password: string,
 	signal?: AbortSignal,
+	input?: string,
 ): Promise<SudoResult> {
 	const flags = password ? ["-k", "-S"] : ["-S"];
-	return spawnSudo([...flags, "--", "sh", "-c", command], password, signal);
+	return spawnSudo([...flags, "--", "sh", "-c", command], password, signal, input);
 }
 
 async function spawnSudo(
 	args: string[],
 	password: string,
 	signal?: AbortSignal,
+	input = "",
 ): Promise<SudoResult> {
-	const result = await runBinary("sudo", args, { signal, input: `${password}\n` });
+	const result = await runBinary("sudo", args, {
+		signal,
+		input: `${password}\n${input}`,
+		maxBuffer: 70 * 1024 * 1024,
+	});
 	return { stdout: result.stdout, stderr: filterSudoPrompt(result.stderr), code: result.code ?? 1 };
 }

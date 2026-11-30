@@ -23,7 +23,12 @@ const SUDO_ERRORS: Record<string, string> = {
 };
 
 export function renderSudoCall(
-	args: { command: string; reason?: string },
+	args: {
+		command?: string;
+		action?: "command" | "read" | "write" | "edit";
+		path?: string;
+		reason?: string;
+	},
 	theme: ThemeLike,
 	renderCtx: RenderContextLike,
 ) {
@@ -36,10 +41,14 @@ export function renderSudoCall(
 	)
 		return text;
 
+	const operation =
+		args.action && args.action !== "command"
+			? `${args.action} ${args.path ?? ""}`
+			: args.command || "(empty command)";
 	return commandPreview(
 		renderTitle(theme, "sudo", renderCtx),
-		args.command || "(empty command)",
-		"bash",
+		operation,
+		args.action && args.action !== "command" ? undefined : "bash",
 		theme,
 		renderCtx.state,
 		renderCtx.invalidate,

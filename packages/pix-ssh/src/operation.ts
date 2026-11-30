@@ -43,8 +43,9 @@ export function isFileAction(action: SshParams["action"]): action is "read" | "w
 
 export async function validateFile(params: SshParams) {
 	if (!isFileAction(params.action)) return;
-	if (params.sudo) throw new Error("SFTP file actions do not support sudo");
-	params.path = sftpPath(params.path ?? "");
+	params.path = params.sudo ? params.path : sftpPath(params.path ?? "");
+	if (params.sudo && (!params.path?.startsWith("/") || /[\x00-\x1f\x7f]/.test(params.path)))
+		throw new Error("Root file actions require an absolute POSIX path");
 	if (params.action === "write" && typeof params.content !== "string")
 		throw new Error("content is required for write");
 	if (params.action === "edit")
@@ -60,7 +61,7 @@ export function normalizeOperation(params: SshParams): SshOperation {
 		return {
 			action: params.action,
 			command: `${params.action} ${params.path ?? "(empty path)"}`,
-			sudo: false,
+			sudo: params.sudo === true,
 			reason: params.reason,
 			source: params.path ?? "",
 			destination: "",

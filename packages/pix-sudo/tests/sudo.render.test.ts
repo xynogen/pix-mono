@@ -243,3 +243,15 @@ test("sudo package approval components with masked input and cached ticket", asy
 		await fixture.restore();
 	}
 });
+
+test("root file actions are exposed in the schema and render their operation", () => {
+	const tool = host();
+	const schema = tool.parameters as { properties: Record<string, unknown> };
+	expect(Object.keys(schema.properties)).toEqual(
+		expect.arrayContaining(["action", "path", "content", "offset", "limit", "edits"]),
+	);
+	const rows = tool
+		.renderCall?.({ action: "edit", path: "/etc/hosts", reason: "fix" }, theme, makeRenderCtx())
+		.render(80);
+	expect(rows?.join("\n")).toContain("edit /etc/hosts");
+});

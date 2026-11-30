@@ -45,6 +45,7 @@ import { editSchema } from "@xynogen/pix-runtime/files";
 import type { AgentToolUpdateCallback, EventBus, ExtensionAPI } from "@xynogen/pix-runtime/host";
 import { once } from "@xynogen/pix-runtime/once";
 import { truncateOutput } from "@xynogen/pix-runtime/output";
+import { privilegedFile } from "@xynogen/pix-runtime/privileged-files";
 import { runToolExecution } from "@xynogen/pix-runtime/tool-execution";
 import { Type } from "typebox";
 import {
@@ -179,6 +180,12 @@ async function validateInput(
 		);
 	if (operation.action === "command" && !operation.command.trim())
 		return fail(operation, host, "ssh_run failed: command is required");
+	if (params.sudo && (operation.action === "file" || params.action === "info"))
+		return fail(
+			operation,
+			host,
+			"ssh_run failed: sudo is supported only for command/read/write/edit",
+		);
 	// Fail up front with pix's install hint: the probes below treat a spawn
 	// error as "unreachable", which would hide a missing ssh/scp.
 	const missingTool = missingSshTools(operation.action);
@@ -326,7 +333,7 @@ async function planApproval(call: Call, probe: Probe): Promise<Approval> {
 		...(needLogin ? (["login"] as const) : []),
 		...(needSudo ? (["sudo"] as const) : []),
 	];
-	const privileged = action === "command" && (sudo || commandEscalatesPrivilege(command));
+	const privileged = sudo || (action === "command" && commandEscalatesPrivilege(command));
 	return {
 		promptFor,
 		transferDecision: action === "file" ? transferApprovalDecision(call.mode, needLogin) : "ask",
@@ -549,22 +556,42 @@ function runApproved(
 			onCleanup(() => clearInterval(spinnerTimer));
 
 			if (call.fileAction) {
-				const result = await runFile(
-					spec,
-					action as "read" | "write" | "edit",
-					{
-						path: params.path!,
-						content: params.content,
-						edits: params.edits,
-						offset: params.offset,
-						limit: params.limit,
-					},
-					{ controlPath, loginPassword, signal: sig },
-				);
+				const input = {
+					path: params.path!,
+					content: params.content,
+					edits: params.edits,
+					offset: params.offset,
+					limit: params.limit,
+				};
+				const result = sudo
+					? {
+							code: 0,
+							stdout: await privilegedFile(
+								action as "read" | "write" | "edit",
+								input.path,
+								input,
+								(script, data) =>
+									runSsh(spec, script, {
+										controlPath,
+										loginPassword,
+										sudo: true,
+										sudoPassword: sudoPassword ?? "",
+										signal: sig,
+										input: data,
+									}),
+								sig,
+								`ssh:${host}:${input.path}`,
+							),
+						}
+					: await runFile(spec, action as "read" | "write" | "edit", input, {
+							controlPath,
+							loginPassword,
+							signal: sig,
+						});
 				return {
 					content: [{ type: "text", text: result.stdout }],
 					structuredContent: result.stdout,
-					details: makeDetails(command, host, false, reason, {
+					details: makeDetails(command, host, sudo, reason, {
 						outcome: "success",
 						exitCode: 0,
 						...via,
@@ -776,7 +803,7 @@ function register(pi: ExtensionAPI): void {
 			"- write: create or replace remote UTF-8 text. Required: host, path, content.\n" +
 			"- edit: change remote text with the same hash-anchor or exact-text edits as local edit. Required: host, path, edits.\n" +
 			"- info: read SSH config, no connection. Optional: host (omit = list aliases, set = effective config).\n" +
-			"Always set `reason`. File actions use SFTP, not the remote shell; they run as the SSH user (no sudo). Text files must be regular UTF-8 files, at most 50MB; symlinks are rejected. Replacement preserves permission bits, not ownership, ACLs or hard links. Paths use /, Windows drive paths may use C:/ or /C:/. Relative paths start at the SFTP home. command on Windows/PowerShell remains best-effort.",
+			"File actions use SFTP as the SSH user by default. With sudo:true, read/write/edit use remote POSIX sudo, require an absolute path, and preserve hashline/exact edit checking. Text files must be regular UTF-8 files, at most 50MB; symlinks are rejected. Replacement preserves permission bits. For non-sudo SFTP, paths use / and may be relative to the SFTP home. command on Windows/PowerShell remains best-effort.",
 		promptSnippet: "Run a remote command, transfer files, or read SSH config over SSH",
 		promptGuidelines: [
 			'ssh_run: REMOTE host only — use `bash`/`sudo_run` locally. `action` is required: "command" (host, command, sudo?), "upload" or "download" (host, source, destination, recursive?), "info" (host? — no host = list aliases). `host` is `[user@]host[:port]`. Use "info" instead of reading `~/.ssh/config`. Always set `reason`. Load read_skills(name="pix-ssh", full=true) for patterns.',

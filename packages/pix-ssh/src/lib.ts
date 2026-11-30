@@ -630,6 +630,8 @@ export interface RunOptions {
 	sudo?: boolean;
 	/** Remote sudo password, piped to sudo's stdin. */
 	sudoPassword?: string;
+	/** Base64 file content after the sudo password, for privileged file operations only. */
+	input?: string;
 	controlPath: string;
 	signal?: AbortSignal;
 }
@@ -759,7 +761,7 @@ export function runSsh(spec: HostSpec, command: string, opts: RunOptions): Promi
 
 	// Remote sudo reads its password from stdin (first line); anything else
 	// closes stdin so the remote command sees EOF.
-	const stdin = opts.sudo && opts.sudoPassword !== undefined ? `${opts.sudoPassword}\n` : undefined;
+	const stdin = opts.sudo ? `${opts.sudoPassword ?? ""}\n${opts.input ?? ""}` : undefined;
 	return spawnResult(bin, args, env, opts.signal, opts.sudo ? filterSudoPrompt : undefined, stdin);
 }
 
