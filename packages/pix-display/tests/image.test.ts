@@ -15,6 +15,7 @@ import {
 import { renderDirectives } from "../src/directives.js";
 import { renderImageRows } from "../src/image.js";
 import pixDisplayExtension from "../src/index.js";
+import tablesExtension from "../src/tables.js";
 
 // 1×1 transparent PNG.
 const PNG = Buffer.from(
@@ -115,5 +116,67 @@ describe("::image", () => {
 		} finally {
 			write.mockRestore();
 		}
+	});
+});
+
+describe("::image framing and table cells", () => {
+	const KITTY = /\x1b_G[^;]*c=(\d+),r=(\d+)[^;]*;/;
+	const plain = (line: string) => line.replace(/\x1b_G[^\x1b]*\x1b\\/g, "").replace(ANSI_RE, "");
+	const src = `src="${file}"`;
+	let styled = false;
+	const styleTables = () => {
+		if (styled) return;
+		styled = true;
+		let start: ((event: object, ctx: object) => void) | undefined;
+		// SAFETY: the tables extension only calls pi.on("session_start", ...), which this stub covers.
+		tablesExtension({
+			on: (_e: string, h: typeof start) => (start = h),
+		} as unknown as ExtensionAPI);
+		start?.(
+			{},
+			{ mode: "tui", ui: { theme: { bold: identity, fg: (_c: string, t: string) => t } } },
+		);
+	};
+	const kitty = () => {
+		setCapabilities({ images: "kitty", trueColor: true, hyperlinks: false });
+		setCellDimensions({ widthPx: 10, heightPx: 20 });
+	};
+
+	it("frames a standalone image like math and Mermaid", () => {
+		kitty();
+		const lines = render(`::image[dot]{${src} width=6}`, 40).map(plain);
+		const top = lines.findIndex((line) => line.includes("╭"));
+		expect(top).toBeGreaterThanOrEqual(0);
+		expect(lines.slice(top).some((line) => line.includes("╰"))).toBe(true);
+	});
+
+	it("draws a Kitty image inside a table cell, rows reserved and borders aligned", () => {
+		kitty();
+		styleTables();
+		const md = `| No | Gambar |\n|---|---|\n| 1 | ::image[dot]{${src} width=6} |\n| 2 | teks |`;
+		const lines = new Markdown(renderDirectives(md, 40), 1, 0, theme).render(42);
+		const row = lines.findIndex((line) => KITTY.test(line));
+		expect(row).toBeGreaterThan(0);
+		const [, cols, rows] = KITTY.exec(lines[row] ?? "") ?? [];
+		expect(Number(cols)).toBe(6);
+		// The cell is as tall as the image, and every row keeps the same right border column.
+		const height = Number(rows);
+		const body = lines.slice(row, row + height).map(plain);
+		expect(body.every((line) => line.trimEnd().endsWith("│"))).toBe(true);
+		expect(new Set(body.map((line) => line.trimEnd().length)).size).toBe(1);
+		expect(plain(lines.join("\n"))).not.toContain("::image");
+		expect(lines.join("")).not.toContain("\u2800");
+	});
+
+	it("shows a text placeholder in a cell when the terminal has no Kitty images", () => {
+		setCapabilities({ images: null, trueColor: true, hyperlinks: false });
+		styleTables();
+		const md = `| No | Gambar |\n|---|---|\n| 1 | ::image[dot]{${src}} |`;
+		const text = new Markdown(renderDirectives(md, 60), 0, 0, theme)
+			.render(60)
+			.map(plain)
+			.join("\n");
+		expect(text).toContain("[image: dot]");
+		expect(text).not.toContain("::image");
 	});
 });

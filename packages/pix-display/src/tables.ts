@@ -8,6 +8,14 @@ import {
 import type { ExtensionAPI } from "@xynogen/pix-runtime/host";
 import { wrapMethod } from "@xynogen/pix-runtime/patch";
 import { themeAfterSessionStart } from "./code-blocks.ts";
+import { attrs } from "./directives.ts";
+import {
+	blankCellImages,
+	type CellImage,
+	cellImage,
+	parseImage,
+	placeCellImages,
+} from "./image.ts";
 
 type TableTheme = Pick<Theme, "bold" | "fg">;
 type Align = "left" | "center" | "right" | null;
@@ -202,18 +210,46 @@ export function styleTable(
 	});
 }
 
+/** Cells that hold only `::image[...]`: placeholder text now, the image after Pi's layout. */
+function imageCells(token: TableToken, width: number): { token: TableToken; images: CellImage[] } {
+	const images: CellImage[] = [];
+	let changed = false;
+	// An even share of the width per column, minus its borders.
+	const maxCols = Math.max(1, Math.floor(width / Math.max(1, token.header.length)) - 3);
+	const rows = token.rows.map((row) =>
+		row.map((cell) => {
+			const image = parseImage(cell.text.trim(), attrs);
+			if (!image) return cell;
+			const shown = cellImage(image, maxCols);
+			if (shown.image) images.push(shown.image);
+			changed = true;
+			return { ...cell, tokens: [{ type: "text", raw: "", text: shown.text }] };
+		}),
+	);
+	return { token: changed ? { ...token, rows } : token, images };
+}
+
 function patchTableRenderer(): void {
 	// A Pi release without this private method keeps its own table rendering.
 	wrapMethod(
 		Markdown.prototype,
 		"renderTable",
 		(native) =>
-			function renderStyledTable(this: object, token: TableToken, ...rest: unknown[]) {
+			function renderStyledTable(
+				this: object,
+				token: TableToken,
+				width: number,
+				...rest: unknown[]
+			) {
 				const sort = token.raw ? sorts.get(token.raw) : undefined;
-				const lines: string[] = native.call(this, sortableToken(token, sort), ...rest);
+				const cells = imageCells(sortableToken(token, sort), width);
+				const lines: string[] = native.call(this, cells.token, width, ...rest);
 				const styled = activeTheme ? styleTable(lines, token.align ?? [], activeTheme) : lines;
 				rememberHeader(this, token, styled);
-				return styled;
+				if (cells.images.length === 0) return styled;
+				const indent = " ".repeat(Number(Reflect.get(this, "paddingX")) || 0);
+				// A wrapped placeholder cannot carry an image: keep the table, drop the pictures.
+				return placeCellImages(styled, cells.images, indent) ?? blankCellImages(styled);
 			},
 	);
 	// Markdown has no mouse handler of its own; Pi routes clicks to any component with one.

@@ -27,6 +27,11 @@ const MIME: Record<string, string> = {
 	webp: "image/webp",
 };
 const NBSP = "\u00a0";
+// Braille blank: one column wide and not whitespace, so Pi lays it out as one unbroken word.
+const CELL_MARK = "\u2800";
+const CELL_MARKS = /\u2800+/g;
+// Default image width inside a table cell, in columns.
+const CELL_COLS = 24;
 
 export type ImageDirective = { alt: string; src: string; width?: number };
 
@@ -85,6 +90,67 @@ export function renderImage(image: ImageDirective, width: number): string[] {
 	cache.set(key, rows);
 	if (cache.size > MAX_CACHE) cache.delete(cache.keys().next().value ?? "");
 	return rows;
+}
+
+/** A standalone `::image`, boxed like math and Mermaid when the terminal draws Kitty images. */
+export function renderImageBlock(image: ImageDirective, width: number): string[] {
+	const cols = Math.max(1, Math.min(image.width ?? 60, width - FRAME_COLS));
+	return frameImage(renderImage({ ...image, width: cols }, width), width);
+}
+
+export type CellImage = { seq: string; cols: number };
+
+/**
+ * An `::image` table cell: placeholder text for Pi's table layout, plus the Kitty image that
+ * replaces it after layout. Other terminals get a short label: iTerm2 draws upward from the
+ * cursor, so its image cannot sit inside a cell.
+ */
+export function cellImage(
+	image: ImageDirective,
+	maxCols: number,
+): { text: string; image?: CellImage } {
+	const label = { text: `${FG_DIM}[image: ${image.alt || basename(image.src)}]${RST}` };
+	if (getCapabilities().images !== "kitty") return label;
+	const cols = Math.max(1, Math.min(image.width ?? CELL_COLS, maxCols));
+	const rows = renderImage({ ...image, width: cols }, cols + 2);
+	const seq = rows[0] ?? "";
+	const drawn = Number(/[;,]c=(\d+)/.exec(seq)?.[1]);
+	// A one-row note (missing, unsupported) explains itself better than the bare label.
+	if (!(drawn > 0)) return rows.length === 1 ? { text: seq } : label;
+	return {
+		text: CELL_MARK.repeat(drawn) + "\n".repeat(rows.length - 1),
+		image: { seq, cols: drawn },
+	};
+}
+
+/**
+ * Put each image over its placeholder in reading order, or undefined when Pi wrapped a
+ * placeholder apart. Markdown skips its left padding on image lines, so `indent` adds it back.
+ * Spaces, not a cursor jump, cover the cells: Kitty keeps an image when text is written under it.
+ */
+export function placeCellImages(
+	lines: readonly string[],
+	images: readonly CellImage[],
+	indent: string,
+): string[] | undefined {
+	let next = 0;
+	let broken = false;
+	const out = lines.map((line) => {
+		let placed = false;
+		const row = line.replace(CELL_MARKS, (run) => {
+			const image = images[next++];
+			if (image?.cols !== run.length) broken = true;
+			placed = true;
+			return `${image?.seq ?? ""}${" ".repeat(run.length)}`;
+		});
+		return placed ? indent + row : row;
+	});
+	return broken || next !== images.length ? undefined : out;
+}
+
+/** Plain spaces in place of image placeholders, for a table Pi wrapped too narrow to hold them. */
+export function blankCellImages(lines: readonly string[]): string[] {
+	return lines.map((line) => line.replace(CELL_MARKS, (run) => " ".repeat(run.length)));
 }
 
 type RowOptions = { maxWidthCells: number; maxHeightCells?: number; filename?: string };

@@ -24,7 +24,7 @@ import {
 } from "@xynogen/pix-pretty/tui";
 import type { ExtensionAPI } from "@xynogen/pix-runtime/host";
 import { foldsOpen, renderFolds } from "./fold.ts";
-import { parseImage, renderImage } from "./image.ts";
+import { parseImage, renderImageBlock } from "./image.ts";
 import { renderMathBlocks } from "./math.ts";
 import { renderMermaidBlocks } from "./mermaid.ts";
 
@@ -81,6 +81,8 @@ const PATH_ONLY = new RegExp(`^${PATH}$`);
 const INLINE = new RegExp(
 	[
 		String.raw`(?<ticks>\`+)(?<code>[^\`]*?)\k<ticks>`,
+		// A table-cell image stays raw text until the table renderer replaces it.
+		String.raw`(?<cellImage>::image\[[^\]\n]*\](?:\{[^}\n]*\})?)`,
 		String.raw`(?<![\w:]):(?<name>red|green|yellow|blue|spark)\[(?<text>[^\]\n]+)\]`,
 		String.raw`(?<![\w:]):badge\[(?<badge>[^\]\n]+)\](?:\{(?<badgeAttrs>[^}\n]*)\})?`,
 		String.raw`(?<!!)\[(?<linkText>[^\]\n]+)\]\((?<href>https?:\/\/[^\s)]+)\)`,
@@ -131,6 +133,7 @@ type InlineGroups = Partial<Record<string, string>>;
 
 /** One inline match: directives, plus links, bare URLs and file paths as badges. */
 function inlineMatch(match: string, g: InlineGroups): string {
+	if (g.cellImage) return match;
 	if (g.ticks) return g.code && PATH_ONLY.test(g.code) ? badge(literal(g.code), "green") : match;
 	if (g.badge) return badge(g.badge, attrs(g.badgeAttrs).color ?? "");
 	if (g.path) return badge(literal(g.path), "green");
@@ -156,7 +159,7 @@ function inlineLines(lines: readonly string[]): string[] {
 	});
 }
 
-function attrs(raw: string | undefined): Record<string, string> {
+export function attrs(raw: string | undefined): Record<string, string> {
 	const out: Record<string, string> = {};
 	for (const [, key, quoted, bare] of (raw ?? "").matchAll(ATTR)) {
 		// Only `\"` is an escape, so a Windows path keeps its backslashes.
@@ -466,7 +469,7 @@ export function renderDirectives(markdown: string, width: number): string {
 			continue;
 		}
 		const image = fenced ? undefined : parseImage(line, attrs);
-		const block = image ? renderImage(image, width) : undefined;
+		const block = image ? renderImageBlock(image, width) : undefined;
 		if (block) {
 			flush();
 			out.push("", ...block, "");
