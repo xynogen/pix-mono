@@ -124,7 +124,7 @@
         "@xynogen/pix-edit": "^0.2.21",
         "@xynogen/pix-find": "^0.3.15",
         "@xynogen/pix-footer": "^0.2.22",
-        "@xynogen/pix-gate": "^0.5.2",
+        "@xynogen/pix-gate": "^0.5.3",
         "@xynogen/pix-grep": "^0.3.16",
         "@xynogen/pix-ls": "^0.3.16",
         "@xynogen/pix-models": "^0.4.15",
@@ -250,11 +250,11 @@
     },
     "packages/pix-gate": {
       "name": "@xynogen/pix-gate",
-      "version": "0.5.2",
+      "version": "0.5.3",
       "dependencies": {
         "@xynogen/pix-data": "^0.6.1",
         "@xynogen/pix-pretty": "^3.0.2",
-        "@xynogen/pix-runtime": "^0.22.4",
+        "@xynogen/pix-runtime": "^0.24.1",
       },
       "peerDependencies": {
         "@earendil-works/pi-coding-agent": "*",
@@ -1427,6 +1427,8 @@
     "@xynogen/pix-core/@xynogen/pix-runtime": ["@xynogen/pix-runtime@workspace:packages/pix-runtime"],
 
     "@xynogen/pix-display/@xynogen/pix-runtime": ["@xynogen/pix-runtime@workspace:packages/pix-runtime"],
+
+    "@xynogen/pix-gate/@xynogen/pix-runtime": ["@xynogen/pix-runtime@workspace:packages/pix-runtime"],
 
     "@xynogen/pix-graph/@xynogen/pix-runtime": ["@xynogen/pix-runtime@workspace:packages/pix-runtime"],
 

@@ -6,6 +6,7 @@ import { getUnattendedMode } from "@xynogen/pix-runtime";
 import { config } from "@xynogen/pix-runtime/config";
 import type { EventBus } from "@xynogen/pix-runtime/host";
 import { type GateRuleConfig, gateSection } from "@xynogen/pix-runtime/sections";
+import { bashCommandUnits } from "./shell.ts";
 
 export type Severity = "critical" | "dangerous" | "risky";
 
@@ -342,12 +343,44 @@ export function buildRules(cfg: UserConfig): {
  * Checks critical → dangerous → risky in order, returning on first match.
  */
 export function classify(command: string, rules: Rule[]): Rule | undefined {
+	return classifyAny([command], rules);
+}
+
+function classifyAny(commands: string[], rules: Rule[]): Rule | undefined {
 	const order: Severity[] = ["critical", "dangerous", "risky"];
 	for (const sev of order) {
-		const hit = rules.find((r) => r.severity === sev && r.pattern.test(command));
+		const hit = rules.find(
+			(r) => r.severity === sev && commands.some((command) => r.pattern.test(command)),
+		);
 		if (hit) return hit;
 	}
 	return undefined;
+}
+
+export interface BashCommandCheck {
+	parsed: boolean;
+	rule?: Rule;
+	circuitBreaker: boolean;
+}
+
+/**
+ * Classify Bash by its parsed commands. Unparseable input keeps the full-string regex
+ * fallback, so parser failure never weakens the gate.
+ */
+export async function classifyBash(command: string, rules: Rule[]): Promise<BashCommandCheck> {
+	const units = await bashCommandUnits(command).catch(() => undefined);
+	if (!units) {
+		return {
+			parsed: false,
+			rule: classify(command, rules),
+			circuitBreaker: isCircuitBreaker(command),
+		};
+	}
+	return {
+		parsed: true,
+		rule: classifyAny(units, rules),
+		circuitBreaker: units.some(isCircuitBreaker),
+	};
 }
 
 // ── Path rules ───────────────────────────────────────────────────────────────
@@ -549,8 +582,12 @@ const CIRCUIT_BREAKER: RegExp[] = [
  * command only: `^git status` must not approve `git status; rm -rf ~`. It never
  * lifts the circuit breaker.
  */
-export function canAutoApprove(command: string, patterns: RegExp[]): boolean {
-	if (isCircuitBreaker(command) || /[;&|`\n<>]|\$\(/.test(command)) return false;
+export function canAutoApprove(
+	command: string,
+	patterns: RegExp[],
+	circuitBreaker = isCircuitBreaker(command),
+): boolean {
+	if (circuitBreaker || /[;&|`\n<>]|\$\(/.test(command)) return false;
 	return patterns.some((re) => re.test(command));
 }
 

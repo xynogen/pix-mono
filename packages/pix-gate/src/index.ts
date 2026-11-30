@@ -23,10 +23,12 @@ import { getUnattendedMode } from "@xynogen/pix-runtime";
 import type { ExtensionAPI, ExtensionContext } from "@xynogen/pix-runtime/host";
 import { once } from "@xynogen/pix-runtime/once";
 import { PATH_ACCESS, type PathDecision, type PathRequest } from "@xynogen/pix-runtime/path-access";
+import { currentPlatform } from "@xynogen/pix-runtime/platform";
 import {
 	buildRules,
 	canAutoApprove,
 	classify,
+	classifyBash,
 	classifyPath,
 	extractPathsFromBash,
 	isCircuitBreaker,
@@ -245,8 +247,12 @@ function register(pi: ExtensionAPI): void {
 			});
 		}
 
-		// Command concern
-		const cmdHit = classify(command, rules);
+		// Command concern. Bash uses its AST; other shells keep the full-string rules.
+		const bash =
+			toolName === "powershell" || (toolName === "proc" && currentPlatform().os === "win32")
+				? undefined
+				: await classifyBash(command, rules);
+		const cmdHit = bash ? bash.rule : classify(command, rules);
 		if (cmdHit) {
 			concerns.push({
 				icon: SEVERITY_ICON[cmdHit.severity],
@@ -280,7 +286,7 @@ function register(pi: ExtensionAPI): void {
 
 		// Circuit breaker: catastrophic commands never auto-approve, even under YOLO.
 		// They fall through to the interactive dialog (or the no-UI block below).
-		const breaker = isCircuitBreaker(command);
+		const breaker = bash?.circuitBreaker ?? isCircuitBreaker(command);
 		if (breaker && unattendedGateDecision(pi.events, highest.tier) === "allow") {
 			ctx.ui.notify(
 				`⛔ ${ctx.ui.theme.fg("error", "CIRCUIT BREAKER")} — refused even under YOLO; confirm manually`,
@@ -296,7 +302,7 @@ function register(pi: ExtensionAPI): void {
 			};
 		}
 
-		if (canAutoApprove(command, autoApprove)) return undefined;
+		if (canAutoApprove(command, autoApprove, breaker)) return undefined;
 
 		// No UI: auto-block block+ severity, pass anything lower.
 		if (!ctx.hasUI) {
