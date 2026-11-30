@@ -11,7 +11,13 @@
 
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { StringEnum } from "@xynogen/pix-data/ai";
-import { bodyBlock, fadeRulePaint, frameToolResult, rule } from "@xynogen/pix-pretty/frame";
+import {
+	bodyBlock,
+	fadeRulePaint,
+	frameToolResult,
+	rule,
+	titleBlock,
+} from "@xynogen/pix-pretty/frame";
 import { hideCollapsedToolCall, renderRow, renderTitle } from "@xynogen/pix-pretty/render-row";
 import { Text, type Theme } from "@xynogen/pix-pretty/tui";
 import { type CollapseState, tickCollapse } from "@xynogen/pix-runtime/collapse";
@@ -161,7 +167,7 @@ export function diagnosticsTool(deps: DiagnosticsToolDeps) {
 			const title = renderTitle(t, "lsp", context, "diagnostics");
 			const src = t.fg("muted", a.source ?? "session");
 			const count = a.paths?.length ? t.fg("dim", `${a.paths.length} paths`) : "";
-			return new Text(`${title} ${src} ${count}`.trimEnd(), 0, 0);
+			return titleBlock(title, `${src} ${count}`.trim());
 		},
 
 		renderResult(result, options, theme, context) {

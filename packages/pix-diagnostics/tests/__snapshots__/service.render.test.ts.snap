@@ -3,7 +3,7 @@
 exports[`captures registered diagnostics tools and the subscribed widget without a server 1`] = `
 "diagnostics:call
 
-<warning>◐︎ </warning> <toolTitle+bold>lsp · diagnostics</toolTitle+bold> <muted>lsp</muted> <dim>1 paths</dim>                                                
+<warning>◐︎ </warning> <toolTitle+bold>lsp · diagnostics</toolTitle+bold> <muted>lsp</muted> <dim>1 paths</dim>
 diagnostics:success
 
    <dim>src/a.ts</dim><muted>:3:4</muted> <error>error</error><muted> ts(2304)</muted> Missing name                                     
@@ -29,14 +29,14 @@ diagnostics:collapsed
 <success>✓︎ </success> <toolTitle+bold>lsp · diagnostics</toolTitle+bold> <dim>1 files</dim> <muted>·</muted> <muted>1 findings</muted>                                       
 diagnostics:expanded
 
-<warning>◐︎ </warning> <toolTitle+bold>lsp · diagnostics</toolTitle+bold> <muted>lsp</muted> <dim>1 paths</dim>                                                
+<warning>◐︎ </warning> <toolTitle+bold>lsp · diagnostics</toolTitle+bold> <muted>lsp</muted> <dim>1 paths</dim>
 diagnostics:expanded-result
 
    <dim>src/a.ts</dim><muted>:3:4</muted> <error>error</error><muted> ts(2304)</muted> Missing name                                     
 <success>────────────────────────────────────────────────────────────────────────────────</success>
 navigate:call
 
-<warning>◐︎ </warning> <toolTitle+bold>lsp · navigate</toolTitle+bold> <muted>references</muted> <dim>src/a.ts</dim>                                           
+<warning>◐︎ </warning> <toolTitle+bold>lsp · navigate</toolTitle+bold> <muted>references</muted> <dim>src/a.ts</dim>
 navigate:success
 
 <success>●︎</success>  src/a.ts:3:4
@@ -67,7 +67,7 @@ navigate:collapsed
 <success>✓︎ </success> <toolTitle+bold>lsp · navigate</toolTitle+bold> <dim>references</dim> <muted>·</muted> <muted>2 results</muted>                                        
 navigate:expanded
 
-<warning>◐︎ </warning> <toolTitle+bold>lsp · navigate</toolTitle+bold> <muted>references</muted> <dim>src/a.ts</dim>                                           
+<warning>◐︎ </warning> <toolTitle+bold>lsp · navigate</toolTitle+bold> <muted>references</muted> <dim>src/a.ts</dim>
 navigate:expanded-result
 
 <success>●︎</success>  src/a.ts:3:4

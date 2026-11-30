@@ -20,7 +20,7 @@
 
 import { lookupBenchmark } from "@xynogen/pix-data";
 import { commandPreview } from "@xynogen/pix-pretty/command-preview";
-import { bodyText, frameToolResult, glyphBody } from "@xynogen/pix-pretty/frame";
+import { bodyText, frameToolResult, glyphBody, titleBlock } from "@xynogen/pix-pretty/frame";
 import { hideCollapsedToolCall, renderCall, renderTitle } from "@xynogen/pix-pretty/render-row";
 import { getTextContent } from "@xynogen/pix-pretty/result";
 import { Text, truncateToWidth } from "@xynogen/pix-pretty/tui";
@@ -438,7 +438,7 @@ export function createAgentTool(
 			// and activity are visible inline in the transcript (the ● Agents
 			// widget carries full detail above the editor).
 			if (isPartial || details.status === "running" || details.status === "queued") {
-				return new Text(formatAgentRunningLine(details, theme), 0, 0);
+				return titleBlock(formatAgentRunningLine(details, theme));
 			}
 
 			// Background launches return before the child completes. While it runs, the
@@ -482,7 +482,7 @@ export function createAgentTool(
 				renderCtx.invalidate,
 				expanded,
 			);
-			if (collapsed) return new Text(formatAgentFinishedLine(details, theme), 0, 0);
+			if (collapsed) return titleBlock(formatAgentFinishedLine(details, theme));
 			// The status row wraps under its marker; the result text sits in the body column, dim.
 			const { marker, text } = agentFinishedParts(details, theme);
 			const resultText = getTextContent(result);

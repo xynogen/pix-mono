@@ -342,7 +342,7 @@ describe("registerAsk", () => {
 			)
 			.render(40);
 		expect(partial).toHaveLength(1);
-		expect(partial[0]?.trimEnd()).toBe("Waiting for user input…");
+		expect(partial[0]?.trimEnd()).toBe("   Waiting for user input…");
 	});
 
 	test("frames expanded errors red but keeps cancellation compact", async () => {

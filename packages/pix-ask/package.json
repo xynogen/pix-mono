@@ -1,6 +1,6 @@
 {
 	"name": "@xynogen/pix-ask",
-	"version": "0.4.4",
+	"version": "0.4.5",
 	"description": "Pi tool — structured questionnaire UI (ask_user)",
 	"type": "module",
 	"main": "src/index.ts",
@@ -38,7 +38,7 @@
 		"access": "public"
 	},
 	"dependencies": {
-		"@xynogen/pix-pretty": "^3.4.0",
+		"@xynogen/pix-pretty": "^3.5.1",
 		"@xynogen/pix-runtime": "^0.22.2"
 	},
 	"peerDependencies": {

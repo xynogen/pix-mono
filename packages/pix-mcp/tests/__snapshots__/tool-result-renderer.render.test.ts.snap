@@ -91,7 +91,7 @@ exports[`registered MCP gateway and direct tools render their own shell 1`] = `
   "partial": [
     "",
     "<muted>○︎ </muted> <toolTitle+bold>mcp</toolTitle+bold> <dim>search @ demo</dim>                                                            ",
-    "<warning>Running MCP tool...</warning>                                                             ",
+    "   <warning>Running MCP tool...</warning>                                                          ",
   ],
   "proxy-collapsed": [
     "",

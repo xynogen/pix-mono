@@ -1,6 +1,6 @@
 /** render.ts — the shared `ast` card: call title per action, one result renderer for all actions. */
 
-import { frameToolResult, glyphBody } from "@xynogen/pix-pretty/frame";
+import { frameToolResult, glyphBody, titleBlock } from "@xynogen/pix-pretty/frame";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import { hideCollapsedToolCall, renderRow, renderTitle } from "@xynogen/pix-pretty/render-row";
 import { getTextContent } from "@xynogen/pix-pretty/result";
@@ -15,7 +15,7 @@ export function astCall<A>(action: string, rest: (args: A, t: Theme) => string) 
 			return new Text("", 0, 0);
 		const t = theme as Theme;
 		const title = renderTitle(t, "ast", context, action);
-		return new Text(`${title} ${rest(args as A, t)}`.trimEnd(), 0, 0);
+		return titleBlock(title, rest(args as A, t));
 	};
 }
 

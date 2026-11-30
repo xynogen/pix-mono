@@ -1,6 +1,6 @@
 {
 	"name": "@xynogen/pix-mcp",
-	"version": "0.8.27",
+	"version": "0.8.28",
 	"description": "Token-efficient MCP gateway for the Pix Pi distro",
 	"type": "module",
 	"main": "src/index.ts",
@@ -51,7 +51,7 @@
 	"dependencies": {
 		"@modelcontextprotocol/client": "^2.3.1",
 		"@modelcontextprotocol/ext-apps": "^1.2.2",
-		"@xynogen/pix-pretty": "^3.4.0",
+		"@xynogen/pix-pretty": "^3.5.1",
 		"@xynogen/pix-runtime": "^0.23.0",
 		"open": "^10.2.0",
 		"recheck": "^4.5.0",

@@ -149,7 +149,7 @@ export default function registerAsk(pi: ExtensionAPI): void {
 					| { answers?: QuestionAnswer[]; cancelled?: boolean }
 					| undefined;
 				if (options.isPartial) {
-					text.setText(theme.fg("muted", "Waiting for user input…"));
+					text.setText(bodyText(theme.fg("muted", "Waiting for user input…"), theme));
 					return text;
 				}
 				if (renderCtx.isError) {

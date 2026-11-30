@@ -46,9 +46,9 @@
     },
     "packages/pix-ask": {
       "name": "@xynogen/pix-ask",
-      "version": "0.4.4",
+      "version": "0.4.5",
       "dependencies": {
-        "@xynogen/pix-pretty": "^3.4.0",
+        "@xynogen/pix-pretty": "^3.5.1",
         "@xynogen/pix-runtime": "^0.22.2",
       },
       "peerDependencies": {
@@ -60,10 +60,10 @@
     },
     "packages/pix-astgrep": {
       "name": "@xynogen/pix-astgrep",
-      "version": "0.4.5",
+      "version": "0.4.6",
       "dependencies": {
         "@xynogen/pix-data": "^0.6.1",
-        "@xynogen/pix-pretty": "^3.4.0",
+        "@xynogen/pix-pretty": "^3.5.1",
         "@xynogen/pix-runtime": "^0.24.1",
       },
       "peerDependencies": {
@@ -115,11 +115,11 @@
       "name": "@xynogen/pix-core",
       "version": "0.8.9",
       "dependencies": {
-        "@xynogen/pix-ask": "^0.4.4",
+        "@xynogen/pix-ask": "^0.4.5",
         "@xynogen/pix-bash": "^0.2.20",
         "@xynogen/pix-commands": "^0.7.3",
         "@xynogen/pix-data": "^0.6.3",
-        "@xynogen/pix-diagnostics": "^0.5.3",
+        "@xynogen/pix-diagnostics": "^0.5.4",
         "@xynogen/pix-display": "^0.9.0",
         "@xynogen/pix-edit": "^0.2.21",
         "@xynogen/pix-find": "^0.3.15",
@@ -137,7 +137,7 @@
         "@xynogen/pix-read": "^0.4.16",
         "@xynogen/pix-runtime": "^0.24.1",
         "@xynogen/pix-skills": "^0.12.0",
-        "@xynogen/pix-subagent": "^0.11.1",
+        "@xynogen/pix-subagent": "^0.11.2",
         "@xynogen/pix-todo": "^0.5.0",
         "@xynogen/pix-update": "^0.2.16",
         "@xynogen/pix-welcome": "^0.2.21",
@@ -163,10 +163,10 @@
     },
     "packages/pix-diagnostics": {
       "name": "@xynogen/pix-diagnostics",
-      "version": "0.5.3",
+      "version": "0.5.4",
       "dependencies": {
         "@xynogen/pix-data": "^0.6.1",
-        "@xynogen/pix-pretty": "^3.4.0",
+        "@xynogen/pix-pretty": "^3.5.1",
         "@xynogen/pix-runtime": "^0.22.2",
         "vscode-jsonrpc": "^9.0.0",
       },
@@ -263,12 +263,12 @@
     },
     "packages/pix-graph": {
       "name": "@xynogen/pix-graph",
-      "version": "0.5.5",
+      "version": "0.5.6",
       "bin": {
         "pix-graph": "src/cli.ts",
       },
       "dependencies": {
-        "@xynogen/pix-pretty": "^3.4.0",
+        "@xynogen/pix-pretty": "^3.5.1",
         "@xynogen/pix-runtime": "^0.24.1",
         "typescript": "^5.7.0",
       },
@@ -320,7 +320,7 @@
     },
     "packages/pix-mcp": {
       "name": "@xynogen/pix-mcp",
-      "version": "0.8.27",
+      "version": "0.8.28",
       "bin": {
         "pix-mcp": "cli.ts",
       },
@@ -328,7 +328,7 @@
         "@modelcontextprotocol/client": "^2.3.1",
         "@modelcontextprotocol/ext-apps": "^1.2.2",
         "@xynogen/pix-data": "^0.6.1",
-        "@xynogen/pix-pretty": "^3.4.0",
+        "@xynogen/pix-pretty": "^3.5.1",
         "@xynogen/pix-runtime": "^0.23.0",
         "open": "^10.2.0",
         "recheck": "^4.5.0",
@@ -531,10 +531,10 @@
     },
     "packages/pix-subagent": {
       "name": "@xynogen/pix-subagent",
-      "version": "0.11.1",
+      "version": "0.11.2",
       "dependencies": {
         "@xynogen/pix-data": "^0.6.1",
-        "@xynogen/pix-pretty": "^3.5.0",
+        "@xynogen/pix-pretty": "^3.5.1",
         "@xynogen/pix-runtime": "^0.22.2",
       },
       "peerDependencies": {

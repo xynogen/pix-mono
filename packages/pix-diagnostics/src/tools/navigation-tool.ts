@@ -13,7 +13,7 @@
 
 import { relative, resolve } from "node:path";
 import { StringEnum } from "@xynogen/pix-data/ai";
-import { frameToolResult, glyphBody } from "@xynogen/pix-pretty/frame";
+import { frameToolResult, glyphBody, titleBlock } from "@xynogen/pix-pretty/frame";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import { hideCollapsedToolCall, renderRow, renderTitle } from "@xynogen/pix-pretty/render-row";
 import { Text, type Theme } from "@xynogen/pix-pretty/tui";
@@ -139,7 +139,7 @@ export function navigationTool(deps: NavigationToolDeps) {
 			const title = renderTitle(t, "lsp", context, "navigate");
 			const op = t.fg("muted", a.operation ?? "");
 			const target = a.path ? t.fg("dim", a.path) : a.query ? t.fg("dim", `“${a.query}”`) : "";
-			return new Text(`${title} ${op} ${target}`.trimEnd(), 0, 0);
+			return titleBlock(title, `${op} ${target}`.trim());
 		},
 
 		renderResult(result, options, theme, context) {

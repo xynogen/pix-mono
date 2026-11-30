@@ -588,7 +588,7 @@ export function renderMcpToolResult(
 		if (management) return management;
 	}
 	if (options.isPartial) {
-		return new Text(theme.fg("warning", "Running MCP tool..."), 0, 0);
+		return new Text(bodyText(theme.fg("warning", "Running MCP tool..."), theme), 0, 0);
 	}
 
 	const hasErrorDetails = Boolean(result.details.error);

@@ -12,6 +12,7 @@ import {
 	ruleFrame,
 	sectionFrame,
 	sectionRule,
+	titleBlock,
 	unframeToolResult,
 } from "../src/frame.ts";
 import type { FgTheme } from "../src/types.ts";
@@ -241,5 +242,16 @@ describe("bodyLine / moreLines", () => {
 		expect(plain(moreLines(2, tag, { keyHint }))).toBe(
 			`${BODY_PAD}… 2 more lines (alt+x to expand)`,
 		);
+	});
+});
+
+describe("titleBlock", () => {
+	it("hangs wrapped call arguments in the body column, never at column 0", () => {
+		const title = "\x1b[33m◐︎ \x1b[0m \x1b[1mgraph · query\x1b[22m";
+		const rows = titleBlock(title, "“trace authenticate through the token cache”").render(30);
+		expect(rows.length).toBeGreaterThan(1);
+		expect(rows[0]?.startsWith(title)).toBe(true);
+		for (const row of rows.slice(1)) expect(row.startsWith(BODY_PAD)).toBe(true);
+		for (const row of rows) expect(visibleWidth(row)).toBeLessThanOrEqual(30);
 	});
 });

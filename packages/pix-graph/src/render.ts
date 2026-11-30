@@ -6,6 +6,7 @@ import {
 	frameToolResult,
 	glyphBody,
 	moreText,
+	titleBlock,
 } from "@xynogen/pix-pretty/frame";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import {
@@ -110,7 +111,7 @@ function renderQuery(q: NonNullable<GraphResultDetails["query"]>, t: ThemeLike):
 /** One-line live build widget: spinner + bar + percent + phase + stats. */
 function renderBuildProgress(d: GraphResultDetails, t: ThemeLike): string {
 	const p = d.progress;
-	if (!p) return t.fg("muted", "building graph…");
+	if (!p) return bodyText(t.fg("muted", "building graph…"), t);
 	const frame = SPINNER[(d.spinnerFrame ?? 0) % SPINNER.length] ?? SPINNER[0];
 	const pct = `${Math.round(Math.max(0, Math.min(1, p.fraction)) * 100)}%`.padStart(4);
 	const bar = t.fg("accent", progressBar(p.fraction));
@@ -140,19 +141,19 @@ export function renderGraphCall(args: unknown, theme: ThemeLike, context: Render
 	if (a.action === "query") {
 		const trav = a.scope === "global" ? "global" : a.dfs ? "dfs" : "bfs";
 		const q = a.question ? t.fg("dim", `“${a.question}”`) : "";
-		return new Text(`${title} ${q} ${t.fg("muted", `· ${trav}`)}`, 0, 0);
+		return titleBlock(title, `${q} ${t.fg("muted", `· ${trav}`)}`);
 	}
 	if (a.action === "impact") {
 		const q = a.question ? t.fg("dim", `“${a.question}”`) : "";
 		const scope = a.path ? ` ${t.fg("muted", `in ${a.path}`)}` : "";
-		return new Text(`${title} ${q}${scope}`, 0, 0);
+		return titleBlock(title, `${q}${scope}`);
 	}
 	if (a.action === "summarize") {
 		const target = a.module ? ` ${t.fg("dim", a.module)}` : "";
-		return new Text(`${title}${target}`, 0, 0);
+		return titleBlock(title, target.trimStart());
 	}
 	const target = a.path ? t.fg("dim", a.path) : t.fg("dim", ".");
-	return new Text(`${title} ${target}`, 0, 0);
+	return titleBlock(title, target);
 }
 
 export function renderGraphResult(

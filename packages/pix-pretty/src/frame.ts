@@ -217,6 +217,18 @@ export function bodyRows(
 	};
 }
 
+/**
+ * A call title that may wrap: `renderTitle` output plus its arguments. Rows after the first
+ * hang in the body column under the tool name, not at column 0.
+ */
+export function titleBlock(title: string, rest = ""): BodyComponent {
+	const text = rest ? `${title} ${rest}` : title;
+	return {
+		render: (width) => wrapUnderIndent(text, width, BODY_PAD.length),
+		invalidate() {},
+	};
+}
+
 /** Content that already sits in the body column, so `bodyRows` keeps it as is. */
 export type Body = { readonly text: string };
 
