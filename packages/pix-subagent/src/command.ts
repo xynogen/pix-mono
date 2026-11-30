@@ -5,6 +5,7 @@
  * result lands as a display-only card: it never steers or wakes the main agent.
  */
 
+import { showTransientMessage } from "@xynogen/pix-pretty/transient-error";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import type { ExtensionAPI, ExtensionCommandContext } from "@xynogen/pix-runtime/host";
 import type { AgentManager } from "./agent-manager.ts";
@@ -49,7 +50,7 @@ export function describePrompt(prompt: string): string {
 
 function usage(): string {
 	return [
-		"Usage: /agent [--type <type>] [--model <model>] [--ctx] <prompt>",
+		"/agent [--type <type>] [--model <model>] [--ctx] <prompt>",
 		"Runs a background sub-agent. The main agent keeps going; the result lands as a card.",
 		`  --type   ${getAvailableTypes().join(", ")} (default: general)`,
 		"  --model  provider/model or a fuzzy name (default: current model)",
@@ -69,7 +70,8 @@ export function registerAgentCommand(
 			reloadCustomAgents();
 			const args = parseAgentArgs(rawArgs);
 			if (typeof args === "string" || !args.prompt) {
-				ctx.ui.notify(typeof args === "string" ? `${args}\n${usage()}` : usage(), "warning");
+				if (typeof args === "string") ctx.ui.notify(args, "warning");
+				ctx.ui.notify(usage(), "info");
 				return;
 			}
 			const type = args.type ? resolveType(args.type) : "general";
@@ -127,7 +129,11 @@ export function registerAgentCommand(
 			agentActivity.set(id, state);
 			const record = manager.getRecord(id);
 			if (record) record.isBackground = true;
-			ctx.ui.notify(`Agent ${id} started — the main agent will keep running.`, "info");
+			showTransientMessage(
+				ctx.ui,
+				`Agent ${id} started — the main agent will keep running.`,
+				"info",
+			);
 		},
 	});
 }

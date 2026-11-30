@@ -80,7 +80,7 @@ export function widgetTitle(
  * Pass `paint` (e.g. `(s) => theme.fg("dim", s)`) to tint the separator to theme.
  */
 export function dotJoin(
-	parts: Array<string | false | null | undefined>,
+	parts: ReadonlyArray<string | false | null | undefined>,
 	paint?: RulePaint,
 ): string {
 	const sep = paint ? paint(" · ") : " · ";

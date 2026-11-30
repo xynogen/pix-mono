@@ -82,10 +82,11 @@ async function captureBtw(onStage = (_stage: string) => {}) {
 				notify() {},
 				setStatus() {},
 				setWidget: (
-					_key: string,
+					key: string,
 					factory: ((tui: unknown, theme: unknown) => typeof widget) | undefined,
 				) => {
-					widget = factory?.({ terminal: { columns: 80 } }, roleTheme());
+					if (key === "pix-btw-live")
+						widget = factory?.({ terminal: { columns: 80 } }, roleTheme());
 				},
 			},
 		};

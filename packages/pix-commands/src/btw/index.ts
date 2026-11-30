@@ -1,3 +1,4 @@
+import { showTransientMessage } from "@xynogen/pix-pretty/transient-error";
 import { Text, type Theme, type TUI } from "@xynogen/pix-pretty/tui";
 import { getSessionContextUsage } from "@xynogen/pix-pretty/widget-format";
 import { collapseDelayMs } from "@xynogen/pix-runtime/collapse";
@@ -144,11 +145,11 @@ export function registerBtw(pi: ExtensionAPI): void {
 			if (!question) {
 				ctx.ui.notify(
 					[
-						"Usage: /btw [--no-ctx] <question>",
-						`By default the aside sees the last ${BTW_CTX_TURNS} main-session turns as read-only context.`,
+						"/btw [--no-ctx] <question>",
+						`Ask a side question. The aside sees the last ${BTW_CTX_TURNS} main-session turns as read-only context.`,
 						"  --no-ctx  run fully isolated (sees no main conversation)",
 					].join("\n"),
-					"warning",
+					"info",
 				);
 				return;
 			}
@@ -181,7 +182,11 @@ export function registerBtw(pi: ExtensionAPI): void {
 			};
 			jobs.set(id, job);
 			updateUi();
-			ctx.ui.notify(`BTW #${id} started — the main agent will keep running.`, "info");
+			showTransientMessage(
+				ctx.ui,
+				`BTW #${id} started — the main agent will keep running.`,
+				"info",
+			);
 
 			void runBtw({
 				question,

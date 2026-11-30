@@ -1,4 +1,5 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
+import { makeTheme } from "@xynogen/pix-pretty/test-utils";
 import { AgentManager } from "../src/agent-manager.ts";
 import { describePrompt, parseAgentArgs } from "../src/command.ts";
 import registerPixSubagent from "../src/index.ts";
@@ -39,6 +40,8 @@ test("/agent spawns a background agent whose result is a card, never a steer", a
 	const entries: { type: string; data: CommandResultDetails }[] = [];
 	const sent: unknown[] = [];
 	const notes: { text: string; level: string }[] = [];
+	type Factory = (tui: unknown, theme: unknown) => { render(width: number): readonly string[] };
+	const widgets = new Map<string, Factory | undefined>();
 	const pi = {
 		registerTool() {},
 		registerMessageRenderer() {},
@@ -60,7 +63,7 @@ test("/agent spawns a background agent whose result is a card, never a steer", a
 		hasPendingMessages: () => false,
 		ui: {
 			setStatus() {},
-			setWidget() {},
+			setWidget: (key: string, factory?: Factory) => widgets.set(key, factory),
 			notify: (text: string, level: string) => notes.push({ text, level }),
 		},
 	};
@@ -69,8 +72,13 @@ test("/agent spawns a background agent whose result is a card, never a steer", a
 	const run = commands.get("agent")!.handler;
 	try {
 		await run("", ctx);
-		expect(notes.at(-1)).toMatchObject({ level: "warning" });
-		expect(notes.at(-1)?.text).toContain("Usage: /agent");
+		expect(notes.at(-1)).toMatchObject({ level: "info" });
+		expect(notes.at(-1)?.text).toStartWith("/agent [--type <type>]");
+		expect(entries).toHaveLength(0);
+
+		await run("--type", ctx);
+		expect(notes.slice(-2).map((note) => note.level)).toEqual(["warning", "info"]);
+		expect(notes.at(-2)?.text).toBe("--type needs a value.");
 
 		await run("--type nope do it", ctx);
 		expect(notes.at(-1)).toMatchObject({ level: "error" });
@@ -91,10 +99,10 @@ test("/agent spawns a background agent whose result is a card, never a steer", a
 			invocation: { fromCommand: true, modelName: "model one" },
 		});
 		expect(options.signal).toBeUndefined();
-		expect(notes.at(-1)).toEqual({
-			text: "Agent agent-probe started — the main agent will keep running.",
-			level: "info",
-		});
+		const transient = widgets.get("pix-transient-error")?.(undefined, makeTheme());
+		expect(transient?.render(200).join("\n")).toContain(
+			"Agent agent-probe started — the main agent will keep running.",
+		);
 
 		const record: AgentRecord = {
 			id: "agent-probe",

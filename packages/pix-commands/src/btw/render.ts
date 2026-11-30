@@ -1,8 +1,6 @@
-import { solidBackground } from "@xynogen/pix-pretty/ansi";
-import { icon } from "@xynogen/pix-pretty/icon-catalog";
-import { transformMarkdown } from "@xynogen/pix-pretty/markdown-transform";
-import { clickToggle, dotJoin } from "@xynogen/pix-pretty/render-row";
-import { Box, getMarkdownTheme, Markdown, Spacer, Text } from "@xynogen/pix-pretty/tui";
+import { cardMarkdown, commandCard } from "@xynogen/pix-pretty/command-card";
+import { clickToggle } from "@xynogen/pix-pretty/render-row";
+import { Spacer, Text } from "@xynogen/pix-pretty/tui";
 import { formatDuration } from "@xynogen/pix-pretty/widget-format";
 import type { ExtensionAPI } from "@xynogen/pix-runtime/host";
 
@@ -26,38 +24,20 @@ export function registerBtwRenderer(pi: Pick<ExtensionAPI, "registerEntryRendere
 		const details = entry.data;
 		if (!details) return undefined;
 		const failed = Boolean(details.error);
-		const statusGlyph = failed
-			? theme.fg("error", icon("status.error"))
-			: theme.fg("success", icon("status.ok"));
-		const meta = dotJoin([
-			details.model,
-			details.thinkingLevel,
-			formatDuration(details.durationMs, "btw"),
-			details.toolUses > 0 && `${details.toolUses} tools`,
-		]);
+		const header = {
+			status: failed ? "error" : "success",
+			title: "BTW",
+			meta: [
+				details.model,
+				details.thinkingLevel,
+				formatDuration(details.durationMs, "btw"),
+				details.toolUses > 0 && `${details.toolUses} tools`,
+			],
+			prompt: details.question,
+		} as const;
 
-		// A custom renderer bypasses Pi's default custom-message box, so provide
-		// our own card. Use selectedBg rather than the generic custom-message
-		// background: it is intentionally more prominent across Pi themes, which
-		// keeps this isolated side thread visually distinct from the main thread.
-		// Keep chrome as Text and render only the answer as Markdown; ANSI-styled
-		// header text embedded inside Markdown can confuse wrapping and parsing.
 		const build = (expanded: boolean) => {
-			// Directive output ends styles with a full reset; keep the card color behind it.
-			// Children pad themselves, not the Box: Markdown leaves image rows unpadded, and
-			// framed images (math, Mermaid) indent that row to match, as in the transcript.
-			const card = new Box(
-				0,
-				1,
-				solidBackground((text) => theme.bg("selectedBg", text)),
-			);
-			card.addChild(
-				new Text(`${statusGlyph} ${theme.bold("BTW")} ${theme.fg("muted", `· ${meta}`)}`, 1, 0),
-			);
-			card.addChild(
-				new Text(`${theme.fg("accent", "▐")} ${theme.fg("dim", details.question)}`, 1, 0),
-			);
-			card.addChild(new Spacer(1));
+			const card = commandCard(theme, header);
 
 			if (failed) {
 				card.addChild(new Text(theme.fg("error", details.error ?? "Unknown error"), 1, 0));
@@ -79,21 +59,7 @@ export function registerBtwRenderer(pi: Pick<ExtensionAPI, "registerEntryRendere
 				}
 			}
 
-			try {
-				card.addChild(
-					new Markdown(
-						details.answer,
-						1,
-						0,
-						getMarkdownTheme(),
-						{ color: (text) => theme.fg("customMessageText", text) },
-						// Same display pipeline as main replies (directives, math, Mermaid).
-						{ transform: transformMarkdown },
-					),
-				);
-			} catch {
-				card.addChild(new Text(theme.fg("customMessageText", details.answer), 1, 0));
-			}
+			card.addChild(cardMarkdown(details.answer, theme));
 			return card;
 		};
 		// Only the reasoning section depends on `expanded`; a card without it stays static.

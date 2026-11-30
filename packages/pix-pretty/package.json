@@ -42,6 +42,7 @@
 		"./test-utils": "./src/test-utils.ts",
 		"./transient-error": "./src/transient-error.ts",
 		"./chips": "./src/chips.ts",
+		"./command-card": "./src/command-card.ts",
 		"./grammar-consent": "./src/grammar-consent.ts",
 		"./tui": "./src/tui.ts"
 	},
