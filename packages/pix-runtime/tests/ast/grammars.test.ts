@@ -1,11 +1,9 @@
 /**
  * grammars.test.ts — the multi-language routing and consent gate.
  *
- * These do NOT install anything. They check that: the bundled six parse in
- * process; a non-bundled language reports `needs-install` with the right
- * package; a declined language is remembered; and an unknown alias is
- * `unsupported`. The real install path is exercised only when the grammar is
- * already present, which we do not require here.
+ * These do NOT install anything. They check that the six native grammars and
+ * Pix's Bash grammar parse without an install prompt, that a missing extra
+ * grammar requests consent, and that unknown aliases are unsupported.
  */
 
 import { describe, expect, test } from "bun:test";
@@ -60,6 +58,17 @@ describe("language coverage", () => {
 });
 
 describe("parseWithGrammar", () => {
+	test.skipIf(process.platform === "win32" && process.arch !== "x64")(
+		"parses a Bash pipeline with the runtime-owned grammar and no install prompt",
+		async () => {
+			const out = await parseWithGrammar("bash", "printf hello | wc -c", async () => {
+				throw new Error("Bash must not request installation");
+			});
+			if (out.kind !== "ok") throw new Error(JSON.stringify(out));
+			expect(out.root.children().map((node) => node.kind())).toEqual(["pipeline"]);
+		},
+	);
+
 	for (const [lang, source] of [
 		["typescript", "const x: number = 1;"],
 		["tsx", "const x = <div />;"],
@@ -83,7 +92,7 @@ describe("parseWithGrammar", () => {
 		});
 	}
 
-	for (const lang of ALL_LANGUAGES.filter((lang) => !isBundled(lang))) {
+	for (const lang of ALL_LANGUAGES.filter((lang) => !isBundled(lang) && lang !== "bash")) {
 		test(`${lang}: headless calls defer consent and rejection is remembered`, async () => {
 			const out = await parseWithGrammar(lang, "");
 			expect(["needs-install", "ok"]).toContain(out.kind);

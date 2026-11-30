@@ -1,6 +1,6 @@
 {
 	"name": "@xynogen/pix-graph",
-	"version": "0.5.4",
+	"version": "0.5.5",
 	"description": "Pi extension — native code knowledge graph (TS/JS exact, other languages via ast-grep)",
 	"type": "module",
 	"main": "src/index.ts",
@@ -58,8 +58,7 @@
 	},
 	"dependencies": {
 		"@xynogen/pix-pretty": "^3.4.0",
-		"@xynogen/pix-runtime": "^0.22.2",
-		"typescript": "^5.7.0",
-		"@ast-grep/napi": "^0.45.0"
+		"@xynogen/pix-runtime": "^0.24.1",
+		"typescript": "^5.7.0"
 	}
 }

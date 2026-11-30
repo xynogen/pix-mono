@@ -6,8 +6,8 @@
  * one on demand:
  *
  *   1. If napi already parses it (the six), no grammar is needed.
- *   2. Else try to import `@ast-grep/lang-<x>` from the pix cache, then from
- *      the resolvable node_modules.
+ *   2. Bash comes from pix-runtime's dependency. Other grammars are loaded
+ *      from the Pix cache or resolvable node_modules.
  *   3. If absent, report `needs-install` with the exact package name. The tool
  *      asks the user once, then this module installs it INTO the pix cache
  *      (never the agent, never a global write). A later call finds it cached.
@@ -80,8 +80,14 @@ export type GrammarResult =
 	| { kind: "unsupported" }
 	| { kind: "error"; message: string };
 
-/** Import a grammar module from the cache prefix, then this package. */
+/** Prefer Pix's own Bash grammar; other languages can use the cache prefix. */
 async function importGrammar(pkg: string): Promise<unknown | undefined> {
+	if (pkg === LANG_PACKAGE.bash) {
+		const { default: grammar } = await import("@ast-grep/lang-bash");
+		// Resolve the prebuild before handing the grammar to the shared registry.
+		const { libraryPath, ...metadata } = grammar;
+		return { libraryPath, ...metadata };
+	}
 	const cached = join(grammarCacheDir(), "node_modules", pkg);
 	const candidates = existsSync(cached) ? [cached, pkg] : [pkg];
 	for (const spec of candidates) {
@@ -121,7 +127,14 @@ export async function ensureLanguage(lang: string): Promise<GrammarResult> {
 		state.registration ??= (async () => {
 			const grammars: Record<string, unknown> = {};
 			for (const [alias, name] of Object.entries(LANG_PACKAGE)) {
-				const loaded = await importGrammar(name);
+				const loaded =
+					alias === lang
+						? grammar
+						: await importGrammar(name).catch((err) => {
+								// A missing Bash prebuild must not prevent other grammars from loading.
+								if (alias !== "bash") throw err;
+								return undefined;
+							});
 				if (loaded) grammars[alias] = loaded;
 			}
 			engine.registerDynamicLanguage(grammars);

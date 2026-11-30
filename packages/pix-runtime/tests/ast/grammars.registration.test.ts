@@ -31,7 +31,10 @@ test("cached grammars register together once; a later language explicitly requir
 		{ kind: "ready" },
 	]);
 	expect(registrations).toHaveLength(1);
-	expect(Object.keys(registrations[0]!).sort()).toEqual(["go", "python"]);
+	expect(registrations[0]).toMatchObject({
+		go: { extensions: ["go"] },
+		python: { extensions: ["python"] },
+	});
 	cacheGrammar("rust");
 	expect(await ensureLanguage("rust")).toMatchObject({
 		kind: "error",

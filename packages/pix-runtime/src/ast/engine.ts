@@ -9,10 +9,7 @@
  * Loader adapted from pi-lens `clients/deps/ast-grep-napi.ts` (MIT). See
  * packages/pix-diagnostics/LICENSE.pi-lens.
  *
- * `@ast-grep/napi` is an optional peer: pix-runtime never forces the native addon on
- * every install. Packages that parse (pix-astgrep, pix-graph) depend on it; without it
- * `loadEngine()` returns undefined and callers degrade.
- * ponytail: resolution assumes npm hoists napi next to pix-runtime (the flat Pi install).
+ * pix-runtime owns the addon; callers can still degrade if the native binary fails to load.
  */
 
 import { createRequire } from "node:module";

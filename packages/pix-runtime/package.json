@@ -1,6 +1,6 @@
 {
 	"name": "@xynogen/pix-runtime",
-	"version": "0.24.0",
+	"version": "0.24.1",
 	"description": "Pix shared runtime — versioned pix.json config, atomic persistence, typed change events",
 	"type": "module",
 	"main": "src/index.ts",
@@ -84,19 +84,12 @@
 		"@earendil-works/pi-coding-agent": "*",
 		"@earendil-works/pi-ai": "*",
 		"typebox": "*",
-		"@earendil-works/pi-tui": "*",
-		"@ast-grep/napi": "^0.45.0"
+		"@earendil-works/pi-tui": "*"
 	},
 	"dependencies": {
+		"@ast-grep/napi": "^0.45.0",
+		"@ast-grep/lang-bash": "0.0.8",
 		"systeminformation": "5.33.19",
 		"xxhash-wasm": "1.1.0"
-	},
-	"peerDependenciesMeta": {
-		"@ast-grep/napi": {
-			"optional": true
-		}
-	},
-	"devDependencies": {
-		"@ast-grep/napi": "^0.45.0"
 	}
 }
