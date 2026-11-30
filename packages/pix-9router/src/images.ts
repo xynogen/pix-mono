@@ -31,7 +31,13 @@ export async function generateImages(
 			.join("\n")
 			.trim();
 		if (!prompt) throw new Error("9Router image generation requires a prompt");
-		const payload = { model: model.id, prompt, response_format: "b64_json" };
+		// ponytail: Pi `size` is a tier ("1K"/"2K"/"4K"); 9Router `size` is pixels ("1024x1024"), so it is not sent.
+		const payload = {
+			model: model.id,
+			prompt,
+			response_format: "b64_json",
+			...(options.aspectRatio ? { aspect_ratio: options.aspectRatio } : {}),
+		};
 		const body = (await options.onPayload?.(payload, model)) ?? payload;
 		const response = await (options.fetch ?? fetch)(`${model.baseUrl}/images/generations`, {
 			method: "POST",

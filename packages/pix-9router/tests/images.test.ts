@@ -111,6 +111,24 @@ describe("9Router images", () => {
 		expect(responses).toEqual([200]);
 	});
 
+	it("forwards aspect ratio and drops Pi's size tier", async () => {
+		let body: unknown;
+		await generateImages(model, context, {
+			apiKey: "test-key",
+			aspectRatio: "16:9",
+			size: "2K",
+			fetch: Object.assign(
+				async (_url: string | URL | Request, init?: RequestInit) => {
+					body = JSON.parse(String(init?.body));
+					return Response.json({ data: [{ b64_json: png }] });
+				},
+				{ preconnect: fetch.preconnect },
+			),
+		});
+		expect(body).toMatchObject({ aspect_ratio: "16:9" });
+		expect(body).not.toHaveProperty("size");
+	});
+
 	it("rejects reference images before calling the endpoint", async () => {
 		const result = await generateImages(
 			model,
