@@ -280,7 +280,7 @@ export function gatedCancellation(action: string): {
 		return {
 			outcome: "timed-out",
 			cancellationKind: "timeout",
-			text: "Cancelled — Timed out — auto-denied.",
+			text: "Cancelled — Timed out — auto-denied. Often the user is away (AFK): rerun this call when they return.",
 		};
 	if (action === "denied")
 		return { outcome: "denied", cancellationKind: "denied", text: "Cancelled — Denied by user." };

@@ -806,8 +806,8 @@ function register(pi: ExtensionAPI): void {
 			"File actions use SFTP as the SSH user by default. With sudo:true, read/write/edit use remote POSIX sudo, require an absolute path, and preserve hashline/exact edit checking. Text files must be regular UTF-8 files, at most 50MB; symlinks are rejected. Replacement preserves permission bits. For non-sudo SFTP, paths use / and may be relative to the SFTP home. command on Windows/PowerShell remains best-effort.",
 		promptSnippet: "Run a remote command, transfer files, or read SSH config over SSH",
 		promptGuidelines: [
-			'ssh_run: REMOTE host only — use `bash`/`sudo_run` locally. `action` is required: "command" (host, command, sudo?), "upload" or "download" (host, source, destination, recursive?), "info" (host? — no host = list aliases). `host` is `[user@]host[:port]`. Use "info" instead of reading `~/.ssh/config`. Always set `reason`. Load read_skills(name="pix-ssh", full=true) for patterns.',
-			"For remote files use read/write/edit, not shell cat/sed/PowerShell. read returns LINE#HASH anchors for edit; write replaces the whole file. Never reuse anchors from another host or file.",
+			'ssh_run: REMOTE host only — use `bash`/`sudo_run` locally. `action` is required: "command" (host, command, sudo?), "upload" or "download" (host, source, destination, recursive?), "read"/"write"/"edit" (host, path, plus offset/limit, content, or edits; add sudo for root files), "info" (host? — no host = list aliases). `host` is `[user@]host[:port]`. Use "info" instead of reading `~/.ssh/config`. Always set `reason`. Load read_skills(name="pix-ssh", full=true) for patterns.',
+			"For remote files use read/write/edit, not shell cat/sed/PowerShell; add sudo:true when the file is root-owned. read returns LINE#HASH anchors for edit; write replaces the whole file. Never reuse anchors from another host or file.",
 		],
 
 		renderShell: "self",
@@ -847,7 +847,8 @@ function register(pi: ExtensionAPI): void {
 			),
 			sudo: Type.Optional(
 				Type.Boolean({
-					description: "[command] Optional, default false. Run as root on the remote via sudo.",
+					description:
+						"[command|read|write|edit] Optional, default false. Run as root on the remote via sudo.",
 				}),
 			),
 			path: Type.Optional(

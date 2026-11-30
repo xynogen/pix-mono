@@ -343,7 +343,7 @@ function register(pi: ExtensionAPI): void {
 			"You MUST provide a clear `reason` explaining why root is needed.",
 		promptSnippet: "Run a root command or edit a root-owned local file",
 		promptGuidelines: [
-			"sudo_run: LOCAL root only. command runs a shell command; read/write/edit operate on root-owned local text files with the same hashline/exact edit schema as read/edit. Use bash/read/edit without root whenever possible; ssh_run sudo:true for remote. Always supply reason.",
+			"sudo_run: LOCAL root only. command runs a shell command; read/write/edit operate on root-owned local text files with the same hashline/exact edit schema as read/edit, so never craft sed/tee/perl to change them. Use bash/read/edit without root whenever possible; ssh_run sudo:true for remote. Always supply reason.",
 		],
 
 		// Full-width framing (rules + bg fill) baked at terminalWidth(), like pix-bash.

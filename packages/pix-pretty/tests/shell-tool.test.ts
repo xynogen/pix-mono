@@ -33,6 +33,8 @@ describe("gated command helpers", () => {
 			outcome: "timed-out",
 			cancellationKind: "timeout",
 		});
+		// The model must learn the usual cause and the next step, not just that it stopped.
+		expect(gatedCancellation("timeout").text).toMatch(/AFK.*rerun/s);
 		expect(gatedCancellation("denied")).toMatchObject({
 			outcome: "denied",
 			cancellationKind: "denied",

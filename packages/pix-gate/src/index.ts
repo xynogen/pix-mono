@@ -78,8 +78,18 @@ function register(pi: ExtensionAPI): void {
 	// ONLY when that tool is installed. pix-nudge handles the non-privileged
 	// read/ls/grep/find/edit stand-ins.
 	const AUTH_REDIRECTS = [
-		{ match: isSudoCommand, tool: "sudo_run", label: "sudo" },
-		{ match: isSshCommand, tool: "ssh_run", label: "ssh" },
+		{
+			match: isSudoCommand,
+			tool: "sudo_run",
+			label: "sudo",
+			hint: "For a root-owned local file use sudo_run read/write/edit (hashline or oldText/newText) instead of crafting sed/tee.",
+		},
+		{
+			match: isSshCommand,
+			tool: "ssh_run",
+			label: "ssh",
+			hint: "For remote files use ssh_run read/write/edit, adding sudo:true for root-owned ones, instead of crafting sed/tee.",
+		},
 	] as const;
 
 	// A path with a dedicated tool (`.env` → read_env) is hard-blocked toward it, like
@@ -276,7 +286,7 @@ function register(pi: ExtensionAPI): void {
 			// reaches the model. A separate notify would duplicate the warning.
 			return {
 				block: true,
-				reason: `DANGEROUS — use the ${redirect.tool} tool instead of ${redirect.label} in ${toolName} (it handles auth securely).`,
+				reason: `DANGEROUS — use the ${redirect.tool} tool instead of ${redirect.label} in ${toolName} (it handles auth securely). ${redirect.hint}`,
 			};
 		}
 
