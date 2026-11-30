@@ -12,7 +12,7 @@ import * as Diff from "diff";
 import { BG_BASE, BOLD, FG_DIM, FG_GREEN, FG_LNUM, FG_RED, FG_RULE, RST } from "./ansi.ts";
 import { MAX_HL_CHARS, MAX_RENDER_LINES, WORD_DIFF_MIN_SIM } from "./config.ts";
 import type { DiffLine, ParsedDiff } from "./diff.ts";
-import { bodyLine } from "./frame.ts";
+import { BODY_PAD, bodyLine } from "./frame.ts";
 import { hlBlock } from "./highlight.ts";
 import type { BundledLanguage, FgTheme } from "./types.ts";
 import { terminalWidth } from "./utils.ts";
@@ -189,7 +189,13 @@ function diffWidth(): number {
 	// Single source of truth: utils.terminalWidth caches, falls back to tty ioctl, and
 	// invalidates on resize. Diff layout needs a hard floor of 80 cols for the
 	// split-view column math (no ceiling — fill the true width on ultrawide).
-	return Math.max(80, terminalWidth());
+	// The diff sits in the tool-result body column, so the indent comes out of that width.
+	return Math.max(80, terminalWidth()) - BODY_PAD.length;
+}
+
+/** Rows indented into the body column, like every other tool-result body. */
+function inBodyColumn(rows: readonly string[]): string[] {
+	return rows.map((row) => BODY_PAD + row);
 }
 
 /** Pad/truncate `s` to exactly `w` visible chars. ANSI-aware. */
@@ -489,7 +495,8 @@ function at<T>(arr: T[], i: number): T {
 
 function shouldUseSplit(diff: ParsedDiff, tw: number, maxRows = MAX_PREVIEW_LINES): boolean {
 	if (!diff.lines.length) return false;
-	if (tw < SPLIT_MIN_WIDTH) return false;
+	// The configured threshold is a terminal width; `tw` is the body column inside it.
+	if (tw + BODY_PAD.length < SPLIT_MIN_WIDTH) return false;
 
 	const nw = Math.max(
 		2,
@@ -668,12 +675,13 @@ export async function renderUnified(
 	}
 
 	out.push(rule(tw));
+	const rows = inBodyColumn(out);
 	if (diff.lines.length > vis.length) {
-		out.push(
+		rows.push(
 			`${BG_BASE}${bodyLine(`${FG_DIM}… ${diff.lines.length - vis.length} more lines${RST}`)}`,
 		);
 	}
-	return out.join("\n");
+	return rows.join("\n");
 }
 
 // ---------------------------------------------------------------------------
@@ -852,8 +860,9 @@ export async function renderSplit(
 	}
 
 	out.push(`${rule(half)}${FG_RULE}┊${RST}${rule(half)}`);
+	const framed = inBodyColumn(out);
 	if (rows.length > vis.length) {
-		out.push(`${BG_BASE}${bodyLine(`${FG_DIM}… ${rows.length - vis.length} more lines${RST}`)}`);
+		framed.push(`${BG_BASE}${bodyLine(`${FG_DIM}… ${rows.length - vis.length} more lines${RST}`)}`);
 	}
-	return out.join("\n");
+	return framed.join("\n");
 }

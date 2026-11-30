@@ -102,11 +102,12 @@ describe("theme-derived diff rendering", () => {
 		);
 		const lines = rendered.replace(ANSI_RE, "").split("\n");
 
+		// Every row sits in the tool-result body column (3 cells), like read and write.
 		expect(lines).toHaveLength(4);
-		expect(lines[0]).toMatch(/^─+$/);
-		expect(lines[1]).toMatch(/^▌\s+1- │ const oldValue = 1;\s*$/);
-		expect(lines[2]).toMatch(/^▌\s+1\+ │ const newValue = 2;\s*$/);
-		expect(lines[3]).toMatch(/^─+$/);
+		expect(lines[0]).toMatch(/^ {3}─+$/);
+		expect(lines[1]).toMatch(/^ {3}▌\s+1- │ const oldValue = 1;\s*$/);
+		expect(lines[2]).toMatch(/^ {3}▌\s+1\+ │ const newValue = 2;\s*$/);
+		expect(lines[3]).toMatch(/^ {3}─+$/);
 		expect(rendered).toContain(theme.getFgAnsi("toolDiffRemoved"));
 		expect(rendered).toContain(theme.getFgAnsi("toolDiffAdded"));
 	});

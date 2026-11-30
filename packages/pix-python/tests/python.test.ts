@@ -257,13 +257,13 @@ describe("python_run", () => {
 			await ready;
 			const rows = captureRows(component, { width: 80, surface: "component" });
 			expect(rows[0]).toMatch(/<toolTitle[^>]*>python<\/toolTitle[^>]*>$/);
-			// Viewer shape: rule, numbered rows of the exact script, rule.
+			// Viewer shape in the body column, under the title: rule, numbered rows of the exact script, rule.
 			const plain = rows.slice(1).map((r) => r.replace(/<\/?[\w.+]+>/g, "").trimEnd());
 			expect(plain).toEqual([
-				expect.stringMatching(/^─{80}$/),
-				"  1 │ x = 1",
-				"  2 │ print(x)",
-				expect.stringMatching(/^─{80}$/),
+				expect.stringMatching(/^ {3}─{77}$/),
+				"     1 │ x = 1",
+				"     2 │ print(x)",
+				expect.stringMatching(/^ {3}─{77}$/),
 			]);
 		} finally {
 			await fixture.restore();

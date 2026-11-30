@@ -79,20 +79,20 @@ exports[`frame, result close and unified/split diff actual captures: error close
 
 exports[`frame, result close and unified/split diff actual captures: unified 1`] = `
 [
-  "<raw.rule>────────────────────────────────────────────────────────────────────────────────</raw.rule>",
-  "<raw.red+bg:diff.remove>▌ 1</raw.red+bg:diff.remove><raw.red+bg:diff.remove+bold>- </raw.red+bg:diff.remove+bold><raw.rule+bg:diff.remove+bold>│ </raw.rule+bg:diff.remove+bold><bg:diff.remove>alpha </bg:diff.remove><bg:diff.removeHighlight>old</bg:diff.removeHighlight><bg:diff.remove>                                                                </bg:diff.remove>",
-  "<raw.green+bg:diff.add>▌ 1</raw.green+bg:diff.add><raw.green+bg:diff.add+bold>+ </raw.green+bg:diff.add+bold><raw.rule+bg:diff.add+bold>│ </raw.rule+bg:diff.add+bold><bg:diff.add>alpha </bg:diff.add><bg:diff.addHighlight>new</bg:diff.addHighlight><bg:diff.add>                                                                </bg:diff.add>",
-  " <raw.lineNumber> 2</raw.lineNumber><raw.dim>  </raw.dim><raw.rule>│ </raw.rule><faint>context                                                                  </faint>",
-  "<raw.rule>────────────────────────────────────────────────────────────────────────────────</raw.rule>",
+  "   <raw.rule>─────────────────────────────────────────────────────────────────────────────</raw.rule>",
+  "   <raw.red+bg:diff.remove>▌ 1</raw.red+bg:diff.remove><raw.red+bg:diff.remove+bold>- </raw.red+bg:diff.remove+bold><raw.rule+bg:diff.remove+bold>│ </raw.rule+bg:diff.remove+bold><bg:diff.remove>alpha </bg:diff.remove><bg:diff.removeHighlight>old</bg:diff.removeHighlight><bg:diff.remove>                                                             </bg:diff.remove>",
+  "   <raw.green+bg:diff.add>▌ 1</raw.green+bg:diff.add><raw.green+bg:diff.add+bold>+ </raw.green+bg:diff.add+bold><raw.rule+bg:diff.add+bold>│ </raw.rule+bg:diff.add+bold><bg:diff.add>alpha </bg:diff.add><bg:diff.addHighlight>new</bg:diff.addHighlight><bg:diff.add>                                                             </bg:diff.add>",
+  "    <raw.lineNumber> 2</raw.lineNumber><raw.dim>  </raw.dim><raw.rule>│ </raw.rule><faint>context                                                               </faint>",
+  "   <raw.rule>─────────────────────────────────────────────────────────────────────────────</raw.rule>",
 ]
 `;
 
 exports[`frame, result close and unified/split diff actual captures: split 160 1`] = `
 [
-  "<raw.rule>───────────────────────────────────────────────────────────────────────────────┊───────────────────────────────────────────────────────────────────────────────</raw.rule> ",
-  "<raw.red+bg:diff.remove>▌ 1</raw.red+bg:diff.remove><raw.red+bg:diff.remove+bold>- </raw.red+bg:diff.remove+bold><raw.rule+bg:diff.remove+bold>│ </raw.rule+bg:diff.remove+bold><bg:diff.remove>alpha </bg:diff.remove><bg:diff.removeHighlight>old</bg:diff.removeHighlight><bg:diff.remove>                                                               </bg:diff.remove><raw.rule>│</raw.rule><raw.green+bg:diff.add>▌ 1</raw.green+bg:diff.add><raw.green+bg:diff.add+bold>+ </raw.green+bg:diff.add+bold><raw.rule+bg:diff.add+bold>│ </raw.rule+bg:diff.add+bold><bg:diff.add>alpha </bg:diff.add><bg:diff.addHighlight>new</bg:diff.addHighlight><bg:diff.add>                                                               </bg:diff.add> ",
-  " <raw.lineNumber> 2</raw.lineNumber><raw.dim+bold>  </raw.dim+bold><raw.rule+bold>│ </raw.rule+bold><faint>context                                                                 </faint><raw.rule>│</raw.rule> <raw.lineNumber> 2</raw.lineNumber><raw.dim+bold>  </raw.dim+bold><raw.rule+bold>│ </raw.rule+bold><faint>context                                                                 </faint> ",
-  "<raw.rule>───────────────────────────────────────────────────────────────────────────────┊───────────────────────────────────────────────────────────────────────────────</raw.rule> ",
+  "   <raw.rule>──────────────────────────────────────────────────────────────────────────────┊──────────────────────────────────────────────────────────────────────────────</raw.rule>",
+  "   <raw.red+bg:diff.remove>▌ 1</raw.red+bg:diff.remove><raw.red+bg:diff.remove+bold>- </raw.red+bg:diff.remove+bold><raw.rule+bg:diff.remove+bold>│ </raw.rule+bg:diff.remove+bold><bg:diff.remove>alpha </bg:diff.remove><bg:diff.removeHighlight>old</bg:diff.removeHighlight><bg:diff.remove>                                                              </bg:diff.remove><raw.rule>│</raw.rule><raw.green+bg:diff.add>▌ 1</raw.green+bg:diff.add><raw.green+bg:diff.add+bold>+ </raw.green+bg:diff.add+bold><raw.rule+bg:diff.add+bold>│ </raw.rule+bg:diff.add+bold><bg:diff.add>alpha </bg:diff.add><bg:diff.addHighlight>new</bg:diff.addHighlight><bg:diff.add>                                                              </bg:diff.add>",
+  "    <raw.lineNumber> 2</raw.lineNumber><raw.dim+bold>  </raw.dim+bold><raw.rule+bold>│ </raw.rule+bold><faint>context                                                                </faint><raw.rule>│</raw.rule> <raw.lineNumber> 2</raw.lineNumber><raw.dim+bold>  </raw.dim+bold><raw.rule+bold>│ </raw.rule+bold><faint>context                                                                </faint>",
+  "   <raw.rule>──────────────────────────────────────────────────────────────────────────────┊──────────────────────────────────────────────────────────────────────────────</raw.rule>",
 ]
 `;
 

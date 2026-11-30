@@ -4,7 +4,7 @@ import { prettySection } from "@xynogen/pix-runtime/sections";
 
 import { FG_DIM, FG_RULE, RST } from "./ansi.ts";
 import { MAX_PREVIEW_LINES } from "./config.ts";
-import { bodyLine, bodyWidth, type ExpandHintCtx, expandHint, rule } from "./frame.ts";
+import { BODY_PAD, bodyLine, bodyWidth, type ExpandHintCtx, expandHint, rule } from "./frame.ts";
 import { hlBlock } from "./highlight.ts";
 import { dirIcon, fileColor, fileIcon } from "./icons.ts";
 import { lang } from "./lang.ts";
@@ -45,7 +45,8 @@ export async function renderFileContent(
 	const codeRows = show.map((line, i) => hl[i] ?? line);
 	const body = theme && total > maxLines ? fadeTail(codeRows, theme) : codeRows;
 
-	const tw = options.width ?? terminalWidth();
+	// The frame sits in the tool-result body column, under the title, not at column 0.
+	const tw = Math.max(1, (options.width ?? terminalWidth()) - BODY_PAD.length);
 	const startLine = offset;
 	const endLine = startLine + show.length - 1;
 	const nw = Math.max(3, String(endLine).length);
@@ -53,7 +54,7 @@ export async function renderFileContent(
 	const cw = Math.max(1, tw - gw);
 
 	const out: string[] = [];
-	out.push(rule(tw));
+	out.push(BODY_PAD + rule(tw));
 
 	for (let i = 0; i < body.length; i++) {
 		const ln = startLine + i;
@@ -63,15 +64,15 @@ export async function renderFileContent(
 			// continuation rows indent under the gutter so the code column aligns.
 			const rows = wrapTextWithAnsi(code, cw);
 			rows.forEach((rowText, r) => {
-				out.push(`${lineGutter(r === 0 ? ln : "", nw)}${rowText}${RST}`);
+				out.push(`${BODY_PAD}${lineGutter(r === 0 ? ln : "", nw)}${rowText}${RST}`);
 			});
 			continue;
 		}
 		const display = truncateToWidth(code, cw, `${FG_DIM}›`);
-		out.push(`${lineGutter(ln, nw)}${display}${RST}`);
+		out.push(`${BODY_PAD}${lineGutter(ln, nw)}${display}${RST}`);
 	}
 
-	out.push(rule(tw));
+	out.push(BODY_PAD + rule(tw));
 	if (total > maxLines) {
 		const more = `… ${pluralize(total - maxLines, "more line")} (${total} total) `;
 		out.push(
