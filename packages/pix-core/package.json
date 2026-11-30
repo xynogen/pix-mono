@@ -49,7 +49,7 @@
 		"@xynogen/pix-footer": "^0.2.22",
 		"@xynogen/pix-diagnostics": "^0.5.3",
 		"@xynogen/pix-display": "^0.8.1",
-		"@xynogen/pix-prompts": "^0.6.3",
+		"@xynogen/pix-prompts": "^0.6.4",
 		"@xynogen/pix-skills": "^0.12.0",
 		"@xynogen/pix-models": "^0.4.15",
 		"@xynogen/pix-update": "^0.2.16",

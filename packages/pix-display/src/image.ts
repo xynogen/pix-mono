@@ -1,6 +1,8 @@
 /**
- * `::image[alt]{src="file:///abs/path.png" width=40}` — a local image in an
- * assistant reply. Display only, like the other directives.
+ * `::image[alt]{src="file:///abs/path.png" width=50%}` — a local image in an
+ * assistant reply. `width` is a percentage of the space it sits in (the reply, or a
+ * table column), or a bare number of terminal columns.
+ * Display only, like the other directives.
  *
  * Only `file://` URLs and absolute paths: a remote image is downloaded first by a
  * visible tool call, so rendering never touches the network.
@@ -33,7 +35,8 @@ const CELL_MARKS = /\u2800+/g;
 // Default image width inside a table cell, in columns.
 const CELL_COLS = 24;
 
-export type ImageDirective = { alt: string; src: string; width?: number };
+/** `width` counts terminal columns; `percent` (1-100) is a share of the space, set instead. */
+export type ImageDirective = { alt: string; src: string; width?: number; percent?: number };
 
 export function parseImage(
 	line: string,
@@ -43,8 +46,19 @@ export function parseImage(
 	if (!match) return undefined;
 	const { src, width } = attrs(match[2]);
 	if (!src) return undefined;
+	const percent = /^(\d+(?:\.\d+)?)%$/.exec(width?.trim() ?? "")?.[1];
+	if (percent)
+		return { alt: match[1] ?? "", src, percent: Math.min(100, Number(percent)) || undefined };
 	const cells = Number(width);
 	return { alt: match[1] ?? "", src, width: cells > 0 ? cells : undefined };
+}
+
+/** Columns an image may use in `space` columns: its percentage, its width, or `fallback`. */
+function imageCols(image: ImageDirective, space: number, fallback: number): number {
+	const want = image.percent
+		? Math.round((space * image.percent) / 100)
+		: (image.width ?? fallback);
+	return Math.max(1, Math.min(want, space));
 }
 
 // Pi may re-render a message many times; keep the encoded rows per file version and width.
@@ -94,7 +108,7 @@ export function renderImage(image: ImageDirective, width: number): string[] {
 
 /** A standalone `::image`, boxed like math and Mermaid when the terminal draws Kitty images. */
 export function renderImageBlock(image: ImageDirective, width: number): string[] {
-	const cols = Math.max(1, Math.min(image.width ?? 60, width - FRAME_COLS));
+	const cols = imageCols(image, width - FRAME_COLS, 60);
 	return frameImage(renderImage({ ...image, width: cols }, width), width);
 }
 
@@ -111,7 +125,7 @@ export function cellImage(
 ): { text: string; image?: CellImage } {
 	const label = { text: `${FG_DIM}[image: ${image.alt || basename(image.src)}]${RST}` };
 	if (getCapabilities().images !== "kitty") return label;
-	const cols = Math.max(1, Math.min(image.width ?? CELL_COLS, maxCols));
+	const cols = imageCols(image, maxCols, CELL_COLS);
 	const rows = renderImage({ ...image, width: cols }, cols + 2);
 	const seq = rows[0] ?? "";
 	const drawn = Number(/[;,]c=(\d+)/.exec(seq)?.[1]);

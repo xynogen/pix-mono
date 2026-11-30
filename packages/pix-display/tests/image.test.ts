@@ -150,6 +150,22 @@ describe("::image framing and table cells", () => {
 		expect(lines.slice(top).some((line) => line.includes("╰"))).toBe(true);
 	});
 
+	it("sizes width=N% as a share of the reply or the table column", () => {
+		kitty();
+		styleTables();
+		const cols = (lines: readonly string[]) =>
+			Number(KITTY.exec(lines.find((l) => KITTY.test(l)) ?? "")?.[1]);
+		const half = cols(render(`::image[dot]{${src} width=50%}`, 60));
+		const full = cols(render(`::image[dot]{${src} width=100%}`, 60));
+		expect(half).toBeGreaterThan(0);
+		expect(Math.abs(full / 2 - half)).toBeLessThanOrEqual(1);
+		const md = (w: string) => `| No | Gambar |\n|---|---|\n| 1 | ::image[dot]{${src} width=${w}} |`;
+		const cell = (w: string) =>
+			cols(new Markdown(renderDirectives(md(w), 60), 0, 0, theme).render(60));
+		expect(cell("100%")).toBeGreaterThan(cell("50%"));
+		expect(Math.abs(cell("100%") / 2 - cell("50%"))).toBeLessThanOrEqual(1);
+	});
+
 	it("draws a Kitty image inside a table cell, rows reserved and borders aligned", () => {
 		kitty();
 		styleTables();
