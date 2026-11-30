@@ -1,9 +1,10 @@
-import { afterAll, afterEach, describe, expect, it } from "bun:test";
+import { afterAll, afterEach, describe, expect, it, spyOn } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import {
 	getPngDimensions,
 	Markdown,
@@ -13,6 +14,7 @@ import {
 } from "@earendil-works/pi-tui";
 import { renderDirectives } from "../src/directives.js";
 import { renderImageRows } from "../src/image.js";
+import pixDisplayExtension from "../src/index.js";
 
 // 1×1 transparent PNG.
 const PNG = Buffer.from(
@@ -85,5 +87,33 @@ describe("::image", () => {
 			renderImageRows(PNG.toString("base64"), "image/png", 80, { maxWidthCells: 4 }),
 		);
 		expect(small).toBe(PNG.toString("base64"));
+	});
+
+	it("deletes Kitty images on TUI quit, not on session replacement or in other modes", async () => {
+		const handlers = new Map<string, (event: { reason: string }, ctx: ExtensionContext) => void>();
+		const pi = {
+			on: (name: string, handler: (event: { reason: string }, ctx: ExtensionContext) => void) => {
+				handlers.set(name, handler);
+			},
+		};
+		// SAFETY: the test only emits session_shutdown; other registered handlers are not called.
+		await pixDisplayExtension(pi as ExtensionAPI);
+		const write = spyOn(process.stdout, "write").mockImplementation(() => true);
+		try {
+			const shutdown = handlers.get("session_shutdown");
+			expect(shutdown).toBeDefined();
+			setCapabilities({ images: "kitty", trueColor: true, hyperlinks: false });
+			shutdown?.({ reason: "reload" }, { mode: "tui" } as ExtensionContext);
+			shutdown?.({ reason: "quit" }, { mode: "print" } as ExtensionContext);
+			expect(write).not.toHaveBeenCalled();
+			shutdown?.({ reason: "quit" }, { mode: "tui" } as ExtensionContext);
+			expect(write).toHaveBeenCalledWith("\x1b_Ga=d,d=A,q=2\x1b\\");
+			write.mockClear();
+			setCapabilities({ images: null, trueColor: true, hyperlinks: false });
+			shutdown?.({ reason: "quit" }, { mode: "tui" } as ExtensionContext);
+			expect(write).not.toHaveBeenCalled();
+		} finally {
+			write.mockRestore();
+		}
 	});
 });

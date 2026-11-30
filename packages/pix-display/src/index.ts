@@ -15,6 +15,7 @@
  */
 
 import { registerChips } from "@xynogen/pix-pretty/chips";
+import { deleteAllKittyImages, getCapabilities } from "@xynogen/pix-pretty/tui";
 import type { ExtensionAPI } from "@xynogen/pix-runtime/host";
 import { once } from "@xynogen/pix-runtime/once";
 
@@ -37,6 +38,11 @@ export default async function pixDisplayExtension(pi: ExtensionAPI): Promise<voi
 		directivesExtension(pi);
 		workingExtension(pi);
 		followFoldInput();
+		pi.on("session_shutdown", (event, ctx) => {
+			if (event.reason === "quit" && ctx.mode === "tui" && getCapabilities().images === "kitty") {
+				process.stdout.write(deleteAllKittyImages());
+			}
+		});
 		pi.on("session_start", (_event, ctx) => {
 			if (ctx.mode !== "tui") return;
 			initFolds(ctx.ui);

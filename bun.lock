@@ -114,14 +114,14 @@
     },
     "packages/pix-core": {
       "name": "@xynogen/pix-core",
-      "version": "0.8.7",
+      "version": "0.8.8",
       "dependencies": {
         "@xynogen/pix-ask": "^0.4.4",
         "@xynogen/pix-bash": "^0.2.20",
         "@xynogen/pix-commands": "^0.7.2",
         "@xynogen/pix-data": "^0.6.3",
         "@xynogen/pix-diagnostics": "^0.5.3",
-        "@xynogen/pix-display": "^0.8.0",
+        "@xynogen/pix-display": "^0.8.1",
         "@xynogen/pix-edit": "^0.2.21",
         "@xynogen/pix-find": "^0.3.15",
         "@xynogen/pix-footer": "^0.2.22",
@@ -133,7 +133,7 @@
         "@xynogen/pix-nudge": "^0.4.1",
         "@xynogen/pix-optimizer": "^1.3.16",
         "@xynogen/pix-powershell": "^0.1.12",
-        "@xynogen/pix-pretty": "^3.4.0",
+        "@xynogen/pix-pretty": "^3.4.1",
         "@xynogen/pix-prompts": "^0.6.3",
         "@xynogen/pix-read": "^0.4.16",
         "@xynogen/pix-runtime": "^0.24.0",
@@ -180,9 +180,9 @@
     },
     "packages/pix-display": {
       "name": "@xynogen/pix-display",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "dependencies": {
-        "@xynogen/pix-pretty": "^3.3.0",
+        "@xynogen/pix-pretty": "^3.4.1",
         "@xynogen/pix-runtime": "^0.24.0",
       },
       "devDependencies": {
@@ -415,7 +415,7 @@
     },
     "packages/pix-pretty": {
       "name": "@xynogen/pix-pretty",
-      "version": "3.4.0",
+      "version": "3.4.1",
       "dependencies": {
         "@ff-labs/fff-node": "^0.10.6",
         "@xynogen/pix-runtime": "^0.23.0",

@@ -30,6 +30,7 @@ export {
 	Box,
 	Container,
 	decodeKittyPrintable,
+	deleteAllKittyImages,
 	Editor,
 	fuzzyFilter,
 	getCapabilities,

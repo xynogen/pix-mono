@@ -1,6 +1,6 @@
 {
 	"name": "@xynogen/pix-core",
-	"version": "0.8.7",
+	"version": "0.8.8",
 	"description": "Pi extension bundle — installs and activates all core pix-* extensions",
 	"type": "module",
 	"main": "src/extension.ts",
@@ -44,11 +44,11 @@
 	"dependencies": {
 		"@xynogen/pix-runtime": "^0.24.0",
 		"@xynogen/pix-data": "^0.6.3",
-		"@xynogen/pix-pretty": "^3.4.0",
+		"@xynogen/pix-pretty": "^3.4.1",
 		"@xynogen/pix-welcome": "^0.2.21",
 		"@xynogen/pix-footer": "^0.2.22",
 		"@xynogen/pix-diagnostics": "^0.5.3",
-		"@xynogen/pix-display": "^0.8.0",
+		"@xynogen/pix-display": "^0.8.1",
 		"@xynogen/pix-prompts": "^0.6.3",
 		"@xynogen/pix-skills": "^0.12.0",
 		"@xynogen/pix-models": "^0.4.15",
