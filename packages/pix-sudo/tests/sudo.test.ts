@@ -492,13 +492,16 @@ describe("sudo_run tool execute()", () => {
 		expect(opened).toBe(1);
 		expect(runs).toEqual(["first:pw", "second:pw"]);
 
-		// Leaving nuclear forgets the allowance: the next call prompts again.
+		// Leaving nuclear forgets the allowance: the next call asks again (confirm only,
+		// the validated password is still remembered).
 		setUnattendedMode(host.events, "off");
 		await run("third", { action: "denied" });
+		expect(opened).toBe(2);
+		// Back in nuclear, the remembered password acts like a cached ticket: auto-approved.
 		setUnattendedMode(host.events, "nuclear");
-		await run("fourth", { action: "denied" });
-		expect(opened).toBe(3);
-		expect(runs).toHaveLength(2);
+		await run("fourth");
+		expect(opened).toBe(2);
+		expect(runs).toEqual(["first:pw", "second:pw", "fourth:pw"]);
 	});
 
 	test("action=denied => cancelled", async () => {
@@ -689,6 +692,104 @@ describe("sudo_run tool execute()", () => {
 		} finally {
 			ticketMock = false;
 		}
+	});
+
+	describe("remembered password", () => {
+		const TTL_MS = 30 * 60_000;
+
+		/** Host + runner that records `command:password` and each overlay screen. */
+		function setup() {
+			validationMock = async () => ({ stdout: "", stderr: "", code: 0 });
+			const state = { reject: false, runs: [] as string[], screens: [] as string[] };
+			sudoMock = async (command, password) => {
+				state.runs.push(`${command}:${password}`);
+				return state.reject
+					? { stdout: "", stderr: "sudo: incorrect password", code: 1 }
+					: { stdout: "root", stderr: "", code: 0 };
+			};
+			const host = makeHost();
+			const run = (command: string, overlayResult: OverlayResult = { action: "approved" }) =>
+				host.execute(
+					"id",
+					{ command },
+					undefined,
+					undefined,
+					makeCtx({
+						overlayResult,
+						onCustom: (lines) => state.screens.push(lines.join("\n")),
+					}),
+				);
+			return { host, run, state };
+		}
+
+		test("next call confirms only and reuses the password", async () => {
+			const { run, state } = setup();
+			await run("first", { action: "approved", password: "pw" });
+			const second = await run("second");
+			expect(state.runs).toEqual(["first:pw", "second:pw"]);
+			expect(state.screens).toHaveLength(2);
+			expect(state.screens[0]).not.toContain("no password needed");
+			expect(state.screens[1]).toContain("no password needed");
+			expect(second.isError).toBe(false);
+		});
+
+		test("deny still blocks while a password is remembered", async () => {
+			const { run, state } = setup();
+			await run("first", { action: "approved", password: "pw" });
+			const denied = await run("second", { action: "denied" });
+			expect(text(denied)).toContain("Denied by user");
+			expect(state.runs).toEqual(["first:pw"]);
+		});
+
+		test("expires after 30 minutes idle, and each successful run renews it", async () => {
+			let now = 1_000_000;
+			const clock = spyOn(Date, "now").mockImplementation(() => now);
+			try {
+				const { run, state } = setup();
+				await run("first", { action: "approved", password: "pw" });
+				now += TTL_MS - 1;
+				await run("renews");
+				now += TTL_MS - 1; // within 30 min of the renewal, not of the first entry
+				await run("still-remembered");
+				expect(state.screens.slice(1).every((s) => s.includes("no password needed"))).toBe(true);
+
+				now += TTL_MS;
+				await run("expired", { action: "denied" });
+				expect(state.screens[3]).not.toContain("no password needed");
+				expect(state.runs).toEqual(["first:pw", "renews:pw", "still-remembered:pw"]);
+			} finally {
+				clock.mockRestore();
+			}
+		});
+
+		test("a password sudo rejects is forgotten", async () => {
+			const { run, state } = setup();
+			await run("first", { action: "approved", password: "pw" });
+			state.reject = true;
+			const rejected = await run("second");
+			expect(rejected.details.errorKind).toBe("authentication");
+			await run("third", { action: "denied" });
+			expect(state.screens[2]).not.toContain("no password needed");
+			expect(state.runs).toEqual(["first:pw", "second:pw"]);
+		});
+
+		test("YOLO auto-approves with a remembered password", async () => {
+			const { host, run, state } = setup();
+			await run("first", { action: "approved", password: "pw" });
+			setUnattendedMode(host.events, "yolo");
+			await run("second");
+			expect(state.screens).toHaveLength(1);
+			expect(state.runs).toEqual(["first:pw", "second:pw"]);
+		});
+
+		test("a new session (/new) does not inherit it", async () => {
+			const first = setup();
+			await first.run("first", { action: "approved", password: "pw" });
+			const next = setup();
+			await next.run("second", { action: "denied" });
+			expect(next.state.screens[0]).not.toContain("no password needed");
+			expect(next.state.runs).toEqual([]);
+		});
 	});
 
 	test("cached ticket => deny still blocks", async () => {

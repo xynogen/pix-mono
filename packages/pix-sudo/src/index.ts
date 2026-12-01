@@ -16,8 +16,10 @@
  *   - Password never leaves JS memory; never written to disk.
  *   - Every command still requires explicit per-call confirmation in the UI,
  *     except under /nuclear after the user picks "Allow — root this session".
- *   - PAM timestamp cache is honoured (no `-k`): within the system sudoers
- *     timeout a repeat call skips the password prompt but NOT the confirm.
+ *   - The validated password stays in memory for 30 min after its last use
+ *     (like sudo's own ticket, which cannot match here: each detached sudo
+ *     run gets a new session id). A repeat call skips the password but NOT the
+ *     confirm. A rejected password or /new forgets it.
  *   - No UI (RPC / JSON mode) = blocked with isError immediately.
  *   - Output truncated to 50 KB / 2000 lines.
  */
@@ -74,8 +76,15 @@ type SudoParams = {
 };
 const displayCommand = (p: SudoParams) =>
 	p.action && p.action !== "command" ? `${p.action} ${p.path ?? ""}` : (p.command ?? "");
-/** Root allowed for this session. Only under /nuclear; dropped when it turns off or on /new. */
-type RootSession = { allowed: boolean; password: string };
+/**
+ * `allowed`: root allowed for this session, only under /nuclear; dropped when it turns off.
+ * `password`: last validated password, kept until `until` (no expiry while `allowed`).
+ */
+type RootSession = { allowed: boolean; password: string; until: number };
+// Renewed on every use, like a sudo ticket.
+const PASSWORD_TTL_MS = 30 * 60_000;
+const rememberedPassword = (s: RootSession) =>
+	s.allowed || Date.now() < s.until ? s.password : "";
 const SESSION_CHOICE = {
 	value: "session",
 	label: "Allow — root this session",
@@ -238,8 +247,8 @@ async function runSudo(
 	} else if (!command.trim()) throw new Error("command is required");
 	const mode = getUnattendedMode(events);
 	const yolo = mode === "yolo" || mode === "nuclear";
-	// The session allowance is nuclear-only: leaving nuclear forgets it and the password.
-	if (mode !== "nuclear") Object.assign(session, { allowed: false, password: "" });
+	// The session allowance is nuclear-only; the remembered password keeps its own expiry.
+	if (mode !== "nuclear") session.allowed = false;
 	if (mode === "afk")
 		return fail(params, "sudo_run denied immediately — AFK mode is active.", {
 			outcome: "denied",
@@ -253,18 +262,18 @@ async function runSudo(
 
 	updatePresentation(update, command, reason, "awaiting-approval");
 
-	// A valid PAM ticket lets us skip the password stage (confirm only).
+	// A remembered password or a valid PAM ticket skips the password stage (confirm only).
 	signal?.throwIfAborted();
-	const cached = await hasValidTicket(signal);
+	const remembered = rememberedPassword(session);
+	const cached = remembered !== "" || (await hasValidTicket(signal));
 
-	// YOLO auto-approves root, but only when a PAM ticket is already cached:
-	// the password cannot be auto-typed, so a no-ticket run still prompts.
+	// YOLO auto-approves root, but only when no password must be typed:
+	// it cannot be auto-typed, so a run with nothing cached still prompts.
 	const validation: { error?: unknown } = {};
 	let overlayResult: OverlayResult;
-	const sessionReady = session.allowed && (cached || session.password !== "");
-	if (mode === "nuclear" && sessionReady) {
+	if (mode === "nuclear" && session.allowed && cached) {
 		ctx.ui.notify("NUCLEAR — root allowed for this session.", "warning");
-		overlayResult = { action: "approved", password: cached ? "" : session.password };
+		overlayResult = { action: "approved", password: "" };
 	} else if (yolo && cached) {
 		ctx.ui.notify(`${mode.toUpperCase()} — root command auto-approved (cached ticket).`, "warning");
 		overlayResult = { action: "approved", password: "" };
@@ -294,30 +303,34 @@ async function runSudo(
 		});
 
 	if (overlayResult.choice === "session") {
-		Object.assign(session, { allowed: true, password: overlayResult.password ?? "" });
+		session.allowed = true;
 		ctx.ui.notify("Root allowed for this session — until /nuclear is off or /new.", "warning");
 	}
 
 	updatePresentation(update, command, reason, "running");
 	// Password validation (`sudo -v`) only gates the overlay; its ticket may not
 	// carry over to a new process, so the command gets the password again.
+	const password = overlayResult.password || remembered;
+	let rejected = false;
+	const run = async (script: string, input?: string) => {
+		const r = await runWithSudo(script, password, signal, input);
+		rejected ||= detectAuthFailure(r.code, r.stderr);
+		return r;
+	};
 	const result =
 		params.action && params.action !== "command"
 			? await privilegedFile(
 					params.action,
 					params.path!,
 					params,
-					async (script, input) => {
-						const r = await runWithSudo(script, overlayResult.password ?? "", signal, input);
-						if (detectAuthFailure(r.code, r.stderr)) session.password = "";
-						return r;
-					},
+					run,
 					signal,
 					`sudo:${params.path}`,
 				).then((stdout) => ({ stdout, stderr: "", code: 0 }))
-			: await runWithSudo(command, overlayResult.password ?? "", signal);
-	// A stored password that sudo now rejects is dropped, so the next call prompts.
-	if (detectAuthFailure(result.code, result.stderr)) session.password = "";
+			: await run(command);
+	// A password sudo rejects is dropped, so the next call prompts; an accepted one is renewed.
+	if (rejected) session.password = "";
+	else if (password) Object.assign(session, { password, until: Date.now() + PASSWORD_TTL_MS });
 	return commandResult(params, result);
 }
 
@@ -327,7 +340,7 @@ export default function pixSudo(pi: ExtensionAPI): void {
 
 function register(pi: ExtensionAPI): void {
 	// Lives in the factory like pix-ssh's sessionHosts: Pi hands each session a fresh `pi`, so /new resets it.
-	const session: RootSession = { allowed: false, password: "" };
+	const session: RootSession = { allowed: false, password: "", until: 0 };
 	// sudo does not exist on Windows (catalog: UNIX only). Registering the tool
 	// there only offers the model a command that can never run.
 	if (currentPlatform().os === "win32") return;
