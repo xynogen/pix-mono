@@ -169,3 +169,7 @@ bun-debug.log*
 graphify-out/
 todo.md
 .playwright-mcp/
+
+# Pix Agent
+.pi/
+.pi-lens/
