@@ -50,7 +50,7 @@
 		"@xynogen/pix-diagnostics": "^0.5.4",
 		"@xynogen/pix-display": "^0.10.0",
 		"@xynogen/pix-prompts": "^0.6.5",
-		"@xynogen/pix-skills": "^0.12.0",
+		"@xynogen/pix-skills": "^0.12.1",
 		"@xynogen/pix-models": "^0.4.15",
 		"@xynogen/pix-update": "^0.2.16",
 		"@xynogen/pix-commands": "^0.7.3",

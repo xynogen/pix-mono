@@ -136,7 +136,7 @@
         "@xynogen/pix-prompts": "^0.6.5",
         "@xynogen/pix-read": "^0.4.16",
         "@xynogen/pix-runtime": "^0.25.0",
-        "@xynogen/pix-skills": "^0.12.0",
+        "@xynogen/pix-skills": "^0.12.1",
         "@xynogen/pix-subagent": "^0.11.3",
         "@xynogen/pix-todo": "^0.5.0",
         "@xynogen/pix-update": "^0.2.16",
@@ -505,7 +505,7 @@
     },
     "packages/pix-skills": {
       "name": "@xynogen/pix-skills",
-      "version": "0.12.0",
+      "version": "0.12.1",
       "dependencies": {
         "@xynogen/pix-gate": "^0.5.0",
         "@xynogen/pix-pretty": "^3.4.0",
