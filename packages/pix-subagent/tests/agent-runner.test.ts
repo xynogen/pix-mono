@@ -6,7 +6,11 @@
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { resolve } from "node:path";
-import type { AgentSession, AgentSessionEvent } from "@earendil-works/pi-coding-agent";
+import type {
+	AgentSession,
+	AgentSessionEvent,
+	ExtensionAPI,
+} from "@earendil-works/pi-coding-agent";
 import {
 	attachTurnLimit,
 	extensionCanonicalName,
@@ -16,6 +20,7 @@ import {
 	normalizeMaxTurns,
 	parseExtensionsSpec,
 	parseExtSelectors,
+	reportUsageToParent,
 	resumeAgent,
 	setDefaultMaxTurns,
 	setGraceTurns,
@@ -289,6 +294,39 @@ describe("attachTurnLimit", () => {
 			isAborted: () => aborted,
 		};
 	}
+
+	test("reportUsageToParent records child assistant usage on the parent session", () => {
+		const { session, emit } = createFakeSession();
+		const records: unknown[] = [];
+		// SAFETY: test double; reportUsageToParent only calls appendUsage.
+		const pi = { appendUsage: (r: unknown) => records.push(r) } as unknown as ExtensionAPI;
+		reportUsageToParent(session, pi, "Explore");
+		const usage = { input: 1, output: 2, cacheRead: 0, cacheWrite: 0, cost: { total: 0.1 } };
+		emit({
+			type: "message_end",
+			message: { role: "assistant", provider: "p", model: "m", usage },
+		} as unknown as AgentSessionEvent);
+		emit({ type: "message_end", message: { role: "user" } } as unknown as AgentSessionEvent);
+		expect(records).toEqual([
+			{ kind: "subagent", provider: "p", model: "m", usage, note: "Explore" },
+		]);
+
+		// A stale parent (pi throws after /new) must not break the child run.
+		const stale = createFakeSession();
+		// SAFETY: test double; appendUsage throws like a stale extension ctx.
+		const throwing = {
+			appendUsage: () => {
+				throw new Error("stale");
+			},
+		} as unknown as ExtensionAPI;
+		reportUsageToParent(stale.session, throwing, "x");
+		expect(() =>
+			stale.emit({
+				type: "message_end",
+				message: { role: "assistant", provider: "p", model: "m", usage },
+			} as unknown as AgentSessionEvent),
+		).not.toThrow();
+	});
 
 	test("counts turns via onTurnEnd callback", () => {
 		const { session, emit } = createFakeSession();

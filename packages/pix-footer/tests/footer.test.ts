@@ -118,6 +118,20 @@ describe("cost marker", () => {
 		entries[0]!.message.usage.cost.total = 0.5;
 		expect(computeSessionTotals(entries, resolve).cost).toBeCloseTo(5.9);
 	});
+	test("counts Pi appendUsage entries (sub-agent spend) and ignores other entry types", () => {
+		const usage = (total: number) => ({
+			type: "usage",
+			kind: "subagent",
+			provider: "p",
+			model: "m",
+			usage: { input: 5, output: 7, cacheRead: 0, cost: { total, totalFromProvider: true } },
+		});
+		const totals = computeSessionTotals([msg(0.1, true), usage(0.25), { type: "custom" }]);
+		expect(totals.input).toBe(6);
+		expect(totals.output).toBe(8);
+		expect(totals.cost).toBeCloseTo(0.35);
+		expect(totals.billed).toBe(true);
+	});
 });
 
 test("system readings use three dotted-separated groups with distinct temperatures", () => {

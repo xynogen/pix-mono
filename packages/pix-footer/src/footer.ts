@@ -151,20 +151,25 @@ export function computeSessionTotals(
 	for (const e of entries as Iterable<{
 		type: string;
 		message?: Pick<AssistantMessage, "role" | "usage" | "provider" | "model">;
+		usage?: AssistantMessage["usage"];
+		provider?: string;
+		model?: string;
 	}>) {
-		if (e.type === "message" && e.message?.role === "assistant" && e.message.usage) {
-			const u = e.message.usage;
+		// `usage` entries (Pi 1.8 `appendUsage`): spend the messages do not carry, e.g. sub-agents.
+		const m =
+			e.type === "usage" && e.usage
+				? { usage: e.usage, provider: e.provider, model: e.model }
+				: e.type === "message" && e.message?.role === "assistant"
+					? e.message
+					: undefined;
+		if (m?.usage) {
+			const u = m.usage;
 			input += u.input;
 			output += u.output;
 			cacheRead += u.cacheRead;
 			let messageCost = u.cost.total;
-			if (
-				!u.cost.totalFromProvider &&
-				!(messageCost > 0) &&
-				e.message.provider &&
-				e.message.model
-			) {
-				const price = resolvePrice(e.message.provider, e.message.model)?.cost;
+			if (!u.cost.totalFromProvider && !(messageCost > 0) && m.provider && m.model) {
+				const price = resolvePrice(m.provider, m.model)?.cost;
 				if (price) {
 					messageCost =
 						(u.input * (price.input ?? 0) +
@@ -540,9 +545,11 @@ export default function (pi: ExtensionAPI) {
 		}, 4_000);
 	};
 
-	pi.on("agent_end", () => {
+	pi.on("agent_end", (_event, ctx) => {
 		stopTpsTicker();
 		activeStreams.clear();
+		// Rebuild from the branch: extensions get no event for `appendUsage` entries (sub-agent spend).
+		totals = computeSessionTotals(ctx.sessionManager.getBranch(), resolvePrice);
 		scheduleTokensDecay();
 	});
 
