@@ -1,5 +1,6 @@
 import { stripVTControlCharacters } from "node:util";
 import { cardMarkdown, commandCard } from "@xynogen/pix-pretty/command-card";
+import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import { getTextContent } from "@xynogen/pix-pretty/result";
 import { Text } from "@xynogen/pix-pretty/tui";
 import { createHash } from "@xynogen/pix-runtime/crypto";
@@ -76,13 +77,20 @@ type Summary = {
 
 export default function registerLoop(pi: ExtensionAPI): void {
 	let loop: Loop | undefined;
+	for (const type of [TASK, ID])
+		pi.registerMessageRenderer(type, (message, _options, theme) => {
+			const text = typeof message.content === "string" ? message.content : "";
+			return new Text(`${theme.fg("accent", `${icon("mode.loop")} Loop`)}\n${text}`, 1, 0);
+		});
 	pi.registerEntryRenderer<Summary>(ID, ({ data }, _options, theme) => {
 		if (!data) return;
 		const { check, stop, passes, files } = data;
 		const card = commandCard(theme, {
 			title: "LOOP",
 			status: stop || check?.exit ? "warning" : check ? "success" : "warning",
-			meta: [`${passes}/${LIMIT} continuations`],
+			meta: [
+				passes === 0 ? "No automatic continuation" : `${passes}/${LIMIT} automatic continuations`,
+			],
 		});
 		const verification = !check
 			? "No supported test/build result recorded"
@@ -107,7 +115,7 @@ export default function registerLoop(pi: ExtensionAPI): void {
 		return card;
 	});
 	pi.registerCommand("loop", {
-		description: "Run one task with up to two visible test/build continuations",
+		description: "Run one task; continue up to twice if a supported test or build fails",
 		handler: async (args, ctx) => {
 			if (!args.trim()) return ctx.ui.notify("Usage: /loop <task>", "warning");
 			if (!ctx.isIdle())
@@ -121,7 +129,9 @@ export default function registerLoop(pi: ExtensionAPI): void {
 	pi.on("before_agent_start", (event, ctx) => {
 		if (event.messageType !== "custom" || event.message.customType !== TASK) return;
 		loop = { passes: 0, files: new Set(), freshCheck: false, priorFailures: new Set() };
-		ctx.ui.setStatus(ID, `Loop 0/${LIMIT}`);
+		ctx.ui.setWidget(ID, [`/loop: Up to ${LIMIT} extra attempts if a test/build fails`], {
+			placement: "belowEditor",
+		});
 		return {
 			message: {
 				customType: ID,
@@ -167,7 +177,13 @@ export default function registerLoop(pi: ExtensionAPI): void {
 		loop.priorFailures.add(check.fingerprint);
 		loop.freshCheck = false;
 		loop.passes++;
-		ctx.ui.setStatus(ID, `Loop ${loop.passes}/${LIMIT}`);
+		ctx.ui.setWidget(
+			ID,
+			[`/loop ${loop.passes}/${LIMIT}: ${check.kind} failed; continuing automatically`],
+			{
+				placement: "belowEditor",
+			},
+		);
 		return {
 			entries: [
 				...event.entries,
@@ -185,7 +201,7 @@ export default function registerLoop(pi: ExtensionAPI): void {
 		if (!loop) return;
 		const { passes, files, check, stop } = loop;
 		loop = undefined;
-		ctx.ui.setStatus(ID, undefined);
+		ctx.ui.setWidget(ID, undefined, { placement: "belowEditor" });
 		pi.appendEntry<Summary>(ID, {
 			passes,
 			files: [...files],
@@ -193,7 +209,8 @@ export default function registerLoop(pi: ExtensionAPI): void {
 			stop: event.aborted ? "Cancelled." : stop,
 		});
 	});
-	pi.on("session_start", () => {
+	pi.on("session_start", (_event, ctx) => {
+		if (loop) ctx.ui.setWidget(ID, undefined, { placement: "belowEditor" });
 		loop = undefined;
 	});
 }

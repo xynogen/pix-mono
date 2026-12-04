@@ -9,9 +9,15 @@ function fixture() {
 	const statuses: Array<string | undefined> = [];
 	const ctx = {
 		isIdle: () => true,
-		ui: { setStatus: (_id: string, status?: string) => statuses.push(status) },
+		ui: {
+			setWidget: (_id: string, lines?: string[], options?: { placement?: string }) => {
+				assert.equal(options?.placement, "belowEditor");
+				statuses.push(lines?.[0]);
+			},
+		},
 	};
 	const emit = (name: string, event: unknown = {}) => handlers.get(name)?.(event, ctx);
+	const renderers = new Map<string, Parameters<ExtensionAPI["registerMessageRenderer"]>[1]>();
 	let start!: (task: string) => Promise<void>;
 	registerLoop({
 		on: (name: string, fn: (event: unknown, context: unknown) => unknown) => {
@@ -19,6 +25,10 @@ function fixture() {
 			return () => handlers.delete(name);
 		},
 		registerEntryRenderer() {},
+		registerMessageRenderer: (type, renderer) => {
+			// SAFETY: The test renders only /loop string messages; their details are unused.
+			renderers.set(type, renderer as Parameters<ExtensionAPI["registerMessageRenderer"]>[1]);
+		},
 		registerCommand: (name, options) => {
 			assert.equal(name, "loop");
 			// SAFETY: The command uses only isIdle and ui from this test context.
@@ -44,6 +54,7 @@ function fixture() {
 		emit,
 		statuses,
 		summaries,
+		renderers,
 		check: (output: string, exit = 1, command = "bun run test") =>
 			emit("tool_result", {
 				toolName: "bash",
@@ -62,6 +73,23 @@ test("/loop is opt-in, caps continuations and records the changes and last check
 	f.check("first");
 	assert.equal(f.boundary(), undefined);
 	await f.start("Fix parser");
+	for (const type of ["pix-loop-task", "pix-loop"]) {
+		const row = f.renderers
+			.get(type)?.(
+				// SAFETY: The renderer reads only content; theme.fg is the only theme method used.
+				{ content: "Fix parser" } as Parameters<
+					typeof f.renderers extends Map<string, infer R> ? R : never
+				>[0],
+				{ expanded: false, outputPad: 0 } as Parameters<
+					typeof f.renderers extends Map<string, infer R> ? R : never
+				>[1],
+				{ fg: (_role: string, text: string) => text } as Parameters<
+					typeof f.renderers extends Map<string, infer R> ? R : never
+				>[2],
+			)
+			?.render(40);
+		assert.match(row?.join("\n") ?? "", /^\s*\S+ Loop\s*\n\s*Fix parser/);
+	}
 	f.emit("tool_result", { toolName: "edit", input: { path: "parser.ts" }, isError: false });
 	for (const [index, output] of ["first", "second"].entries()) {
 		f.check(output);
@@ -70,7 +98,12 @@ test("/loop is opt-in, caps continuations and records the changes and last check
 	f.check("third");
 	assert.equal(f.boundary(), undefined);
 	f.emit("agent_settled");
-	assert.deepEqual(f.statuses, ["Loop 0/2", "Loop 1/2", "Loop 2/2", undefined]);
+	assert.deepEqual(f.statuses, [
+		"/loop: Up to 2 extra attempts if a test/build fails",
+		"/loop 1/2: Test failed; continuing automatically",
+		"/loop 2/2: Test failed; continuing automatically",
+		undefined,
+	]);
 	assert.deepEqual(f.summaries, [
 		{
 			passes: 2,

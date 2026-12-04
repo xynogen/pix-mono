@@ -70,6 +70,7 @@ test("core awaits member factories in order and skips a failing member", async (
 			registerCommand: (name: string) => commands.push(name),
 			registerShortcut() {},
 			registerEntryRenderer() {},
+			registerMessageRenderer() {},
 		};
 		pending = extension(pi as never);
 		await entered.promise;
