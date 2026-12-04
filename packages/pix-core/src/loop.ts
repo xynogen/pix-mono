@@ -23,7 +23,11 @@ type Loop = {
 	/** Text after a `::loop[blocked]` directive. */
 	note: string;
 	stop?: string;
+	/** Why the loop ended; drives the card's status. */
+	ended?: Ended;
 };
+
+type Ended = "done" | "blocked" | "limit" | "stopped";
 
 type AssistantMessage = {
 	role?: string;
@@ -92,6 +96,7 @@ function trackResult(loop: Loop, event: ToolResultEvent): void {
 		/\b(?:blocked|denied|approval required)\b/i.test(getTextContent(event))
 	) {
 		loop.stop = "A tool call was blocked or denied.";
+		loop.ended = "stopped";
 	}
 }
 
@@ -100,7 +105,14 @@ type Summary = {
 	files: string[];
 	check?: Pick<Check, "kind" | "exit">;
 	stop?: string;
+	ended?: Ended;
 };
+
+/** Record why the loop ended; the card's status follows it. */
+function setStop(loop: Loop, stop: string, ended: Ended = "stopped"): void {
+	loop.stop = stop;
+	loop.ended = ended;
+}
 
 function setLoopWidget(ui: ExtensionContext["ui"], status: string | undefined): void {
 	ui.setWidget(
@@ -149,10 +161,11 @@ export default function registerLoop(pi: ExtensionAPI): void {
 		});
 	pi.registerEntryRenderer<Summary>(ID, ({ data }, _options, theme) => {
 		if (!data) return;
-		const { check, stop, passes, files } = data;
+		const { check, stop, ended, passes, files } = data;
 		const card = commandCard(theme, {
 			title: "LOOP",
-			status: stop || check?.exit ? "warning" : check ? "success" : "warning",
+			// Only a blocker, a cap, a stop or a red check is a warning; done is success.
+			status: ended === "done" && !check?.exit ? "success" : "warning",
 			meta: [
 				passes === 0 ? "No automatic continuation" : `${passes}/${LIMIT} automatic continuations`,
 			],
@@ -236,11 +249,15 @@ export default function registerLoop(pi: ExtensionAPI): void {
 	});
 	pi.on("agent_before_settle", (event, ctx) => {
 		if (!loop) return;
-		if (event.outcome === "error") loop.stop ??= "The agent ended with an error.";
+		if (event.outcome === "error") setStop(loop, "The agent ended with an error.");
 		const { check, directive, note } = loop;
-		if (loop.stop || event.outcome !== "completed" || !event.context.canContinue) return;
+		if (loop.stop) return;
 		if (directive === "blocked") {
-			loop.stop = note ? `The model reported a blocker: ${note}` : "The model reported a blocker.";
+			setStop(
+				loop,
+				note ? `The model reported a blocker: ${note}` : "The model reported a blocker.",
+				"blocked",
+			);
 			return;
 		}
 		// A failed check outranks the model's own verdict.
@@ -249,11 +266,20 @@ export default function registerLoop(pi: ExtensionAPI): void {
 				? `${check.kind.toLowerCase()} failed (exit ${check.exit})`
 				: undefined;
 		if (directive === "done" && !failed) {
-			loop.stop = "The model reported the task done.";
+			setStop(loop, "The model reported the task done.", "done");
+			return;
+		}
+		// Every remaining exit still needs a reason, so the card never ends blank.
+		if (event.outcome !== "completed") {
+			setStop(loop, "The run did not complete.");
+			return;
+		}
+		if (!event.context.canContinue) {
+			setStop(loop, "Pi did not allow a continuation.");
 			return;
 		}
 		if (loop.passes === LIMIT) {
-			loop.stop = "Continuation limit reached.";
+			setStop(loop, "Continuation limit reached.", "limit");
 			return;
 		}
 		loop.passes++;
@@ -278,7 +304,7 @@ export default function registerLoop(pi: ExtensionAPI): void {
 	});
 	pi.on("agent_settled", (event, ctx) => {
 		if (!loop) return;
-		const { passes, files, check, stop } = loop;
+		const { passes, files, check, stop, ended } = loop;
 		loop = undefined;
 		setLoopWidget(ctx.ui, undefined);
 		pi.appendEntry<Summary>(ID, {
@@ -286,6 +312,7 @@ export default function registerLoop(pi: ExtensionAPI): void {
 			files: [...files],
 			...(check && { check: { kind: check.kind, exit: check.exit } }),
 			stop: event.aborted ? "Cancelled." : stop,
+			ended: event.aborted ? "stopped" : ended,
 		});
 	});
 	pi.on("session_start", (_event, ctx) => {

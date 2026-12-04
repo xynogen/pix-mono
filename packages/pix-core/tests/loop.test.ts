@@ -75,8 +75,8 @@ function fixture() {
 				structuredContent: { exit_code: exit },
 				content: [{ type: "text", text: output }],
 			}),
-		boundary: (outcome = "completed") =>
-			emit("agent_before_settle", { outcome, context: { canContinue: true }, entries: [] }),
+		boundary: (outcome = "completed", canContinue = true) =>
+			emit("agent_before_settle", { outcome, context: { canContinue }, entries: [] }),
 	};
 }
 
@@ -112,7 +112,7 @@ test("/loop continues on every stop, even when the task has no test", async () =
 		undefined,
 	]);
 	assert.deepEqual(f.summaries, [
-		{ passes: 1, files: [], stop: "The model reported the task done." },
+		{ passes: 1, files: [], stop: "The model reported the task done.", ended: "done" },
 	]);
 });
 
@@ -133,6 +133,7 @@ test("/loop keeps going while the last check is red, even after ::loop[done]", a
 			files: ["parser.ts"],
 			check: { kind: "Test", exit: 0 },
 			stop: "The model reported the task done.",
+			ended: "done",
 		},
 	]);
 });
@@ -144,6 +145,15 @@ test("/loop stops when the model reports a blocker", async () => {
 	assert.equal(f.boundary(), undefined);
 	f.emit("agent_settled");
 	assert.equal(f.stop(), "The model reported a blocker: missing API key");
+});
+
+test("/loop records why it ended when Pi refuses the continuation", async () => {
+	const f = fixture();
+	await f.start("Fix parser");
+	f.reply("Working.");
+	assert.equal(f.boundary("completed", false), undefined);
+	f.emit("agent_settled");
+	assert.equal(f.stop(), "Pi did not allow a continuation.");
 });
 
 test("/loop caps continuations at two and yields to prompts, rejections, errors and cancel", async () => {
