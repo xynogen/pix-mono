@@ -6,22 +6,52 @@ import { clickToggle, padIcon, widgetTitle } from "@xynogen/pix-pretty/render-ro
 import { getTextContent } from "@xynogen/pix-pretty/result";
 import { fadeLine, fadePaint } from "@xynogen/pix-pretty/text";
 import { Text, type Theme } from "@xynogen/pix-pretty/tui";
-import { createHash } from "@xynogen/pix-runtime/crypto";
 import type { ExtensionAPI, ExtensionContext, ToolResultEvent } from "@xynogen/pix-runtime/host";
 
 const ID = "pix-loop";
 const TASK = "pix-loop-task";
 const LIMIT = 2;
 
-type Check = { kind: "Test" | "Build"; exit: number; fingerprint: string };
+type Check = { kind: "Test" | "Build"; exit: number };
+/** The model's own verdict, from the `::loop[...]` directive that ends its reply. */
+type Directive = "done" | "blocked" | "continue";
 type Loop = {
 	passes: number;
 	files: Set<string>;
 	check?: Check;
-	freshCheck: boolean;
-	priorFailures: Set<string>;
+	directive?: Directive;
+	/** Text after a `::loop[blocked]` directive. */
+	note: string;
 	stop?: string;
 };
+
+type AssistantMessage = {
+	role?: string;
+	content?: string | ReadonlyArray<{ type?: string; text?: string }>;
+};
+
+const DIRECTIVE = /^[ \t]*::loop\[(done|blocked|continue)\](.*)$/im;
+
+/** Read the `::loop[...]` directive that ends an assistant reply. */
+function parseDirective(text: string): { directive?: Directive; note: string } {
+	const match = DIRECTIVE.exec(text);
+	const found = match?.[1]?.toLowerCase();
+	return {
+		directive: found === "done" || found === "blocked" || found === "continue" ? found : undefined,
+		note: match?.[2]?.trim().replace(/\s+/g, " ") ?? "",
+	};
+}
+
+/** Text blocks of an assistant message, joined. */
+function replyText(message: AssistantMessage | undefined): string {
+	const content = message?.content;
+	if (typeof content === "string") return content;
+	if (!Array.isArray(content)) return "";
+	return content
+		.filter((block) => block.type === "text" && typeof block.text === "string")
+		.map((block) => block.text)
+		.join("\n");
+}
 
 function shellCheck(event: ToolResultEvent): Check | undefined {
 	if (event.toolName !== "bash" && event.toolName !== "powershell") return;
@@ -47,12 +77,7 @@ function shellCheck(event: ToolResultEvent): Check | undefined {
 				? details.exitCode
 				: undefined;
 	if (typeof exit !== "number" || !Number.isInteger(exit) || (event.isError && exit === 0)) return;
-	// ponytail: matching output is a repeat signal, not root-cause equivalence; the model checks that in context.
-	const fingerprint = createHash("sha256")
-		.update(JSON.stringify([command.trim(), exit]))
-		.update(stripVTControlCharacters(getTextContent(event)).trim())
-		.digest("hex");
-	return { kind, exit, fingerprint };
+	return { kind, exit };
 }
 
 function trackResult(loop: Loop, event: ToolResultEvent): void {
@@ -62,7 +87,6 @@ function trackResult(loop: Loop, event: ToolResultEvent): void {
 	const check = shellCheck(event);
 	if (check) {
 		loop.check = check;
-		loop.freshCheck = true;
 	} else if (
 		event.isError &&
 		/\b(?:blocked|denied|approval required)\b/i.test(getTextContent(event))
@@ -140,7 +164,7 @@ export default function registerLoop(pi: ExtensionAPI): void {
 				: `:red[${check.kind} failed] (exit ${check.exit})`;
 		card.addChild(
 			cardMarkdown(
-				`**Last check:** ${verification}.${stop ? `\n\n**Stopped:** ${stop}` : ""}`,
+				`**Last check:** ${verification}.${stop ? `\n\n**Ended:** ${stop}` : ""}`,
 				theme,
 			),
 		);
@@ -156,7 +180,7 @@ export default function registerLoop(pi: ExtensionAPI): void {
 		return card;
 	});
 	pi.registerCommand("loop", {
-		description: "Run one task; continue up to twice if a supported test or build fails",
+		description: `Run one task, then continue up to ${LIMIT} times until the model ends with ::loop[done]`,
 		handler: async (args, ctx) => {
 			if (!args.trim()) return ctx.ui.notify("Usage: /loop <task>", "warning");
 			if (!ctx.isIdle())
@@ -169,16 +193,31 @@ export default function registerLoop(pi: ExtensionAPI): void {
 	});
 	pi.on("before_agent_start", (event, ctx) => {
 		if (event.messageType !== "custom" || event.message.customType !== TASK) return;
-		loop = { passes: 0, files: new Set(), freshCheck: false, priorFailures: new Set() };
-		setLoopWidget(ctx.ui, `running · up to ${LIMIT} continuations if a test/build fails`);
+		loop = { passes: 0, files: new Set(), note: "" };
+		setLoopWidget(ctx.ui, `running · end with ::loop[done] · max ${LIMIT} continuations`);
 		return {
 			message: {
 				customType: ID,
 				display: false,
 				content:
-					"For this task, use a relevant test/build if available. Stop and explain if user input or approval is required. In your final reply summarize what changed and what you actually verified.",
+					"For this task, use a relevant test/build when one is available; many tasks have none. " +
+					"End every reply with exactly one directive on its own last line: " +
+					"`::loop[done]` when the task is complete and verified, " +
+					"`::loop[continue]` when work remains, or " +
+					"`::loop[blocked] <reason>` when you need user input or approval. " +
+					"Summarize what changed and what you actually verified.",
 			},
 		};
+	});
+	// The last assistant reply carries the model's verdict for this boundary.
+	pi.on("message_end", (event) => {
+		if (!loop || (event as { message?: AssistantMessage }).message?.role !== "assistant") return;
+		// SAFETY: message_end always carries the finalized message; only its text is read here.
+		const { directive, note } = parseDirective(
+			replyText((event as { message?: AssistantMessage }).message),
+		);
+		loop.directive = directive;
+		loop.note = note;
 	});
 	pi.on("tool_result", (event) => {
 		if (loop) trackResult(loop, event);
@@ -198,28 +237,32 @@ export default function registerLoop(pi: ExtensionAPI): void {
 	pi.on("agent_before_settle", (event, ctx) => {
 		if (!loop) return;
 		if (event.outcome === "error") loop.stop ??= "The agent ended with an error.";
-		const check = loop.check;
-		if (loop.stop || event.outcome !== "completed" || !event.context.canContinue || !check?.exit)
-			return;
-		if (!loop.freshCheck) {
-			loop.stop = "No new check result after the last continuation.";
+		const { check, directive, note } = loop;
+		if (loop.stop || event.outcome !== "completed" || !event.context.canContinue) return;
+		if (directive === "blocked") {
+			loop.stop = note ? `The model reported a blocker: ${note}` : "The model reported a blocker.";
 			return;
 		}
-		if (loop.priorFailures.has(check.fingerprint)) {
-			loop.stop = "The check produced the same failure again.";
+		// A failed check outranks the model's own verdict.
+		const failed =
+			check && check.exit !== 0
+				? `${check.kind.toLowerCase()} failed (exit ${check.exit})`
+				: undefined;
+		if (directive === "done" && !failed) {
+			loop.stop = "The model reported the task done.";
 			return;
 		}
 		if (loop.passes === LIMIT) {
 			loop.stop = "Continuation limit reached.";
 			return;
 		}
-		loop.priorFailures.add(check.fingerprint);
-		loop.freshCheck = false;
 		loop.passes++;
-		setLoopWidget(
-			ctx.ui,
-			`${loop.passes}/${LIMIT} · ${check.kind.toLowerCase()} failed · continuing`,
-		);
+		// The next reply brings its own verdict.
+		loop.directive = undefined;
+		loop.note = "";
+		const why =
+			failed ?? (directive === "continue" ? "the model asked to continue" : "no ::loop[done] yet");
+		setLoopWidget(ctx.ui, `${loop.passes}/${LIMIT} · ${why} · continuing`);
 		return {
 			entries: [
 				...event.entries,
@@ -227,7 +270,7 @@ export default function registerLoop(pi: ExtensionAPI): void {
 					type: "custom_message",
 					customType: ID,
 					display: true,
-					content: `Loop ${loop.passes}/${LIMIT}: The last ${check.kind.toLowerCase()} failed (exit ${check.exit}). Inspect its tool result and continue the original task if the failure is actionable and you have a materially different fix. Rerun the relevant check after fixing it. If the same root cause persists without a new fix, or input/approval is needed, stop and report the blocker. Summarize changes and verified results before finishing.`,
+					content: `Loop ${loop.passes}/${LIMIT}: continue the original task (${why}). Make progress, verify it, then end with ::loop[done], ::loop[continue], or ::loop[blocked] <reason>.`,
 				},
 			],
 			continue: true,
@@ -241,7 +284,7 @@ export default function registerLoop(pi: ExtensionAPI): void {
 		pi.appendEntry<Summary>(ID, {
 			passes,
 			files: [...files],
-			check: check && { kind: check.kind, exit: check.exit },
+			...(check && { check: { kind: check.kind, exit: check.exit } }),
 			stop: event.aborted ? "Cancelled." : stop,
 		});
 	});

@@ -96,6 +96,7 @@ test("core awaits member factories in order and skips a failing member", async (
 			"tool_call",
 			"session_start",
 			"before_agent_start",
+			"message_end",
 			"tool_result",
 			"turn_end",
 			"ui_prompt_start",

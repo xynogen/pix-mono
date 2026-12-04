@@ -120,7 +120,7 @@
         "@xynogen/pix-commands": "^0.7.3",
         "@xynogen/pix-data": "^0.6.3",
         "@xynogen/pix-diagnostics": "^0.5.4",
-        "@xynogen/pix-display": "^0.9.0",
+        "@xynogen/pix-display": "^0.10.0",
         "@xynogen/pix-edit": "^0.2.21",
         "@xynogen/pix-find": "^0.3.15",
         "@xynogen/pix-footer": "^0.2.23",
@@ -179,7 +179,7 @@
     },
     "packages/pix-display": {
       "name": "@xynogen/pix-display",
-      "version": "0.9.0",
+      "version": "0.10.0",
       "dependencies": {
         "@xynogen/pix-pretty": "^3.5.0",
         "@xynogen/pix-runtime": "^0.24.0",

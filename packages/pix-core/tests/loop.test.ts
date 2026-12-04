@@ -54,12 +54,19 @@ function fixture() {
 		appendEntry: (_id: string, summary: unknown) => summaries.push(summary),
 		// SAFETY: This fake implements the host methods used by registerLoop; emit supplies fixture events.
 	} as Partial<ExtensionAPI> as ExtensionAPI);
+	const stop = () => (summaries[0] as { stop?: string } | undefined)?.stop;
 	return {
 		start,
 		emit,
+		stop,
 		statuses,
 		summaries,
 		renderers,
+		/** The model's final assistant reply for the current turn. */
+		reply: (text: string) =>
+			emit("message_end", {
+				message: { role: "assistant", content: [{ type: "text", text }] },
+			}),
 		check: (output: string, exit = 1, command = "bun run test") =>
 			emit("tool_result", {
 				toolName: "bash",
@@ -73,10 +80,8 @@ function fixture() {
 	};
 }
 
-test("/loop is opt-in, caps continuations and records the changes and last check", async () => {
+test("/loop renders the task as one row, like a bash or agent row", async () => {
 	const f = fixture();
-	f.check("first");
-	assert.equal(f.boundary(), undefined);
 	await f.start("Fix parser");
 	for (const type of ["pix-loop-task", "pix-loop"]) {
 		const render = f.renderers.get(type);
@@ -90,59 +95,82 @@ test("/loop is opt-in, caps continuations and records the changes and last check
 		assert.equal(row?.length, 1);
 		assert.match(row?.[0] ?? "", /^\S+\s+loop Fix parser now/);
 	}
-	f.emit("tool_result", { toolName: "edit", input: { path: "parser.ts" }, isError: false });
-	for (const [index, output] of ["first", "second"].entries()) {
-		f.check(output);
-		assert.match(JSON.stringify(f.boundary()), new RegExp(`Loop ${index + 1}/2.*failed`));
-	}
-	f.check("third");
+});
+
+test("/loop continues on every stop, even when the task has no test", async () => {
+	const f = fixture();
+	await f.start("Rename the flag");
+	f.reply("Renamed the flag.");
+	assert.match(JSON.stringify(f.boundary()), /no ::loop\[done\] yet/);
+	f.reply("Checked every call site.\n\n::loop[done]");
 	assert.equal(f.boundary(), undefined);
 	f.emit("agent_settled");
+	assert.equal(f.stop(), "The model reported the task done.");
 	assert.deepEqual(f.statuses, [
-		"running · up to 2 continuations if a test/build fails",
-		"1/2 · test failed · continuing",
-		"2/2 · test failed · continuing",
+		"running · end with ::loop[done] · max 2 continuations",
+		"1/2 · no ::loop[done] yet · continuing",
 		undefined,
 	]);
 	assert.deepEqual(f.summaries, [
-		{
-			passes: 2,
-			files: ["parser.ts"],
-			check: { kind: "Test", exit: 1 },
-			stop: "Continuation limit reached.",
-		},
+		{ passes: 1, files: [], stop: "The model reported the task done." },
 	]);
-	assert.equal(f.boundary(), undefined);
 });
 
-test("/loop stops on a pass, repeat, stale result, prompt, rejection, provider failure, or cancellation", async () => {
-	for (const stop of [
-		"pass",
-		"repeat",
-		"stale",
-		"prompt",
-		"rejection",
-		"provider",
-		"cancel",
-	] as const) {
+test("/loop keeps going while the last check is red, even after ::loop[done]", async () => {
+	const f = fixture();
+	await f.start("Fix parser");
+	f.emit("tool_result", { toolName: "edit", input: { path: "parser.ts" }, isError: false });
+	f.check("1 fail");
+	f.reply("Fixed.\n::loop[done]");
+	assert.match(JSON.stringify(f.boundary()), /test failed \(exit 1\)/);
+	f.check("ok", 0);
+	f.reply("Green now.\n::loop[done]");
+	assert.equal(f.boundary(), undefined);
+	f.emit("agent_settled");
+	assert.deepEqual(f.summaries, [
+		{
+			passes: 1,
+			files: ["parser.ts"],
+			check: { kind: "Test", exit: 0 },
+			stop: "The model reported the task done.",
+		},
+	]);
+});
+
+test("/loop stops when the model reports a blocker", async () => {
+	const f = fixture();
+	await f.start("Deploy it");
+	f.reply("I need the API key.\n::loop[blocked] missing API key");
+	assert.equal(f.boundary(), undefined);
+	f.emit("agent_settled");
+	assert.equal(f.stop(), "The model reported a blocker: missing API key");
+});
+
+test("/loop caps continuations at two and yields to prompts, rejections, errors and cancel", async () => {
+	const capped = fixture();
+	await capped.start("Fix parser");
+	for (const _ of [1, 2]) {
+		capped.reply("Still working.");
+		assert.ok(capped.boundary());
+	}
+	capped.reply("Still working.");
+	assert.equal(capped.boundary(), undefined);
+	capped.emit("agent_settled");
+	assert.equal(capped.stop(), "Continuation limit reached.");
+	assert.equal(capped.summaries[0] && (capped.summaries[0] as { passes: number }).passes, 2);
+	assert.equal(capped.statuses.at(-1), undefined);
+
+	for (const stop of ["prompt", "rejection", "provider", "cancel"] as const) {
 		const f = fixture();
 		await f.start("Fix parser");
-		f.check("unrelated", 1, "git diff");
-		assert.equal(f.boundary(), undefined);
-		f.check("failure");
+		f.reply("Working.");
 		if (stop === "provider") assert.equal(f.boundary("error"), undefined);
-		else if (stop !== "cancel") {
+		else if (stop === "cancel") assert.ok(f.boundary());
+		else {
 			assert.ok(f.boundary());
-			if (stop === "pass") f.check("success", 0);
-			if (stop === "repeat") f.check("failure");
-			if (stop === "prompt") {
-				f.check("different failure");
-				f.emit("ui_prompt_start");
-			}
-			if (stop === "rejection") {
-				f.check("different failure");
-				f.emit("turn_end", { toolResults: [{ isError: true }] });
-			}
+			f.reply("Working again.");
+			if (stop === "prompt") f.emit("ui_prompt_start");
+			if (stop === "rejection") f.emit("turn_end", { toolResults: [{ isError: true }] });
 			assert.equal(f.boundary(), undefined);
 		}
 		f.emit("agent_settled", { aborted: stop === "cancel" });
