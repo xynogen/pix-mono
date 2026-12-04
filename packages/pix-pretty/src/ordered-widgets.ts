@@ -13,6 +13,7 @@ const ORDER = [
 	"pix-aria2:progress",
 	"agents",
 	"pix-btw-live",
+	"pix-loop",
 	"voice-stt",
 ];
 const GROUP = "pix-ordered-widgets";

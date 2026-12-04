@@ -54,6 +54,8 @@ const MAX_BAR_LABEL = 20;
 const MAX_V_COL = 10;
 const ATTR = /(\w+)=(?:"((?:[^"\\]|\\.)*)"|([^\s"}]+))/g;
 const FENCE = /^\s*(```|~~~)/;
+// /loop's own control directive: the model writes it, the reader never needs to see it.
+const LOOP_DIRECTIVE = /^[ \t]*::loop\[/;
 const MIN_CARD = 16;
 const MAX_CHART = 72;
 // NBSP pads the axis gutter: Markdown would strip or code-block leading spaces.
@@ -423,7 +425,8 @@ export function renderCards(cards: readonly Card[], width: number): string[] {
 
 export function renderDirectives(markdown: string, width: number): string {
 	// Cheap pre-check: most replies have no directive, link or path at all.
-	if (!/::(?:card|bar|stacked|image)|:[a-z]+\[|https?:\/\/|\w\//.test(markdown)) return markdown;
+	if (!/::(?:card|bar|stacked|image|loop)|:[a-z]+\[|https?:\/\/|\w\//.test(markdown))
+		return markdown;
 	const out: string[] = [];
 	let fenced = false;
 	let cards: Card[] = [];
@@ -441,6 +444,8 @@ export function renderDirectives(markdown: string, width: number): string {
 		parts = [];
 	};
 	for (const line of markdown.split("\n")) {
+		// ::loop[...] is /loop's control channel for the model, not reader content.
+		if (!fenced && LOOP_DIRECTIVE.test(line)) continue;
 		// Lines right after a card, up to a blank line or the next block directive, are
 		// its body; a fence in the body stays whole.
 		const last = cards.at(-1);

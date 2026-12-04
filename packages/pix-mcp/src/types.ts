@@ -299,6 +299,11 @@ export interface ServerEntry {
 	exposure?: McpExposure;
 	/** Per-tool exposure. Keys are server tool names or `*` patterns. */
 	toolExposure?: Record<string, McpExposure>;
+	/**
+	 * MCP revision (Pi mcp.json). `auto` (default) negotiates; `2026-07-28` pins the stateless
+	 * revision, also for servers that speak both.
+	 */
+	protocol?: McpProtocol;
 	command?: string;
 	args?: string[];
 	env?: Record<string, string>;
@@ -486,6 +491,14 @@ const EXPOSURES = new Set<string>(["codemode", "deferred", "direct", "hidden"]);
 export function normalizeExposure(value: unknown): McpExposure | undefined {
 	const v = value === "codemode-deferred" ? "codemode" : value;
 	return typeof v === "string" && EXPOSURES.has(v) ? (v as McpExposure) : undefined;
+}
+
+/** Pi mcp.json `protocol`. `auto` negotiates the revision; a revision string pins it. */
+export type McpProtocol = "auto" | "2026-07-28";
+
+/** SDK `versionNegotiation` for a server's `protocol`: pin a revision, else probe and fall back. */
+export function versionNegotiation(protocol: McpProtocol | undefined) {
+	return { mode: protocol === "2026-07-28" ? { pin: protocol } : ("auto" as const) };
 }
 
 /**

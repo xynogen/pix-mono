@@ -23,7 +23,12 @@ import {
 } from "../src/direct-tools.ts";
 import { computeServerHash, type MetadataCache } from "../src/metadata-cache.ts";
 import { McpServerManager } from "../src/server-manager.ts";
-import { getToolExposure, type McpConfig, type ServerEntry } from "../src/types.ts";
+import {
+	getToolExposure,
+	type McpConfig,
+	type ServerEntry,
+	versionNegotiation,
+} from "../src/types.ts";
 
 function cacheFor(config: McpConfig, tools: string[], instructions?: string): MetadataCache {
 	const servers: MetadataCache["servers"] = {};
@@ -59,6 +64,25 @@ describe("Pi mcp.json server fields", () => {
 			"s: enabled must be a boolean",
 			"s: timeout must be a positive number of seconds",
 		]);
+	});
+
+	it("keeps protocol auto or 2026-07-28, drops other values, and maps it to SDK negotiation", () => {
+		takeUnsupportedConfigNotes();
+		const config = {
+			mcpServers: {
+				a: { command: "x", protocol: "auto" },
+				b: { command: "x", protocol: "2026-07-28" },
+				c: { command: "x", protocol: "2025-06-18" },
+			},
+		} as unknown as McpConfig;
+		const servers = applyPiServerFields(config).mcpServers;
+		expect(servers.a?.protocol).toBe("auto");
+		expect(servers.b?.protocol).toBe("2026-07-28");
+		expect(servers.c).toEqual({ command: "x" });
+		expect(takeUnsupportedConfigNotes()).toEqual(['c: protocol "2025-06-18"']);
+		expect(versionNegotiation(undefined)).toEqual({ mode: "auto" });
+		expect(versionNegotiation("auto")).toEqual({ mode: "auto" });
+		expect(versionNegotiation("2026-07-28")).toEqual({ mode: { pin: "2026-07-28" } });
 	});
 
 	it("lists disabled servers for the panel and the name check", () => {

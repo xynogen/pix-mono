@@ -69,6 +69,8 @@ test("core awaits member factories in order and skips a failing member", async (
 			registerTool: (tool: { name: string; exposure?: string }) => registered.push(tool),
 			registerCommand: (name: string) => commands.push(name),
 			registerShortcut() {},
+			registerEntryRenderer() {},
+			registerMessageRenderer() {},
 		};
 		pending = extension(pi as never);
 		await entered.promise;
@@ -93,9 +95,17 @@ test("core awaits member factories in order and skips a failing member", async (
 			"session_start",
 			"tool_call",
 			"session_start",
+			"before_agent_start",
+			"message_end",
+			"tool_result",
+			"turn_end",
+			"ui_prompt_start",
+			"agent_before_settle",
+			"agent_settled",
+			"session_start",
 		]);
 		// pix-runtime is stubbed, so the Extensions panel is the one that claims /pix.
-		expect(commands).toEqual(["plan", "pix"]);
+		expect(commands).toEqual(["plan", "loop", "pix"]);
 		pi.registerTool({ name: "read" });
 		pi.registerTool({ name: "fixture-feature" });
 		expect(registered).toEqual([

@@ -40,6 +40,7 @@ import { McpOAuthProvider } from "./mcp-oauth-provider.ts";
 import { resolveNpxBinary } from "./npx-resolver.ts";
 import { registerSamplingHandler, type ServerSamplingConfig } from "./sampling-handler.ts";
 import type {
+	McpProtocol,
 	McpResource,
 	McpTool,
 	ServerDefinition,
@@ -49,6 +50,7 @@ import type {
 import {
 	SERVER_STREAM_RESULT_PATCH_METHOD,
 	serverStreamResultPatchNotificationSchema,
+	versionNegotiation,
 } from "./types.ts";
 import { resolveBearerToken, resolveConfigPath } from "./utils.ts";
 
@@ -180,7 +182,7 @@ export class McpServerManager {
 		signal?: AbortSignal,
 	): Promise<ServerConnection> {
 		throwIfAborted(signal);
-		const client = await this.createClient(name);
+		const client = await this.createClient(name, definition.protocol);
 		this.connectingClients.set(name, client);
 
 		let transport: Transport;
@@ -280,14 +282,14 @@ export class McpServerManager {
 		};
 	}
 
-	private async createClient(serverName: string): Promise<Client> {
+	private async createClient(serverName: string, protocol?: McpProtocol): Promise<Client> {
 		const { Client } = await loadSdk();
 		const capabilities = this.buildClientCapabilities();
 		const client = new Client(
 			{ name: `pi-mcp-${serverName}`, version: "1.0.0" },
-			// mode 'auto' probes server/discover and upgrades to the modern
-			// (2026-07-28+) protocol era when the server offers it, falling back
-			// to the plain 2025 handshake otherwise. Use it when available.
+			// 'auto' probes server/discover and upgrades to the modern (2026-07-28+)
+			// era when the server offers it, else the plain 2025 handshake. A Pi
+			// mcp.json `protocol: "2026-07-28"` pins the stateless revision.
 			{
 				...(Object.keys(capabilities).length > 0 ? { capabilities } : {}),
 				listChanged: {
@@ -300,7 +302,7 @@ export class McpServerManager {
 							this.handleListChanged(serverName, client, "resources", error, resources),
 					},
 				},
-				versionNegotiation: { mode: "auto" },
+				versionNegotiation: versionNegotiation(protocol),
 			},
 		);
 		if (this.samplingConfig) {
@@ -408,7 +410,7 @@ export class McpServerManager {
 			// Create a test client to verify the transport works
 			const testClient = new Client(
 				{ name: "pi-mcp-probe", version: "2.1.2" },
-				{ versionNegotiation: { mode: "auto" } },
+				{ versionNegotiation: versionNegotiation(definition.protocol) },
 			);
 			await testClient.connect(streamableTransport, this.buildRequestOptions(definition, signal));
 			await testClient.close().catch(() => {});
@@ -437,7 +439,8 @@ export class McpServerManager {
 			// Only fall back to SSE for a typed endpoint-shape mismatch (the server
 			// doesn't speak StreamableHTTP). Any other error — 403/500/network/
 			// protocol — is real and must propagate, not be masked as "try SSE".
-			if (!(await shouldFallbackToSse(error))) {
+			// A pinned stateless revision has no SSE transport either.
+			if (definition.protocol === "2026-07-28" || !(await shouldFallbackToSse(error))) {
 				throw error;
 			}
 

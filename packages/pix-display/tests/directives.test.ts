@@ -206,4 +206,10 @@ describe("renderDirectives", () => {
 		for (const bad of ["::stacked[-1]", "::stacked[x]"])
 			expect(renderDirectives(bad, 40)).toBe(bad);
 	});
+
+	it("hides /loop's control directive from the reader", () => {
+		const lines = render("Fixed the parser.\n\n::loop[done]", 40).filter(Boolean);
+		expect(lines).toEqual(["Fixed the parser."]);
+		expect(renderDirectives("```\n::loop[done]\n```", 40)).toContain("::loop[done]");
+	});
 });

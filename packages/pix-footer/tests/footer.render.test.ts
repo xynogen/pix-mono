@@ -271,7 +271,7 @@ test("actual footer factory flags, stream decay and subscriptions without Git", 
 		await hooks.get("message_end")?.({
 			message: { role: "assistant", id: "stream", usage: { output: 200 } },
 		});
-		await hooks.get("agent_end")?.({});
+		await hooks.get("agent_end")?.({}, ctx);
 		const pending = [...timers.entries()].filter(
 			([, timer]) => !timer.interval && timer.delay === 4000,
 		);
@@ -313,7 +313,8 @@ test("actual footer factory flags, stream decay and subscriptions without Git", 
 			},
 		});
 		expect(stripVTControlCharacters(footer.render(400)[0] ?? "")).toContain("$~0.223");
-		expect(historyReads).toBe(initialHistoryReads);
+		// message_end stays incremental; the one agent_end above rescans for appendUsage entries.
+		expect(historyReads).toBe(initialHistoryReads + 1);
 		footer.dispose();
 		component = undefined;
 		const disposedPaints = paints;

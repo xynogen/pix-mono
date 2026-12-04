@@ -284,6 +284,14 @@ export function applyPiServerFields(
 			noteUnsupported(`${name}: timeout must be a positive number of seconds`);
 			delete entry.timeout;
 		}
+		if (
+			entry.protocol !== undefined &&
+			entry.protocol !== "auto" &&
+			entry.protocol !== "2026-07-28"
+		) {
+			noteUnsupported(`${name}: protocol "${String(entry.protocol)}"`);
+			delete entry.protocol;
+		}
 		if (entry.exposure !== undefined) {
 			const exposure = normalizeExposure(entry.exposure);
 			if (!exposure) noteUnsupported(`${name}: exposure "${String(entry.exposure)}"`);

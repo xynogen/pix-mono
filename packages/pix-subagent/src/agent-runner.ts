@@ -265,6 +265,24 @@ function collectResponseText(session: AgentSession) {
 	return { getText: () => text, unsubscribe };
 }
 
+/**
+ * Record each child assistant message's usage on the parent session (Pi 1.8+ `appendUsage`), so
+ * the parent's cost and session stats include sub-agent spend. The child session is in-memory, so
+ * nothing else keeps it. Lives as long as the session, so resumed runs are counted too.
+ */
+export function reportUsageToParent(session: AgentSession, pi: ExtensionAPI, note: string): void {
+	session.subscribe((event: AgentSessionEvent) => {
+		if (event.type !== "message_end" || event.message.role !== "assistant") return;
+		const { provider, model, usage } = event.message;
+		if (!usage) return;
+		try {
+			pi.appendUsage?.({ kind: "subagent", provider, model, usage, note });
+		} catch {
+			// Parent ctx went stale (/new, /reload) while a background agent ran: its session is gone.
+		}
+	});
+}
+
 /** Result of the turn-limit subscription returned by `attachTurnLimit`. */
 export interface TurnLimitHandle {
 	unsubscribe: () => void;
@@ -701,6 +719,7 @@ export async function runAgent(
 	session.setSessionName(
 		options.agentId ? `${baseSessionName}#${options.agentId.slice(0, 8)}` : baseSessionName,
 	);
+	reportUsageToParent(session, options.pi, baseSessionName);
 
 	// Bind extensions so that session_start fires and extensions can initialize
 	// (e.g. loading credentials, setting up state). Tool gating already happened

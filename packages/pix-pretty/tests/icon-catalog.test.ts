@@ -25,5 +25,6 @@ it("resolves pix-pretty's own icons in every mode", () => {
 	expect(shim.iconFor("mode.nuclear", "unicode")).toBe("\u{1F680}");
 	expect(shim.iconFor("mode.nuclear", "nerd")).toBe("\u{F135}");
 	expect(shim.iconFor("mode.nuclear", "ascii")).toBe("^");
+	expect(shim.iconFor("mode.loop", "unicode")).toBe("\u21BB\uFE0E");
 	expect(shim.iconFor("mode.plan", "nerd")).not.toBe(shim.iconFor("mode.normal", "nerd"));
 });
