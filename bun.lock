@@ -113,7 +113,7 @@
     },
     "packages/pix-core": {
       "name": "@xynogen/pix-core",
-      "version": "0.8.11",
+      "version": "0.9.0",
       "dependencies": {
         "@xynogen/pix-ask": "^0.4.5",
         "@xynogen/pix-bash": "^0.2.20",

@@ -24,6 +24,7 @@ import registerCompaction from "./compaction.ts";
 import deferNonCoreTools from "./defer-tools.ts";
 import { isMemberDisabled } from "./extensions-lib.ts";
 import { registerExtensionsPanel } from "./extensions-panel.ts";
+import registerLoop from "./loop.ts";
 import registerPlanMode from "./plan-mode.ts";
 
 type PixExtension = (pi: ExtensionAPI) => void | Promise<void>;
@@ -72,6 +73,7 @@ const MEMBERS: readonly (PixExtension | string)[] = [
 	// /plan: plan manager modal. Plan mode (read + bash + write to .pi/plans) turns on
 	// for new/edit. Tab in an empty prompt, or ctrl+alt+p, toggles it.
 	registerPlanMode,
+	registerLoop,
 ];
 
 /** pix.json `extensions.disabled`; empty until pix-runtime has loaded the config. */
