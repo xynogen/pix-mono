@@ -10,9 +10,14 @@ function fixture() {
 	const ctx = {
 		isIdle: () => true,
 		ui: {
-			setWidget: (_id: string, lines?: string[], options?: { placement?: string }) => {
-				assert.equal(options?.placement, "belowEditor");
-				statuses.push(lines?.[0]);
+			setWidget: (
+				_id: string,
+				content?: (tui: unknown, theme: unknown) => { render(width: number): string[] },
+				options?: { placement?: string },
+			) => {
+				assert.equal(options?.placement, "aboveEditor");
+				const theme = { fg: (_role: string, text: string) => text, bold: (text: string) => text };
+				statuses.push(content?.({}, theme).render(80).at(-1)?.split("│ ")[1]?.trim());
 			},
 		},
 	};
@@ -74,21 +79,16 @@ test("/loop is opt-in, caps continuations and records the changes and last check
 	assert.equal(f.boundary(), undefined);
 	await f.start("Fix parser");
 	for (const type of ["pix-loop-task", "pix-loop"]) {
-		const row = f.renderers
-			.get(type)?.(
-				// SAFETY: The renderer reads only content; theme.fg is the only theme method used.
-				{ content: "Fix parser" } as Parameters<
-					typeof f.renderers extends Map<string, infer R> ? R : never
-				>[0],
-				{ expanded: false, outputPad: 0 } as Parameters<
-					typeof f.renderers extends Map<string, infer R> ? R : never
-				>[1],
-				{ fg: (_role: string, text: string) => text } as Parameters<
-					typeof f.renderers extends Map<string, infer R> ? R : never
-				>[2],
-			)
-			?.render(40);
-		assert.match(row?.join("\n") ?? "", /^\s*\S+ Loop\s*\n\s*Fix parser/);
+		const render = f.renderers.get(type);
+		// SAFETY: The renderer reads only content; fg and bold are the only theme methods used.
+		type Args = Parameters<NonNullable<typeof render>>;
+		const row = render?.(
+			{ content: "Fix parser\nnow" } as Args[0],
+			{ expanded: false, outputPad: 0 } as Args[1],
+			{ fg: (_role: string, text: string) => text, bold: (text: string) => text } as Args[2],
+		)?.render(40);
+		assert.equal(row?.length, 1);
+		assert.match(row?.[0] ?? "", /^\S+\s+loop Fix parser now/);
 	}
 	f.emit("tool_result", { toolName: "edit", input: { path: "parser.ts" }, isError: false });
 	for (const [index, output] of ["first", "second"].entries()) {
@@ -99,9 +99,9 @@ test("/loop is opt-in, caps continuations and records the changes and last check
 	assert.equal(f.boundary(), undefined);
 	f.emit("agent_settled");
 	assert.deepEqual(f.statuses, [
-		"/loop: Up to 2 extra attempts if a test/build fails",
-		"/loop 1/2: Test failed; continuing automatically",
-		"/loop 2/2: Test failed; continuing automatically",
+		"running · up to 2 continuations if a test/build fails",
+		"1/2 · test failed · continuing",
+		"2/2 · test failed · continuing",
 		undefined,
 	]);
 	assert.deepEqual(f.summaries, [

@@ -1,10 +1,13 @@
 import { stripVTControlCharacters } from "node:util";
 import { cardMarkdown, commandCard } from "@xynogen/pix-pretty/command-card";
+import { rule } from "@xynogen/pix-pretty/frame";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
+import { clickToggle, padIcon, widgetTitle } from "@xynogen/pix-pretty/render-row";
 import { getTextContent } from "@xynogen/pix-pretty/result";
-import { Text } from "@xynogen/pix-pretty/tui";
+import { fadeLine, fadePaint } from "@xynogen/pix-pretty/text";
+import { Text, type Theme } from "@xynogen/pix-pretty/tui";
 import { createHash } from "@xynogen/pix-runtime/crypto";
-import type { ExtensionAPI, ToolResultEvent } from "@xynogen/pix-runtime/host";
+import type { ExtensionAPI, ExtensionContext, ToolResultEvent } from "@xynogen/pix-runtime/host";
 
 const ID = "pix-loop";
 const TASK = "pix-loop-task";
@@ -75,12 +78,50 @@ type Summary = {
 	stop?: string;
 };
 
+function setLoopWidget(ui: ExtensionContext["ui"], status: string | undefined): void {
+	ui.setWidget(
+		ID,
+		status === undefined
+			? undefined
+			: (_tui, theme: Theme) => ({
+					render: (width: number) =>
+						width < 1
+							? []
+							: [
+									rule(width, (glyphs) => theme.fg("borderMuted", glyphs)),
+									fadeLine(
+										widgetTitle(theme, icon("mode.loop"), "Loop") + theme.fg("dim", status),
+										width,
+										fadePaint(theme),
+									),
+								],
+					invalidate() {},
+				}),
+		{ placement: "aboveEditor" },
+	);
+}
+
 export default function registerLoop(pi: ExtensionAPI): void {
 	let loop: Loop | undefined;
+	// One straight row like bash/agent rows; click or expand shows the full message.
 	for (const type of [TASK, ID])
-		pi.registerMessageRenderer(type, (message, _options, theme) => {
+		pi.registerMessageRenderer(type, (message, { expanded }, theme) => {
 			const text = typeof message.content === "string" ? message.content : "";
-			return new Text(`${theme.fg("accent", `${icon("mode.loop")} Loop`)}\n${text}`, 1, 0);
+			const head = `${theme.fg("accent", padIcon(icon("mode.loop")))} ${theme.fg("toolTitle", theme.bold("loop"))}`;
+			return clickToggle(expanded, (open) =>
+				open
+					? new Text(`${head}\n${theme.fg("dim", text)}`, 0, 0)
+					: {
+							render: (width: number) => [
+								fadeLine(
+									`${head} ${theme.fg("dim", text.replace(/\s+/g, " "))}`,
+									width,
+									fadePaint(theme),
+								),
+							],
+							invalidate() {},
+						},
+			);
 		});
 	pi.registerEntryRenderer<Summary>(ID, ({ data }, _options, theme) => {
 		if (!data) return;
@@ -129,9 +170,7 @@ export default function registerLoop(pi: ExtensionAPI): void {
 	pi.on("before_agent_start", (event, ctx) => {
 		if (event.messageType !== "custom" || event.message.customType !== TASK) return;
 		loop = { passes: 0, files: new Set(), freshCheck: false, priorFailures: new Set() };
-		ctx.ui.setWidget(ID, [`/loop: Up to ${LIMIT} extra attempts if a test/build fails`], {
-			placement: "belowEditor",
-		});
+		setLoopWidget(ctx.ui, `running · up to ${LIMIT} continuations if a test/build fails`);
 		return {
 			message: {
 				customType: ID,
@@ -177,12 +216,9 @@ export default function registerLoop(pi: ExtensionAPI): void {
 		loop.priorFailures.add(check.fingerprint);
 		loop.freshCheck = false;
 		loop.passes++;
-		ctx.ui.setWidget(
-			ID,
-			[`/loop ${loop.passes}/${LIMIT}: ${check.kind} failed; continuing automatically`],
-			{
-				placement: "belowEditor",
-			},
+		setLoopWidget(
+			ctx.ui,
+			`${loop.passes}/${LIMIT} · ${check.kind.toLowerCase()} failed · continuing`,
 		);
 		return {
 			entries: [
@@ -201,7 +237,7 @@ export default function registerLoop(pi: ExtensionAPI): void {
 		if (!loop) return;
 		const { passes, files, check, stop } = loop;
 		loop = undefined;
-		ctx.ui.setWidget(ID, undefined, { placement: "belowEditor" });
+		setLoopWidget(ctx.ui, undefined);
 		pi.appendEntry<Summary>(ID, {
 			passes,
 			files: [...files],
@@ -210,7 +246,7 @@ export default function registerLoop(pi: ExtensionAPI): void {
 		});
 	});
 	pi.on("session_start", (_event, ctx) => {
-		if (loop) ctx.ui.setWidget(ID, undefined, { placement: "belowEditor" });
+		if (loop) setLoopWidget(ctx.ui, undefined);
 		loop = undefined;
 	});
 }
