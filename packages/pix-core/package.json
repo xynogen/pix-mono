@@ -42,7 +42,7 @@
 		"access": "public"
 	},
 	"dependencies": {
-		"@xynogen/pix-runtime": "^0.25.0",
+		"@xynogen/pix-runtime": "^0.26.0",
 		"@xynogen/pix-data": "^0.6.3",
 		"@xynogen/pix-pretty": "^3.6.0",
 		"@xynogen/pix-welcome": "^0.2.21",

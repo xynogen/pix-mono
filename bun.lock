@@ -135,7 +135,7 @@
         "@xynogen/pix-pretty": "^3.6.0",
         "@xynogen/pix-prompts": "^0.6.5",
         "@xynogen/pix-read": "^0.4.16",
-        "@xynogen/pix-runtime": "^0.25.0",
+        "@xynogen/pix-runtime": "^0.26.0",
         "@xynogen/pix-skills": "^0.12.1",
         "@xynogen/pix-subagent": "^0.11.3",
         "@xynogen/pix-todo": "^0.5.0",
@@ -392,7 +392,7 @@
       "dependencies": {
         "@xynogen/pix-data": "^0.6.1",
         "@xynogen/pix-pretty": "^3.0.2",
-        "@xynogen/pix-runtime": "^0.22.2",
+        "@xynogen/pix-runtime": "^0.26.0",
       },
       "peerDependencies": {
         "@earendil-works/pi-coding-agent": "*",
@@ -416,7 +416,7 @@
       "version": "3.6.0",
       "dependencies": {
         "@ff-labs/fff-node": "^0.10.6",
-        "@xynogen/pix-runtime": "^0.23.0",
+        "@xynogen/pix-runtime": "^0.26.0",
         "chalk": "^4.1.2",
         "cli-highlight": "^2.1.11",
         "diff": "^8.0.3",
@@ -476,7 +476,7 @@
     },
     "packages/pix-runtime": {
       "name": "@xynogen/pix-runtime",
-      "version": "0.25.0",
+      "version": "0.26.0",
       "dependencies": {
         "@ast-grep/lang-bash": "0.0.8",
         "@ast-grep/napi": "^0.45.0",
@@ -1436,11 +1436,13 @@
 
     "@xynogen/pix-mcp/@xynogen/pix-runtime": ["@xynogen/pix-runtime@0.23.0", "", { "dependencies": { "systeminformation": "5.33.19", "xxhash-wasm": "1.1.0" }, "peerDependencies": { "@ast-grep/napi": "^0.45.0", "@earendil-works/pi-ai": "*", "@earendil-works/pi-coding-agent": "*", "@earendil-works/pi-tui": "*", "typebox": "*" }, "optionalPeers": ["@ast-grep/napi"] }, "sha512-AXKtK+/vd9rq1u+cIGIUrRW0Z2sdlp/cmgj4d0XRhfynIxE0osmZDN9h9GVCYmGLnu70jFc0kAsMpozUvSyiOg=="],
 
-    "@xynogen/pix-pretty/@xynogen/pix-runtime": ["@xynogen/pix-runtime@0.23.0", "", { "dependencies": { "systeminformation": "5.33.19", "xxhash-wasm": "1.1.0" }, "peerDependencies": { "@ast-grep/napi": "^0.45.0", "@earendil-works/pi-ai": "*", "@earendil-works/pi-coding-agent": "*", "@earendil-works/pi-tui": "*", "typebox": "*" }, "optionalPeers": ["@ast-grep/napi"] }, "sha512-AXKtK+/vd9rq1u+cIGIUrRW0Z2sdlp/cmgj4d0XRhfynIxE0osmZDN9h9GVCYmGLnu70jFc0kAsMpozUvSyiOg=="],
+    "@xynogen/pix-optimizer/@xynogen/pix-runtime": ["@xynogen/pix-runtime@workspace:packages/pix-runtime"],
 
-    "@xynogen/pix-ssh/@xynogen/pix-runtime": ["@xynogen/pix-runtime@workspace:packages/pix-runtime"],
+    "@xynogen/pix-pretty/@xynogen/pix-runtime": ["@xynogen/pix-runtime@workspace:packages/pix-runtime"],
 
-    "@xynogen/pix-sudo/@xynogen/pix-runtime": ["@xynogen/pix-runtime@workspace:packages/pix-runtime"],
+    "@xynogen/pix-ssh/@xynogen/pix-runtime": ["@xynogen/pix-runtime@0.25.0", "", { "dependencies": { "@ast-grep/lang-bash": "0.0.8", "@ast-grep/napi": "^0.45.0", "systeminformation": "5.33.19", "xxhash-wasm": "1.1.0" }, "peerDependencies": { "@earendil-works/pi-ai": "*", "@earendil-works/pi-coding-agent": "*", "@earendil-works/pi-tui": "*", "typebox": "*" } }, "sha512-Qn8oa0AZWYNgBJZNCHODI9CbF0NIhr/ax4cWFlAvstjweHGOV4CUjbHuvS0kOWu9j8vkWTcQ1s83+0jkRP5CKw=="],
+
+    "@xynogen/pix-sudo/@xynogen/pix-runtime": ["@xynogen/pix-runtime@0.25.0", "", { "dependencies": { "@ast-grep/lang-bash": "0.0.8", "@ast-grep/napi": "^0.45.0", "systeminformation": "5.33.19", "xxhash-wasm": "1.1.0" }, "peerDependencies": { "@earendil-works/pi-ai": "*", "@earendil-works/pi-coding-agent": "*", "@earendil-works/pi-tui": "*", "typebox": "*" } }, "sha512-Qn8oa0AZWYNgBJZNCHODI9CbF0NIhr/ax4cWFlAvstjweHGOV4CUjbHuvS0kOWu9j8vkWTcQ1s83+0jkRP5CKw=="],
 
     "@xynogen/pix-toolbox/@xynogen/pix-runtime": ["@xynogen/pix-runtime@0.23.0", "", { "dependencies": { "systeminformation": "5.33.19", "xxhash-wasm": "1.1.0" }, "peerDependencies": { "@ast-grep/napi": "^0.45.0", "@earendil-works/pi-ai": "*", "@earendil-works/pi-coding-agent": "*", "@earendil-works/pi-tui": "*", "typebox": "*" }, "optionalPeers": ["@ast-grep/napi"] }, "sha512-AXKtK+/vd9rq1u+cIGIUrRW0Z2sdlp/cmgj4d0XRhfynIxE0osmZDN9h9GVCYmGLnu70jFc0kAsMpozUvSyiOg=="],
 
