@@ -55,7 +55,8 @@ describe("proxy discovery", () => {
 		expect(result.details).toMatchObject({ error: "invalid_pattern" });
 	});
 
-	it("rejects catastrophic-backtracking regex queries", () => {
+	// The first recheck analysis cold-starts its engine; under a loaded full suite that passed 5 s.
+	it("rejects catastrophic-backtracking regex queries", { timeout: 30_000 }, () => {
 		const result = executeSearch(createState(), "(a+)+$", true);
 
 		expect(result.details).toMatchObject({ error: "unsafe_pattern", safetyStatus: "vulnerable" });

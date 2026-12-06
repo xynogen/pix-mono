@@ -17,7 +17,8 @@ const file = join(dir, "app.conf");
 writeFileSync(file, "port = 80\nhost = a\nmode = dev\n");
 process.on("exit", () => rmSync(dir, { recursive: true, force: true }));
 
-describe("privilegedFile", () => {
+// Windows usually has no POSIX sh; these scripts only run where it exists.
+describe.skipIf(Bun.which("sh") === null)("privilegedFile", () => {
 	it("reads with hash anchors, then applies a hashline edit", async () => {
 		const read = await privilegedFile("read", file, {}, sh);
 		const line = read.split("\n").find((row) => row.includes("host = a"));

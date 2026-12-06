@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -29,6 +30,9 @@ const canSymlink = (() => {
 		rmSync(dir, { recursive: true, force: true });
 	}
 })();
+
+// A missing or broken python3 (e.g. the Windows Store stub, exit 49) cannot run the gate tests.
+const hasPython = spawnSync("python3", ["-c", ""]).status === 0;
 
 function fixture(opts: { approved?: boolean; hasUI?: boolean; mode?: "afk" | "nuclear" } = {}) {
 	const root = mkdtempSync(join(tempDir(), "pix-python-audit-"));
@@ -73,7 +77,7 @@ function fixture(opts: { approved?: boolean; hasUI?: boolean; mode?: "afk" | "nu
 	};
 }
 
-describe("runtime Python path gate", () => {
+describe.skipIf(!hasPython)("runtime Python path gate", () => {
 	test.skipIf(!canSymlink)(
 		"symlink plus parent traversal checks the actual resolved path",
 		async () => {
