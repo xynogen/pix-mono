@@ -1,10 +1,11 @@
 /**
  * pix-optimizer — token-optimization suite for Pi Coding Agent.
  *
- * Three tools, combined into one extension + one command:
+ * Four tools, combined into one extension + one command:
  *   - caveman:  terse-output system prompt
  *   - rtk:      prefixes shell commands with `rtk` + injects RTK prompt
  *   - ponytail: lazy-senior-dev system prompt (minimal code, YAGNI)
+ *   - ste:      ASD-STE100 Simplified Technical English system prompt
  *
  * They share ONE status-bar cell (all three icons always shown — dimmed when
  * off, accented when on; icon style is nerd/unicode/ascii, set via /optimizer)
@@ -19,6 +20,7 @@ import { registerOptCommand } from "./opt.ts";
 import { ponytail } from "./ponytail.ts";
 import { rtk } from "./rtk.ts";
 import { type OptimizerHandle, OptimizerStatus, type OptimizerTool } from "./status.ts";
+import { ste } from "./ste.ts";
 import { filterModelWarnings } from "./tool-result-filter.ts";
 
 export default function optimizer(pi: ExtensionAPI) {
@@ -35,6 +37,7 @@ function register(pi: ExtensionAPI) {
 		caveman: caveman(pi, status),
 		rtk: rtk(pi, status),
 		ponytail: ponytail(pi, status),
+		ste: ste(pi, status),
 	};
 
 	registerOptCommand(pi, handles, status);

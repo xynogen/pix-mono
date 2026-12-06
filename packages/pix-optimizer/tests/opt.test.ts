@@ -15,6 +15,7 @@ function fakeHandles(): Record<OptimizerTool, OptimizerHandle> {
 		caveman: mk("caveman", "full", ["off", "lite", "full", "ultra", "micro"]),
 		rtk: mk("rtk", "on", ["off", "on"]),
 		ponytail: mk("ponytail", "off", ["off", "lite", "full", "ultra"]),
+		ste: mk("ste", "lite", ["off", "lite", "full", "ultra"]),
 	};
 }
 
@@ -50,6 +51,7 @@ describe("buildOptHelp", () => {
 		expect(help).toContain("rtk: on");
 		expect(help).not.toContain("toon");
 		expect(help).toContain("ponytail: off");
+		expect(help).toContain("ste: lite");
 		expect(help).toContain("caveman help");
 	});
 });

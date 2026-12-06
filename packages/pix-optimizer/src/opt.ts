@@ -29,7 +29,7 @@ import type { OptimizerHandle, OptimizerStatus, OptimizerTool } from "./status.t
 import { toolIcon } from "./status.ts";
 
 /** Fixed render order — matches the status-bar cell. */
-const TOOL_ORDER: readonly OptimizerTool[] = ["caveman", "rtk", "ponytail"];
+const TOOL_ORDER: readonly OptimizerTool[] = ["caveman", "rtk", "ponytail", "ste"];
 
 /** Strip the leading "name [args] — " prefix from a handle's help string. */
 function helpSummary(help: string): string {

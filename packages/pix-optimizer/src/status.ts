@@ -34,7 +34,7 @@ export interface OptimizerHandle {
 export const STATUS_KEY = "pix-optimizer";
 
 /** Tools that participate in the shared indicator, in render order. */
-export type OptimizerTool = "caveman" | "rtk" | "ponytail";
+export type OptimizerTool = "caveman" | "rtk" | "ponytail" | "ste";
 
 /**
  * Icons come from the shared pix-pretty catalog and follow the ONE global icon
@@ -46,6 +46,7 @@ const TOOL_ICON_KEY: Record<OptimizerTool, IconKey> = {
 	caveman: "opt.caveman",
 	rtk: "opt.rtk",
 	ponytail: "opt.ponytail",
+	ste: "opt.ste",
 };
 
 /** Current glyph for a tool, resolved against the active global icon mode. */
@@ -54,7 +55,7 @@ export function toolIcon(tool: OptimizerTool): string {
 }
 
 /** Fixed left-to-right order of icons in the cell. */
-const TOOL_ORDER: readonly OptimizerTool[] = ["caveman", "rtk", "ponytail"];
+const TOOL_ORDER: readonly OptimizerTool[] = ["caveman", "rtk", "ponytail", "ste"];
 
 /** Theme color for enabled icons. */
 const ENABLED_COLOR: ThemeColor = "accent";

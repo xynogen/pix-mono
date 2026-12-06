@@ -413,6 +413,7 @@ describe("migration", () => {
 			caveman: "off",
 			rtk: "on",
 			ponytail: "off",
+			ste: "off",
 		});
 	});
 

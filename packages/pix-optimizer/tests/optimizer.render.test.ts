@@ -35,6 +35,7 @@ test("actual optimizer overlay and pushed status without RTK initialization", as
 			["caveman", ["off", "lite", "full", "ultra", "micro"], "terse output"],
 			["rtk", ["off", "on"], "prefix shell commands with rtk (token-optimized)"],
 			["ponytail", ["off", "lite", "full", "ultra"], "lazy senior dev (minimal code)"],
+			["ste", ["off", "lite", "full", "ultra"], "ASD-STE100 Simplified Technical English"],
 		].map(([name, values, help]) => {
 			let current = "off";
 			return [

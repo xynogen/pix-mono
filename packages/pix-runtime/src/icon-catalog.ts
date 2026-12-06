@@ -113,8 +113,8 @@ const CATALOG = {
 	// ── optimizer suite (pix-optimizer) ───────────────────────────────────
 	"opt.caveman": { nerd: "\u{F0710}", unicode: `\u2664${VS}`, ascii: "Cv" },
 	"opt.rtk": { nerd: "\u{F04E5}", unicode: `\u2661${VS}`, ascii: "Rk" },
-	"opt.toon": { nerd: "\u{F05C0}", unicode: `\u2662${VS}`, ascii: "Tn" },
 	"opt.ponytail": { nerd: "\u{F0190}", unicode: `\u2667${VS}`, ascii: "Pt" },
+	"opt.ste": { nerd: "\u{F05C0}", unicode: `\u2662${VS}`, ascii: "St" },
 	"opt.title": { nerd: "\u{F0DAB}", unicode: `\u25C8${VS}`, ascii: "*" },
 
 	// ── subagent widget (pix-subagent) ────────────────────────────────────

@@ -30,7 +30,7 @@ const LEGACY_DIFF_COLOR_KEYS = [
 	"fgDel",
 ] as const;
 
-const OPTIMIZER_KEYS = ["caveman", "rtk", "ponytail"] as const;
+const OPTIMIZER_KEYS = ["caveman", "rtk", "ponytail", "ste"] as const;
 
 export interface MigrationResult {
 	document: RawDocument;

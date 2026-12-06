@@ -70,6 +70,7 @@ async function openOverlay(): Promise<Driver> {
 		caveman: mk("caveman", "off", ["off", "lite", "full", "ultra", "micro"]),
 		rtk: mk("rtk", "off", ["off", "on"]),
 		ponytail: mk("ponytail", "off", ["off", "lite", "full", "ultra"]),
+		ste: mk("ste", "off", ["off", "lite", "full", "ultra"]),
 	};
 
 	let overlay: Overlay | undefined;
@@ -142,9 +143,7 @@ async function openOverlay(): Promise<Driver> {
 		feed: (data) => comp.handleInput(data),
 		selectedRow: () => {
 			// The selected row is the one rendered with the "→" cursor.
-			const rows = comp
-				.render(96)
-				.filter((l) => l.includes("caveman") || l.includes("rtk") || l.includes("ponytail"));
+			const rows = comp.render(96).filter((l) => /caveman|rtk|ponytail|ste\b/.test(l));
 			return rows.findIndex((l) => l.includes("→"));
 		},
 		closed: () => closed,
@@ -167,7 +166,7 @@ for (const enc of ENCODINGS) {
 		it("up arrow wraps from first row to last", async () => {
 			const d = await openOverlay();
 			d.feed(KEYS.up[enc]);
-			expect(d.selectedRow()).toBe(2);
+			expect(d.selectedRow()).toBe(3);
 		});
 
 		it("vim j/k move selection", async () => {

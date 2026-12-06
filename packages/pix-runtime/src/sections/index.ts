@@ -13,6 +13,7 @@ export {
 	type OptimizerConfig,
 	optimizerSection,
 	type PonytailLevel,
+	type SteLevel,
 	type Toggle,
 } from "./optimizer.ts";
 export {
