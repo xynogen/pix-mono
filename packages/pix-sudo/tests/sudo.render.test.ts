@@ -255,3 +255,29 @@ test("root file actions are exposed in the schema and render their operation", (
 		.render(80);
 	expect(rows?.join("\n")).toContain("edit /etc/hosts");
 });
+
+test("root file read draws a numbered file body, not command output", async () => {
+	const tool = host();
+	let invalidated!: () => void;
+	const ready = new Promise<void>((resolve) => {
+		invalidated = resolve;
+	});
+	const ctx = makeRenderCtx({ expanded: true, invalidate: invalidated });
+	const result: ToolResultLike = {
+		content: [{ type: "text", text: "1#AAA|alpha\n2#BBB|beta" }],
+		details: {
+			_type: "sudoResult",
+			command: "read /etc/x",
+			outcome: "success",
+			view: { action: "read", path: "/etc/x", content: "alpha\nbeta", offset: 1, lineCount: 2 },
+		},
+	};
+	const first = tool.renderResult?.(result, { isPartial: false }, theme, ctx);
+	await ready;
+	const rows = tool.renderResult?.(result, { isPartial: false }, theme, ctx)?.render(80) ?? [];
+	const out = rows.join("\n");
+	expect(out).toContain("alpha");
+	expect(out).toContain("beta");
+	expect(out).not.toContain("exit 0");
+	expect(first).toBeDefined();
+});

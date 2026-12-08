@@ -3,14 +3,14 @@
 import { formatCallTargets } from "@xynogen/pix-pretty/batch";
 import { MAX_PREVIEW_LINES } from "@xynogen/pix-pretty/config";
 import type { ToolContext } from "@xynogen/pix-pretty/context";
-import { bodyText, fadeRulePaint, ruleFrame } from "@xynogen/pix-pretty/frame";
+import { SYNTAX_ROLES } from "@xynogen/pix-pretty/file-view";
+import { bodyText } from "@xynogen/pix-pretty/frame";
 import { fileIcon } from "@xynogen/pix-pretty/icons";
 import { dotJoin, renderDimPreview, renderToolError } from "@xynogen/pix-pretty/render-row";
 import { renderFileContent } from "@xynogen/pix-pretty/renderers";
 import { humanSize } from "@xynogen/pix-pretty/text";
 import type { RenderContextLike, TextComponentLike, ThemeLike } from "@xynogen/pix-pretty/types";
 import { fillToolBackground } from "@xynogen/pix-pretty/utils";
-import { createHash } from "@xynogen/pix-runtime/crypto";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 
 export type ReadFileDetails = {
@@ -32,19 +32,6 @@ export type ReadErrorDetails = { _type: "readError"; filePath: string; message: 
 export type ReadItem = ReadFileDetails | ReadImageDetails | ReadErrorDetails;
 export type ReadBatchDetails = { _type: "readBatch"; items: ReadItem[]; index: string };
 type ReadDetails = ReadItem | ReadBatchDetails;
-
-/** Theme roles the highlighted body depends on; a change re-renders the cached body. */
-const SYNTAX_ROLES = [
-	"syntaxKeyword",
-	"syntaxFunction",
-	"syntaxVariable",
-	"syntaxString",
-	"syntaxNumber",
-	"syntaxType",
-	"syntaxOperator",
-	"syntaxPunctuation",
-	"syntaxComment",
-] as const;
 
 const imageMeta = (d: ReadImageDetails) =>
 	dotJoin([d.mimeType ?? "image", humanSize(Math.ceil((d.data.length * 3) / 4))]);
@@ -139,54 +126,4 @@ export function renderImage(d: ReadImageDetails, text: TextComponentLike, theme:
 			bodyText(`${fileIcon(d.filePath, theme)}${theme.fg("dim", imageMeta(d))}`, theme),
 		),
 	);
-}
-
-/** File body: highlighted lines in a status-ruled frame (async, cached in state). */
-export function renderFile(
-	d: ReadFileDetails,
-	text: TextComponentLike,
-	theme: ThemeLike,
-	renderCtx: RenderContextLike,
-	isPartial: boolean,
-): void {
-	const themeKey = ["muted", "success", ...SYNTAX_ROLES]
-		.map((role) => theme.fg(role, "sample"))
-		.join("|");
-	const contentKey = createHash("sha256").update(d.content).digest("hex");
-	const key = JSON.stringify([
-		d.filePath,
-		d.offset,
-		d.lineCount,
-		process.stdout.columns ?? 80,
-		renderCtx.expanded,
-		isPartial,
-		themeKey,
-		contentKey,
-	]);
-	// One framed shape; rules follow status color. The line count lives in the
-	// collapsed row — no floating "N lines" header above the frame.
-	const paint = fadeRulePaint(theme, "success");
-	const frame = (rows: string[]) =>
-		fillToolBackground((isPartial ? rows : ruleFrame(rows, [], undefined, paint)).join("\n"));
-	const loading = frame([bodyText(theme.fg("muted", "reading…"), theme)]);
-	if (renderCtx.state._rk !== key) {
-		renderCtx.state._rk = key;
-		renderCtx.state._rt = loading;
-		renderFileContent(
-			d.content,
-			d.filePath,
-			d.offset,
-			renderCtx.expanded ? d.lineCount : MAX_PREVIEW_LINES,
-			theme,
-			// Expanded view wraps long lines so no source tail is hidden behind ›.
-			{ wrapLongLines: renderCtx.expanded, ctx: renderCtx },
-		)
-			.then((rendered: string) => {
-				if (renderCtx.state._rk !== key) return;
-				renderCtx.state._rt = frame(rendered.split("\n"));
-				renderCtx.invalidate();
-			})
-			.catch(() => {});
-	}
-	text.setText(renderCtx.state._rt ?? loading);
 }

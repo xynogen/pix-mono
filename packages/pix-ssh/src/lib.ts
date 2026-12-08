@@ -18,7 +18,13 @@ import type { UnattendedMode } from "@xynogen/pix-runtime";
 import { writeFileAtomicSync } from "@xynogen/pix-runtime/atomic-write";
 import { createHash } from "@xynogen/pix-runtime/crypto";
 import { runBinary } from "@xynogen/pix-runtime/exec";
-import { type EditInput, editText, readText, writeText } from "@xynogen/pix-runtime/files";
+import {
+	type EditInput,
+	editText,
+	type FileView,
+	readText,
+	writeText,
+} from "@xynogen/pix-runtime/files";
 import { globSync, mkdtempSync, readFileSync, rmSync, statSync } from "@xynogen/pix-runtime/fs";
 import { DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES } from "@xynogen/pix-runtime/host";
 import { expandHome, homeDir, tempDir } from "@xynogen/pix-runtime/paths";
@@ -53,6 +59,8 @@ export interface SshResult {
 	stdout: string;
 	stderr: string;
 	code: number;
+	/** Set by file actions: what the result card draws. */
+	view?: FileView;
 }
 
 export type TransferDirection = "upload" | "download";
@@ -691,11 +699,23 @@ export async function runFile(
 					code: 0,
 					stderr: "",
 					stdout: [data.modelContent, data.notice].filter(Boolean).join("\n\n"),
+					view: {
+						action,
+						path: input.path,
+						content: data.content,
+						offset: data.offset,
+						lineCount: data.lineCount,
+					},
 				};
 			}
 			if (action === "write") {
 				await writeText(input.path, input.content!, files, opts.signal, key);
-				return { code: 0, stderr: "", stdout: `Successfully wrote to ${input.path}` };
+				return {
+					code: 0,
+					stderr: "",
+					stdout: `Successfully wrote to ${input.path}`,
+					view: { action, path: input.path, content: input.content! },
+				};
 			}
 			const applied = await editText(
 				input.path,
@@ -708,6 +728,7 @@ export async function runFile(
 				code: 0,
 				stderr: "",
 				stdout: `Edited ${input.path}: ${applied.ops.length} operations.\nCurrent anchors:\n${applied.fresh}`,
+				view: { action, path: input.path, ops: applied.ops },
 			};
 		},
 	);

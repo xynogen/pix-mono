@@ -15,6 +15,15 @@ import { expandHome } from "./paths.ts";
 
 type EditOperation = { oldText: string; newText: string };
 export const DEFAULT_READ_LIMIT = 400;
+/** What a file action touched, kept beside its text so a result card can draw it. */
+export type FileView = {
+	action: "read" | "write" | "edit";
+	path: string;
+	content?: string;
+	offset?: number;
+	lineCount?: number;
+	ops?: Array<EditOperation & { editLine: number }>;
+};
 const checkAbort = (signal?: AbortSignal) => {
 	if (signal?.aborted) throw new Error("Operation aborted");
 };

@@ -45,7 +45,7 @@ import { editSchema } from "@xynogen/pix-runtime/files";
 import type { AgentToolUpdateCallback, EventBus, ExtensionAPI } from "@xynogen/pix-runtime/host";
 import { once } from "@xynogen/pix-runtime/once";
 import { truncateOutput } from "@xynogen/pix-runtime/output";
-import { privilegedFile } from "@xynogen/pix-runtime/privileged-files";
+import { privilegedFileView } from "@xynogen/pix-runtime/privileged-files";
 import { runToolExecution } from "@xynogen/pix-runtime/tool-execution";
 import { Type } from "typebox";
 import {
@@ -563,26 +563,23 @@ function runApproved(
 					offset: params.offset,
 					limit: params.limit,
 				};
-				const result = sudo
-					? {
-							code: 0,
-							stdout: await privilegedFile(
-								action as "read" | "write" | "edit",
-								input.path,
-								input,
-								(script, data) =>
-									runSsh(spec, script, {
-										controlPath,
-										loginPassword,
-										sudo: true,
-										sudoPassword: sudoPassword ?? "",
-										signal: sig,
-										input: data,
-									}),
-								sig,
-								`ssh:${host}:${input.path}`,
-							),
-						}
+				const result: SshResult = sudo
+					? await privilegedFileView(
+							action as "read" | "write" | "edit",
+							input.path,
+							input,
+							(script, data) =>
+								runSsh(spec, script, {
+									controlPath,
+									loginPassword,
+									sudo: true,
+									sudoPassword: sudoPassword ?? "",
+									signal: sig,
+									input: data,
+								}),
+							sig,
+							`ssh:${host}:${input.path}`,
+						).then(({ text, view }) => ({ code: 0, stderr: "", stdout: text, view }))
 					: await runFile(spec, action as "read" | "write" | "edit", input, {
 							controlPath,
 							loginPassword,
@@ -597,6 +594,7 @@ function runApproved(
 						...via,
 						lineCount: outputLineCount(result.stdout),
 						_render: result.stdout,
+						...(result.view ? { view: result.view } : {}),
 					}),
 				};
 			}

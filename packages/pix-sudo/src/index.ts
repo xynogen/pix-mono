@@ -35,7 +35,7 @@ import type { AgentToolUpdateCallback, EventBus, ExtensionAPI } from "@xynogen/p
 import { once } from "@xynogen/pix-runtime/once";
 import { truncateOutput } from "@xynogen/pix-runtime/output";
 import { currentPlatform } from "@xynogen/pix-runtime/platform";
-import { privilegedFile } from "@xynogen/pix-runtime/privileged-files";
+import { privilegedFileView } from "@xynogen/pix-runtime/privileged-files";
 import { runToolExecution } from "@xynogen/pix-runtime/tool-execution";
 import { Type } from "typebox";
 import {
@@ -219,6 +219,7 @@ function commandResult(params: SudoParams, result: SudoResult): SudoToolResult {
 			truncated,
 			...(result.code === 0 ? {} : { errorKind: "exit-code" as const }),
 			_render: rendered,
+			...(result.view ? { view: result.view } : {}),
 		}),
 		isError: result.code !== 0,
 	};
@@ -319,14 +320,14 @@ async function runSudo(
 	};
 	const result =
 		params.action && params.action !== "command"
-			? await privilegedFile(
+			? await privilegedFileView(
 					params.action,
 					params.path!,
 					params,
 					run,
 					signal,
 					`sudo:${params.path}`,
-				).then((stdout) => ({ stdout, stderr: "", code: 0 }))
+				).then(({ text, view }) => ({ stdout: text, stderr: "", code: 0, view }))
 			: await run(command);
 	// A password sudo rejects is dropped, so the next call prompts; an accepted one is renewed.
 	if (rejected) session.password = "";

@@ -11,12 +11,15 @@
 import type { AgentToolUpdateCallback, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { type CollapseState, tickCollapse } from "@xynogen/pix-runtime/collapse";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
+import type { FileView } from "@xynogen/pix-runtime/files";
 import { resolveBaseBackground } from "./ansi.ts";
 import { collapsedCommandRow, commandPreview } from "./command-preview.ts";
+import { fileViewSummary, renderFileView } from "./file-view.ts";
 import { bodyLine, bodyText, frameToolResult, outputBodyRows, reuseText } from "./frame.ts";
 import {
 	dotJoin,
 	hideCollapsedToolCall,
+	renderCollapsed,
 	renderRow,
 	renderTitle,
 	renderToolError,
@@ -266,6 +269,8 @@ export interface GatedCommandDetails {
 	truncated?: boolean;
 	errorKind?: string;
 	_render?: string;
+	/** A file action's content or edits: drawn like read/write/edit instead of as command output. */
+	view?: FileView;
 }
 
 export type GatedCancellationKind = "denied" | "timeout" | "missing-password" | "aborted";
@@ -336,6 +341,7 @@ export function renderGatedCommandResult(
 	const status = details.outcome === "success" ? "success" : "error";
 	const running = details.outcome === "awaiting-approval" || details.outcome === "running";
 
+	const { view } = details;
 	if (
 		!isPartial &&
 		!running &&
@@ -346,6 +352,18 @@ export function renderGatedCommandResult(
 			renderCtx.expanded,
 		)
 	) {
+		if (view && details.outcome === "success") {
+			text.setText(
+				renderCollapsed(
+					theme,
+					opts.name,
+					view.path,
+					dotJoin([view.action, fileViewSummary(view)]),
+					status,
+				),
+			);
+			return text;
+		}
 		return collapsedCommandRow(
 			renderRow(theme, opts.name, opts.target, opts.meta, status).trimEnd(),
 			safeOneLine(details.command),
@@ -368,6 +386,11 @@ export function renderGatedCommandResult(
 				: fillToolBackground(bodyText(theme.fg("warning", diagnostic), theme)),
 		);
 		return isPartial ? text : completed(true);
+	}
+
+	if (view) {
+		const framed = renderFileView(view, text, theme, renderCtx, isPartial);
+		return framed === "framed" || isPartial ? text : completed(false);
 	}
 
 	const code = typeof details.exitCode === "number" ? details.exitCode : null;

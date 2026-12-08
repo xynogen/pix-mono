@@ -1,6 +1,6 @@
 {
 	"name": "@xynogen/pix-pretty",
-	"version": "3.6.1",
+	"version": "3.6.2",
 	"description": "Enhanced tool output rendering with syntax highlighting, file icons, tree views, diff rendering, and FFF search",
 	"type": "module",
 	"main": "src/index.ts",
@@ -27,6 +27,7 @@
 		"./utils": "./src/utils.ts",
 		"./result": "./src/result.ts",
 		"./frame": "./src/frame.ts",
+		"./file-view": "./src/file-view.ts",
 		"./render-row": "./src/render-row.ts",
 		"./text": "./src/text.ts",
 		"./widget-format": "./src/widget-format.ts",
@@ -78,7 +79,7 @@
 		"access": "public"
 	},
 	"dependencies": {
-		"@xynogen/pix-runtime": "^0.26.0",
+		"@xynogen/pix-runtime": "^0.26.1",
 		"chalk": "^4.1.2",
 		"cli-highlight": "^2.1.11",
 		"@ff-labs/fff-node": "^0.10.6",

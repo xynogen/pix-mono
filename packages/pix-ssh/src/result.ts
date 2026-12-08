@@ -3,6 +3,7 @@
 import type { OverlayResult } from "@xynogen/pix-pretty/gate-overlay";
 import { gatedCancellation } from "@xynogen/pix-pretty/shell-tool";
 import { normalizeLineEndings } from "@xynogen/pix-pretty/text";
+import type { FileView } from "@xynogen/pix-runtime/files";
 import type { AgentToolUpdateCallback } from "@xynogen/pix-runtime/host";
 
 export type SshOutcome =
@@ -41,6 +42,8 @@ export interface SshResultDetails {
 	/** Whether this call opened a new connection or reused a live master. */
 	connection?: "new" | "reused";
 	_render?: string;
+	/** Set by file actions: what the result card draws. */
+	view?: FileView;
 }
 
 export type SshDetailFields = Omit<

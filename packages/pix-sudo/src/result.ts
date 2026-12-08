@@ -3,6 +3,7 @@
 import type { OverlayResult } from "@xynogen/pix-pretty/gate-overlay";
 import { gatedCancellation } from "@xynogen/pix-pretty/shell-tool";
 import { normalizeLineEndings } from "@xynogen/pix-pretty/text";
+import type { FileView } from "@xynogen/pix-runtime/files";
 import type { AgentToolUpdateCallback } from "@xynogen/pix-runtime/host";
 
 export type SudoOutcome =
@@ -28,6 +29,8 @@ export interface SudoResultDetails {
 	cancellationKind?: SudoCancellationKind;
 	errorKind?: SudoErrorKind;
 	_render?: string;
+	/** Set by file actions: what the result card draws. */
+	view?: FileView;
 }
 
 export type SudoDetailFields = Omit<SudoResultDetails, "_type" | "command" | "reason">;

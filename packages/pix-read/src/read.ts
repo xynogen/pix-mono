@@ -10,6 +10,7 @@ import {
 	withOptionalStringArray,
 } from "@xynogen/pix-pretty/batch";
 import type { ToolContext } from "@xynogen/pix-pretty/context";
+import { renderFileBody } from "@xynogen/pix-pretty/file-view";
 import { bodyText } from "@xynogen/pix-pretty/frame";
 import { renderTitle } from "@xynogen/pix-pretty/render-row";
 import {
@@ -44,7 +45,6 @@ import {
 	type ReadImageDetails,
 	type ReadItem,
 	renderBatch,
-	renderFile,
 	renderImage,
 } from "./render.ts";
 
@@ -343,7 +343,7 @@ export function registerReadTool(
 					return undefined;
 				}
 				if (d?._type === "readFile" && d.content) {
-					renderFile(d, text, theme, renderCtx, isPartial);
+					renderFileBody(d, text, theme, renderCtx, isPartial);
 					return "framed";
 				}
 				const fallback = result.content?.[0];

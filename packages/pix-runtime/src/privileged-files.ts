@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { dirname } from "node:path";
 import type { EditOperations, WriteOperations } from "@earendil-works/pi-coding-agent";
-import { editText, readText, writeText } from "./files.ts";
+import { editText, type FileView, readText, writeText } from "./files.ts";
 import { initHashline } from "./hashline.ts";
 
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
@@ -13,14 +13,19 @@ export type PrivilegedRunner = (
 ) => Promise<{ code: number; stdout: string; stderr: string }>;
 
 /** Root file I/O for local sudo or remote SSH sudo. The caller owns approval and credentials. */
-export async function privilegedFile(
+export async function privilegedFile(...args: Parameters<typeof privilegedFileView>) {
+	return (await privilegedFileView(...args)).text;
+}
+
+/** Like `privilegedFile`, plus the structured view a result card renders. */
+export async function privilegedFileView(
 	action: "read" | "write" | "edit",
 	path: string,
 	input: { content?: string; offset?: number; limit?: number; edits?: unknown },
 	run: PrivilegedRunner,
 	signal?: AbortSignal,
 	key = path,
-): Promise<string> {
+): Promise<{ text: string; view: FileView }> {
 	if (!path || path.includes("\0"))
 		throw new Error("path must be a nonempty string without NUL bytes");
 	await initHashline();
@@ -48,7 +53,16 @@ export async function privilegedFile(
 		const bytes = await read();
 		if (!bytes) throw new Error("File not found");
 		const data = readText(bytes, input.offset, input.limit);
-		return [data.modelContent, data.notice].filter(Boolean).join("\n\n");
+		return {
+			text: [data.modelContent, data.notice].filter(Boolean).join("\n\n"),
+			view: {
+				action,
+				path,
+				content: data.content,
+				offset: data.offset,
+				lineCount: data.lineCount,
+			},
+		};
 	}
 	const files: EditOperations & WriteOperations = {
 		access: async () => {},
@@ -76,8 +90,14 @@ export async function privilegedFile(
 	};
 	if (action === "write") {
 		await writeText(path, input.content ?? "", files, signal, key);
-		return `Successfully wrote to ${path}`;
+		return {
+			text: `Successfully wrote to ${path}`,
+			view: { action, path, content: input.content ?? "" },
+		};
 	}
 	const applied = await editText(path, { path, edits: input.edits }, files, signal, key);
-	return `Edited ${path}: ${applied.ops.length} operations.\nCurrent anchors:\n${applied.fresh}`;
+	return {
+		text: `Edited ${path}: ${applied.ops.length} operations.\nCurrent anchors:\n${applied.fresh}`,
+		view: { action, path, ops: applied.ops },
+	};
 }
