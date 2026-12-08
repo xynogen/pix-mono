@@ -1,6 +1,6 @@
 {
 	"name": "@xynogen/pix-display",
-	"version": "0.10.0",
+	"version": "0.10.1",
 	"description": "Pi core extension — inline chips, thinking blocks, and framed code rendering",
 	"type": "module",
 	"main": "src/index.ts",
@@ -38,7 +38,7 @@
 		"access": "public"
 	},
 	"dependencies": {
-		"@xynogen/pix-pretty": "^3.5.0",
+		"@xynogen/pix-pretty": "^3.6.3",
 		"@xynogen/pix-runtime": "^0.24.0"
 	},
 	"devDependencies": {
