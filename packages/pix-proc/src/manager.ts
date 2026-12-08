@@ -18,7 +18,7 @@
 
 import { join } from "node:path";
 import xterm from "@xterm/headless";
-import { type ChildProcess, spawnShell } from "@xynogen/pix-runtime/exec";
+import { type ChildProcess, runBinarySync, spawnShell } from "@xynogen/pix-runtime/exec";
 import {
 	closeSync,
 	existsSync,
@@ -86,7 +86,13 @@ function safeGroupId(pgid: unknown): pgid is number {
 }
 
 function killGroup(pgid: number, signal: NodeJS.Signals): void {
-	if (safeGroupId(pgid)) silent(() => process.kill(-pgid, signal));
+	if (!safeGroupId(pgid)) return;
+	if (currentPlatform().os === "win32") {
+		// No process groups on Windows: kill the tree by pid.
+		silent(() => runBinarySync("taskkill", ["/pid", String(pgid), "/T", "/F"]));
+		return;
+	}
+	silent(() => process.kill(-pgid, signal));
 }
 
 /** Is a process group still alive? signal 0 tests existence without killing. */
@@ -198,7 +204,7 @@ export class ProcManager {
 		try {
 			child = spawnShell(command, {
 				cwd,
-				detached: true,
+				detached: currentPlatform().os !== "win32", // win32: detached opens a console and breaks the pipes
 				stdio: ["ignore", "pipe", "pipe"],
 			});
 		} catch (err) {
@@ -388,12 +394,12 @@ export class ProcManager {
 	checkCap(handle: string): void {
 		const live = this.procs.get(handle);
 		if (live?.meta.status !== "running") return;
-		if (!live.child && !pgidAlive(live.meta.pgid)) {
+		if (!live.child && !live.pty && !pgidAlive(live.meta.pgid)) {
 			live.meta.status = "exited";
 			silent(() => rmSync(this.pidPath(handle), { force: true }));
 			return;
 		}
-		if (!live.child) {
+		if (!live.child && !live.pty) {
 			try {
 				live.meta.capped = statSync(live.logPath).size >= this.logMaxBytes;
 			} catch {
@@ -650,6 +656,20 @@ const KEYS: Record<string, string> = {
 	end: "\x1b[F",
 	pageup: "\x1b[5~",
 	pagedown: "\x1b[6~",
+	insert: "\x1b[2~",
+	"s-tab": "\x1b[Z",
+	f1: "\x1bOP",
+	f2: "\x1bOQ",
+	f3: "\x1bOR",
+	f4: "\x1bOS",
+	f5: "\x1b[15~",
+	f6: "\x1b[17~",
+	f7: "\x1b[18~",
+	f8: "\x1b[19~",
+	f9: "\x1b[20~",
+	f10: "\x1b[21~",
+	f11: "\x1b[23~",
+	f12: "\x1b[24~",
 };
 
 /**
@@ -659,6 +679,20 @@ const KEYS: Record<string, string> = {
 export function keySequence(key: string): string | undefined {
 	const named = KEYS[key.toLowerCase()];
 	if (named) return named;
+	// Modified arrows/home/end (xterm): ESC [ 1 ; <mod> <letter>, mod = 1 + shift(1) + alt(2) + ctrl(4).
+	const arrow = /^((?:(?:c|ctrl|m|alt|s|shift)-)+)(up|down|right|left|home|end)$/i.exec(key);
+	if (arrow) {
+		const mods = (arrow[1] ?? "").toLowerCase().split("-");
+		const mod =
+			1 +
+			(mods.some((x) => x === "s" || x === "shift") ? 1 : 0) +
+			(mods.some((x) => x === "m" || x === "alt") ? 2 : 0) +
+			(mods.some((x) => x === "c" || x === "ctrl") ? 4 : 0);
+		const letter = { up: "A", down: "B", right: "C", left: "D", home: "H", end: "F" }[
+			arrow[2]?.toLowerCase() as string
+		];
+		return `\x1b[1;${mod}${letter}`;
+	}
 	const m = /^(c|ctrl|m|alt)((?:-s|-shift)?)-(.)$/i.exec(key);
 	if (!m) return undefined;
 	const ch = m[3] as string;
