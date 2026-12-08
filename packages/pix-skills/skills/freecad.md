@@ -27,6 +27,8 @@ Before modeling, answer: what does the part **do**, which **loads** act and wher
 
 ## Code rules and pitfalls
 
+- Versions: FreeCAD moved from SemVer (1.0, 1.1) to CalVer `YY.N` (26.3 is the first, released 2026-12; then 27.1, 27.2, 27.3; patches `YY.N.P`). Read the installed version with `App.Version()` before you rely on a version-specific claim, and say which version a check ran on.
+
 - Documented API only; check it exists (`hasattr`) instead of assuming a version. Import `PySide` (FreeCAD's shim), never `PySide2` or `PySide6`.
 - Set every property that matters; never rely on defaults. Units mm, Z up, print face at `z = 0`.
 - Select faces/edges by geometry and assert the count; never hard-code `Face6`/`Edge17` (indices change when upstream features change).
@@ -57,7 +59,7 @@ Before you write a helper, check FreeCAD first. If it exists, call it; wrap only
 
 How to check, in this order:
 1. Probe the installed FreeCAD in its own Python: `dir(module)` and `hasattr`, under the project's build runner. This is the truth for the version you build with.
-2. Read the `freecad-stubs` package (PyPI) offline for signatures and docstrings. Use it as a reference only; never add it as a dependency. It drifts from runtime: `ShapeFix` is in the stubs but not importable in 1.1.4, and `Draft`, `Arch` and `BOPTools` are importable but not in the stubs.
+2. Read the `freecad-stubs` package (PyPI) offline for signatures and docstrings. Use it as a reference only; never add it as a dependency. It drifts from runtime: `ShapeFix` is in the stubs but was not importable in 1.1.4 (recheck on your version), and `Draft`, `Arch` and `BOPTools` are importable but not in the stubs.
 3. Check the FreeCAD wiki or source only when 1 and 2 disagree.
 
 Never claim a function exists, or does not exist, from memory. Run it once on a small shape and check the result, because a name can exist and still behave differently from what you expect.
