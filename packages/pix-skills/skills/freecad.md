@@ -12,45 +12,66 @@ Before modeling, answer: what does the part **do**, which **loads** act and wher
 
 ## Before modeling
 
-1. Check the CAD app responds before claiming a build or render. After a timeout, check status before retrying.
-2. Keep the design in source code. Preserve touched user documents; close only your own untouched temp documents.
-3. Find the **production method** and material (FDM, resin, powder, CNC, sheet cutting, molding). Ask if unknown; do not assume FDM.
-4. Find the **standard system** (region, customer, metric or inch). Ask if unknown; default to ISO metric.
+1. Read the project's `AGENTS.md`, README and `mise.toml` first: layout, build command, and rules there override this skill.
+2. Pick the run path: the project's build task, or FreeCAD MCP `execute_file` on a saved script (`tool_search("freecad")`; check its status tool first). Use `execute_code` only for UI and view work, never to create or patch geometry. If the app does not answer, say so; do not retry blind.
+3. Keep the design in saved source files and run them; never leave the only copy in a live console. Preserve user documents you touched; close only your own temp documents.
+4. Find the **production method** and material (FDM, resin, powder, CNC, sheet, molding; sheet bends: radius ≥ thickness, use the fabricator's table) and the **standard system** (metric or inch). Ask if unknown; do not assume FDM; default to ISO metric.
 5. Find mating faces, bought-part envelopes, fastener direction, and orientation. Datasheet or caliper is truth; label assumptions.
 6. Research unclear joints, fits, and specs; cite the source. Never invent a tolerance or strength value.
 
 ## Standards
 
-One system per project; never mix on one drawing.
+- One system per project; never mix on one drawing.
+- DIN → ISO: 912 → 4762, 933 → 4017, 934 → 4032, 125 → 7089, 7991 → 10642. Some sizes differ (nut width across flats at M10, M12, M14, M22); model to the standard you buy.
+- Use standard bought parts and preferred sizes (drills, reamers, stock). Name the standard next to the value: `# ISO 4762 M4: head Ø7 x 4`.
 
-| Topic | ISO / EN | DIN (legacy) | ANSI / ASME |
-|---|---|---|---|
-| Fits | ISO 286 | DIN ISO 286 | ANSI B4.1 (inch), B4.2 (metric) |
-| General tolerance | ISO 2768 | DIN 7168 → ISO 2768 | title-block tolerances |
-| GD&T | ISO 1101 (GPS) | DIN EN ISO 1101 | ASME Y14.5 |
-| Threads | ISO 261/262 | DIN 13 | UNC/UNF, ASME B1.1 |
-| Drawings | ISO 128, first-angle | DIN ISO 128 | ASME Y14, third-angle |
+## Code rules and pitfalls
 
-- DIN → ISO: 912 → 4762, 933 → 4017, 934 → 4032, 125 → 7089, 7991 → 10642, 7 → 2338. Some sizes differ; model to the standard you buy.
-- Use standard bought parts (screws, dowels, bearings, circlips, O-rings, rails, extrusions) and preferred sizes (standard drills, reamers, stock).
-- Name the standard next to the value in code: `# ISO 4762 M4: head Ø7 x 4`.
+- Documented API only; check it exists (`hasattr`) instead of assuming a version. Import `PySide` (FreeCAD's shim), never `PySide2` or `PySide6`.
+- Set every property that matters; never rely on defaults. Units mm, Z up, print face at `z = 0`.
+- Select faces/edges by geometry and assert the count; never hard-code `Face6`/`Edge17` (indices change when upstream features change).
+- `doc.recompute()` does not raise: check each object's `State` for `Invalid`, then `Shape.isValid()`.
+- A fillet or chamfer fails on tangent, tiny or oversized edge sets: reduce the set or radius; never hide it in a silent try/except.
+- Call `removeSplitter()` after a fuse chain; `cut` and `fuse` accept lists. Extend cut tools ~0.01 mm past coincident faces; solids touching only at an edge or vertex fuse non-manifold.
+- `translate()` and `rotate()` change a shape in place: `copy()` first. `obj.Placement` and `obj.Shape.Placement` differ. Sketch and feature properties are `Quantity`: use `.Value`. `shape.check(True)` raises with details; `isValid()` only returns a bool.
+- `BoundBox` includes spline control points; use `optimalBoundingBox(False, False)` for real extents and bed placement.
+- A fully constrained sketch has 0 degrees of freedom; check it. Use `Block` for fixed curves.
+- FreeCAD keeps one Python session: drop the project's cached modules from `sys.modules` and set `sys.dont_write_bytecode = True`.
+- GUI-only modules (`ViewObject`, Qt, snapshots) fail in `freecadcmd`: use the GUI binary under `xvfb-run` and end with `os._exit(status)`; a normal close opens a save dialog and hangs.
+- Pass macro paths as absolute paths; a relative `.FCMacro` prints the help text. Under Flatpak the path must be readable inside the sandbox.
+- PartDesign: build in a scratch document, recompute after each feature, return `.Shape`. Mesh: `MeshPart.meshFromShape(Shape=s, LinearDeflection=0.05, Relative=False)`. Guard GUI code with `App.GuiUp`.
 
-## Version-independent code
+## Check what FreeCAD already has
 
-- Documented API only; check it exists (`hasattr`, try/except) instead of assuming a version.
-- Set every property that matters; never rely on defaults or user preferences.
-- Select faces/edges by geometry and assert the count; never hard-code `Face6`/`Edge17`.
+Before you write a helper, check FreeCAD first. If it exists, call it; wrap only what is missing.
+
+| Need | Look in | Examples |
+|---|---|---|
+| Solid ops on a shape | `Part.Shape` | `extrude`, `revolve`, `makeFillet`, `makeChamfer`, `makeThickness`, `makeOffsetShape`, `mirror`, `cut`, `distToShape`, `check(True)` |
+| Parametric feature tree | `PartDesign` | `Pad`, `Pocket`, `Hole`, `Loft`, `Pipe`, `Thickness`, `LinearPattern`, `PolarPattern`, `Mirrored` |
+| Arrays and 2D shapes | `Draft` | `make_ortho_array`, `make_polar_array`, `make_path_array` (document objects, not plain shapes) |
+| Joints, constraints, BOM | `Assembly` | `AssemblyObject`, `AssemblyLink`, joints, `BomObject` |
+| Distances, angles | `Measure`, `Part.Shape.distToShape` | `Measurement` |
+| Mesh and print checks | `Mesh`, `MeshPart` | `isSolid`, `hasNonManifolds`, `hasSelfIntersections`, `harmonizeNormals` |
+| Named parameters | `Spreadsheet` | `Sheet` |
+
+How to check, in this order:
+1. Probe the installed FreeCAD in its own Python: `dir(module)` and `hasattr`, under the project's build runner. This is the truth for the version you build with.
+2. Read the `freecad-stubs` package (PyPI) offline for signatures and docstrings. Use it as a reference only; never add it as a dependency. It drifts from runtime: `ShapeFix` is in the stubs but not importable in 1.1.4, and `Draft`, `Arch` and `BOPTools` are importable but not in the stubs.
+3. Check the FreeCAD wiki or source only when 1 and 2 disagree.
+
+Never claim a function exists, or does not exist, from memory. Run it once on a small shape and check the result, because a name can exist and still behave differently from what you expect.
 
 ## Joinery (stop at the first that works)
 
-1. **No joint** — one part.
-2. **Geometry holds it** — shoulder, ledge, slot, tab.
-3. **Dovetail / T-slot / rail** — resists pull-apart without glue; add a stop or detent.
-4. **Pegs / dowels** — locate; glue only fixes, never carries peel load.
-5. **Snap fit** — size the arm from allowable strain; root fillet, lead-in.
-6. **Bayonet / twist-lock** — round parts that come apart.
-7. **Screws** — self-tapping for few cycles; inserts, tapped holes, or nut traps for load or service; washers on plastic.
-8. **Print-in-place hinge** — last resort.
+1. **No joint**: one part.
+2. **Geometry holds it**: shoulder, ledge, slot, tab.
+3. **Dovetail / T-slot / rail**: resists pull-apart; add a stop or detent.
+4. **Pegs / dowels**: locate; glue only fixes, never carries peel load.
+5. **Snap fit**: size the arm from allowable strain; root fillet, lead-in.
+6. **Bayonet / twist-lock**: round parts that come apart.
+7. **Screws**: self-tapping for few cycles; inserts, tapped holes, or nut traps for load or service; washers on plastic.
+8. **Print-in-place hinge**: last resort.
 
 State why simpler options were not enough.
 
@@ -64,39 +85,52 @@ Keep each clearance as one named parameter. These are starting points; test-fit 
 | Sliding | 0.2-0.3 mm | 0.125-0.2 mm | 0.2-0.3 mm |
 | Moving | 0.3-0.4 mm | 0.2-0.3 mm | 0.3-0.4 mm |
 
-**CNC** (total, hole basis; ANSI RC/LC/LT/LN/FN for inch): press H7/s6, location H7/h6, sliding H7/g6, running H8/f7, free H11/c11. Values depend on size; read the table. Fit class only where needed; ISO 2768-m elsewhere. Inside corners keep the tool radius (dogbones).
-
-**Sheet cutting:** slot = measured thickness + 0.05-0.1 mm snug, + 0.15-0.25 mm loose; measure kerf on a test cut.
-
-**Molding:** molder's tolerances, draft 1-2° per side.
+CNC: ISO 286 hole basis, diametral (not per side) and size-dependent, so read the table (press H7/s6, location H7/h6, sliding H7/g6, running H8/f7); ISO 2768-m elsewhere; inside corners keep the tool radius. Sheet cutting: measure kerf on a test cut. Molding: use the molder's tolerances, draft 1-2° per side.
 
 ## Proven patterns
 
-- **Stiffness:** add depth, not thickness (I = b·h³/12). Flange free edges, add ribs/beads, close open sections against torsion, triangulate with gussets, use standard sections.
-- **Molded ribs:** 40-60% of wall, height ≤ 3× wall, draft, root fillet.
-- **Strength:** spread loads (washers, bosses, inserts), even walls, tie bosses to walls, fillet stressed inside corners, plan the weak link.
-- **Location:** 3-2-1 rule; one round + one diamond pin; poka-yoke keyed features; slots or shims where tolerances stack.
-- **Assembly:** lead-in chamfers, captive fasteners, relief grooves, bend relief.
-- **Sheet metal:** bend radius ≥ thickness, flange ≥ 4× thickness; use the fabricator's bend table.
+- **Stiffness:** add depth, not thickness (I = b·h³/12): flanges, ribs, closed sections, gussets.
+- **Strength:** spread loads (washers, bosses, inserts), even walls, fillet stressed inside corners, plan the weak link.
+- **Location:** 3-2-1 rule; one round + one diamond pin; keyed features; shims where tolerances stack.
+- **Assembly:** lead-in chamfers, captive fasteners, relief grooves.
 
 ## FDM rules
 
-- Layers are weak: run tension and bending along layers. Print pegs, clips, and snap arms lying flat.
-- Walls give strength, not infill.
-- Plastic creeps and softens; avoid constant preload, check operating temperature.
+- Layers are weak: run tension and bending along layers; print pegs, clips, and snap arms lying flat.
+- Walls give strength, not infill. Plastic creeps and softens: avoid constant preload, check temperature.
 - Holes print small, horizontal holes oval: add clearance, teardrop profile, or ream.
-- Elephant's foot: chamfer bottom edges and bottom holes.
-- Bottom face: chamfer, not fillet. Overhang: start at 45°, check in a slicer. Strength beats printability; split at a joint if both matter.
+- Bed edges and bottom holes: chamfer (elephant's foot), not fillet. Overhang: start at 45°, check in a slicer. Strength beats printability; split at a joint if both matter.
+- Heat-set inserts: pilot hole and flared entry from the maker's datasheet; confirm with a printed coupon.
 
-## Structure and verify
+## Export
 
-**Main shape → supports → modifiers → validation.** Decorative fillets and chamfers go last; functional fillets go where the load needs them. Shared dimensions live in one config module.
+Rotate to print orientation, drop on the bed; 3MF or STL to print, STEP to exchange, FCStd to edit; never scale a mesh. Use one chord tolerance (0.05 mm), verify `mesh.isSolid()` and `not mesh.hasNonManifolds()`, and write to a temp name then `os.replace` so a failed build keeps the old file.
 
-Verify: validity, solid count, bounding box, key dimensions, holes and clearances, interference with neighbours, assembly path and tool access, full assembly, and a render you inspect. Leave one runnable assertion for non-trivial geometry.
+## Scripted parts (code architecture)
 
-## Performance
+New project: start from <https://github.com/xynogen/freecad-template> (`gh repo create <name> --template xynogen/freecad-template`). It provides `Part`, `EdgeSelector`, `finish`, `expect`, the value types and `Joint`/`Measured`/`Assumed`. `Fit`, `Report` and joint placement are not in it yet; add them with the first multi-part assembly. Rules:
 
-Recompute is serial and slows as faces grow. Measure slow features first. Keep fillets out of mid-tree, skip intermediate refine/checks, hide intermediate features, recompute only what changed, run heavy work headless. Kernel and display settings are user preferences: ask before changing, restore after.
+- Wrap a FreeCAD call only when the helper adds something: a project type (`Box3`, `Vec3`, `Direction`), input validation, or an error that names the numbers. Otherwise call FreeCAD directly (see "Check what FreeCAD already has"). The template wraps `extrude`, `revolve`, `makeLoft`, `makePipeShell`, `makeThickness`, `mirror`, `distToShape`, `check(True)`, shape arrays, constrained sketch profiles, edge selection and geometry checks.
+- Flat `src/`, absolute imports, `tests/` mirroring `src/`, no geometry in `scripts/`.
+- A part is a class `Part[In]`: frozen-dataclass inputs, pure `shape(inp)` and `check(shape, inp)`; `base()` plus an ordered `features` tuple of `Fillet`/`Chamfer`/`Cut`; edges chosen by a named `EdgeSelector` that asserts the count.
+- Parts keyed by a `PartId` enum; placed by pairing `Joint`s; every fit a `Fit` value in one table; colour and visibility only in the output layer; reports are frozen dataclasses.
+- Plain value types inside (`Vec3`, `Box3`, `Direction`); FreeCAD types only at the boundary through small Protocols.
+- Tag every physical input `Measured(value, tol)` or `Assumed(value, reason)`.
+- Assertions live in `check()` via named helpers (`expect.solid`, `expect.void`, `expect.clear`); construction code never asserts.
+
+## Verify
+
+Build order: main shape → supports → modifiers → validation; decorative fillets and chamfers last. Cross-part values live in one config module; a part's own dimensions stay with the part.
+
+Verify in this order, and stop at the first failure:
+1. Validity and exactly one solid.
+2. Bounding box and key dimensions, with numbers.
+3. Each feature present (probe a hole, a wall) and its absent space empty.
+4. Clearance and interference with neighbours; assembly path and tool access.
+5. Print export: watertight mesh, fits the bed in print orientation.
+6. A render you inspect. A render is a review aid; it never proves a fit.
+
+Leave one runnable check for non-trivial geometry. A failed check must stop the build. If recompute is slow, measure first; keep fillets out of mid-tree, hide intermediate features, run heavy work headless. Kernel and display settings are user preferences: ask before changing, restore after.
 
 ## Report
 
