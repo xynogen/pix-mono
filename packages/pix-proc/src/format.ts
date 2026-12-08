@@ -20,6 +20,8 @@ export interface ProcMeta {
 	logError?: string;
 	/** Started by another session (subagent, other Pi). Shown read-only; its owner manages it. */
 	foreign?: boolean;
+	/** Runs in a pseudo-terminal: accepts `send`, has a `screen`. */
+	interactive?: boolean;
 }
 
 export const MAX_LOG_LINES = 1000;

@@ -32,3 +32,15 @@ disable-model-invocation: true
 - Run a server in `bash` with `&`, `nohup`, or a long `timeout`.
 - Poll with `sleep` in `bash` or `codemode`. Call `logs` once when you need the output.
 - Use `proc` for one-shot commands; `start` notices a fast exit and points back to `bash`.
+
+## Interactive (prompts, keys, TUIs)
+
+`start` with `interactive: true` runs the command in a pseudo-terminal (node-pty; ConPTY on Windows).
+
+| Action | Fields | Result |
+|---|---|---|
+| `send` | `handle`, `input?`, `keys?` | types `input`, then each key; returns the screen |
+| `screen` | `handle` | rendered terminal screen, as a user sees it |
+
+Keys: `Enter`, `Tab`, `Space`, `Escape`, `Backspace`, `Up/Down/Left/Right`, `C-c`, `C-d`, `M-x`. Example: answer `Y/n` with `{action:"send", handle, input:"y", keys:["Enter"]}`.
+Terminals cannot tell `C-S-a` from `C-a`; both send Ctrl-A.

@@ -35,7 +35,7 @@ import { processRow } from "./widget.ts";
 const WIDGET_KEY = "pix-proc:procs";
 const POLL_MS = 1000;
 
-const ActionSchema = Type.Enum(["start", "list", "logs", "stop", "rm"] as const, {
+const ActionSchema = Type.Enum(["start", "list", "logs", "stop", "rm", "send", "screen"] as const, {
 	type: "string",
 });
 
@@ -186,9 +186,9 @@ function register(pi: ExtensionAPI): void {
 		label: "Process",
 		renderShell: "self",
 		description:
-			"Run and manage long-lived processes that outlive a turn (npm run dev, vite, python main.py, watchers). Actions: start <command> (returns a proc-* handle + first output), list (running processes), logs <handle> (new output since last read; tail <n> for last n lines), stop <handle>, rm <handle>. For one-shot commands use bash instead — start reports and steers you back when a command exits fast.",
+			"Run and manage long-lived processes that outlive a turn (npm run dev, vite, python main.py, watchers). Actions: start <command> (returns a proc-* handle + first output), list (running processes), logs <handle> (new output since last read; tail <n> for last n lines), stop <handle>, rm <handle>. For prompts (Y/n), TUIs and keystrokes: start with interactive:true, then send <handle> (input text and/or keys like Enter, C-c, Up, Tab) and screen <handle> (rendered terminal screen). For one-shot commands use bash instead — start reports and steers you back when a command exits fast.",
 		promptSnippet:
-			"Run/manage long-lived processes via proc (start/list/logs/stop/rm). Use bash for one-shot commands.",
+			"Run/manage long-lived processes via proc (start/list/logs/stop/rm/send/screen; interactive:true for prompts and keys). Use bash for one-shot commands.",
 		promptGuidelines: [
 			'proc: dev servers, watchers and other commands that never exit go here, not in bash (no `&`, no sleep polling). Load read_skills(name="pix-proc", full=true) for patterns.',
 		],
@@ -205,6 +205,17 @@ function register(pi: ExtensionAPI): void {
 			),
 			name: Type.Optional(
 				Type.String({ description: "For start: a friendly label for the process." }),
+			),
+			interactive: Type.Optional(
+				Type.Boolean({
+					description: "For start: run in a pseudo-terminal so send/screen work (prompts, TUIs).",
+				}),
+			),
+			input: Type.Optional(Type.String({ description: "For send: literal text to type." })),
+			keys: Type.Optional(
+				Type.Array(Type.String(), {
+					description: "For send: keys after input, e.g. Enter, Tab, Up, Escape, C-c, C-d, M-x.",
+				}),
 			),
 			tail: Type.Optional(
 				Type.Integer({

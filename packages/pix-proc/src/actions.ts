@@ -23,6 +23,9 @@ export interface ProcParams {
 	cwd?: string;
 	name?: string;
 	tail?: number;
+	interactive?: boolean;
+	input?: string;
+	keys?: string[];
 }
 
 const ok = (action: string, ...lines: string[]): ProcResultDetails => ({
@@ -46,7 +49,9 @@ async function doStart(
 	startPolling: () => void,
 ): Promise<ProcResultDetails> {
 	if (!p.command?.trim()) return fail("start", "start requires a command");
-	const meta = mgr.start(p.command, p.cwd ?? cwd, p.name);
+	const meta = p.interactive
+		? await mgr.startPty(p.command, p.cwd ?? cwd, p.name)
+		: mgr.start(p.command, p.cwd ?? cwd, p.name);
 	startPolling();
 	// Short wait window: first output, or exit, or 1s. Return status + first lines.
 	const start = Date.now();
@@ -125,6 +130,33 @@ function noteResult(action: string, handle: string, r: { ok: boolean; note: stri
 	};
 }
 
+async function doSend(mgr: ProcManager, p: ProcParams): Promise<ProcResultDetails> {
+	if (!p.handle) return fail("send", "send requires a handle");
+	if (!p.input && !p.keys?.length) return fail("send", "send requires input or keys");
+	const r = mgr.send(p.handle, p.input ?? "", p.keys);
+	if (!r.ok) return fail("send", r.note);
+	await new Promise((resolve) => setTimeout(resolve, 300)); // let the program react
+	return showScreen(mgr, p.handle, "send", r.note);
+}
+
+async function showScreen(
+	mgr: ProcManager,
+	handle: string,
+	action: string,
+	note?: string,
+): Promise<ProcResultDetails> {
+	const screen = await mgr.screen(handle);
+	if (!screen)
+		return fail(action, `${handle} is not interactive — start it with interactive: true`);
+	const output = screen.length ? screen : ["(blank screen)"];
+	return {
+		...ok(action, ...(note ? [note] : []), ...output),
+		handle,
+		output,
+		notes: note ? [note] : [],
+	};
+}
+
 export async function runAction(
 	mgr: ProcManager,
 	p: ProcParams,
@@ -134,6 +166,11 @@ export async function runAction(
 	if (p.action === "start") return doStart(mgr, p, cwd, startPolling);
 	if (p.action === "list") return doList(mgr);
 	if (p.action === "logs") return doLogs(mgr, p);
+	if (p.action === "send") return doSend(mgr, p);
+	if (p.action === "screen") {
+		if (!p.handle) return fail("screen", "screen requires a handle");
+		return showScreen(mgr, p.handle, "screen");
+	}
 	if (p.action === "stop") {
 		if (!p.handle) return fail("stop", "stop requires a handle");
 		return noteResult("stop", p.handle, await mgr.stop(p.handle));

@@ -17,6 +17,7 @@
  */
 
 import { join } from "node:path";
+import xterm from "@xterm/headless";
 import { type ChildProcess, spawnShell } from "@xynogen/pix-runtime/exec";
 import {
 	closeSync,
@@ -35,6 +36,8 @@ import {
 } from "@xynogen/pix-runtime/fs";
 import { uniqueLfid } from "@xynogen/pix-runtime/lfid";
 import { cacheDir } from "@xynogen/pix-runtime/paths";
+import { currentPlatform } from "@xynogen/pix-runtime/platform";
+import type { IPty } from "node-pty";
 import { type LogView, logSince, MAX_LOG_LINES, type ProcMeta, tailLines } from "./format.ts";
 
 export const PROC_DIR = join(cacheDir(), "proc");
@@ -56,6 +59,9 @@ interface LiveProc {
 	fd?: number;
 	bytes: number;
 	cursor: number; // model's byte cursor into the log
+	/** Interactive (PTY) process: accepts keys, has a rendered screen. */
+	pty?: IPty;
+	term?: InstanceType<typeof xterm.Terminal>;
 }
 
 /** Read /proc/<pid>/stat field 22 (start time in clock ticks). Linux only. */
@@ -233,41 +239,10 @@ export class ProcManager {
 		};
 		const live: LiveProc = { meta, child, logPath, fd, bytes: 0, cursor: 0 };
 		for (const stream of [child.stdout, child.stderr]) {
-			stream?.on("data", (chunk: Buffer) => {
-				const length = Math.min(chunk.length, this.logMaxBytes - live.bytes);
-				let offset = 0;
-				try {
-					while (offset < length && live.fd !== undefined) {
-						const written = writeSync(live.fd, chunk, offset, length - offset);
-						if (!written) throw new Error("process log write made no progress");
-						offset += written;
-						live.bytes += written;
-					}
-				} catch (err) {
-					// A throw here would be uncaught (stream listener). Stop recording
-					// (disk full, fd closed) and say why; the process keeps running.
-					meta.capped = true;
-					meta.logError = err instanceof Error ? err.message : String(err);
-					this.closeFd(live);
-					return;
-				}
-				if (live.bytes >= this.logMaxBytes) meta.capped = true;
-			});
+			stream?.on("data", (chunk: Buffer) => this.record(live, chunk));
 			if (stream && "unref" in stream && typeof stream.unref === "function") stream.unref();
 		}
-		this.procs.set(handle, live);
-		writeFileSync(
-			this.pidPath(handle),
-			JSON.stringify({
-				pgid: meta.pgid,
-				startTicks: meta.startTicks,
-				command,
-				name,
-				cwd,
-				startTime: meta.startTime,
-				owner: process.pid,
-			}),
-		);
+		this.register(live);
 		child.on("close", (code, signal) => {
 			meta.status = signal ? "killed" : "exited";
 			meta.exitCode = code ?? undefined;
@@ -275,6 +250,131 @@ export class ProcManager {
 			silent(() => rmSync(this.pidPath(handle), { force: true }));
 		});
 		return meta;
+	}
+
+	/** Append a chunk to the capped log file. A write failure stops recording, not the process. */
+	private record(live: LiveProc, chunk: Buffer | string): void {
+		const { meta } = live;
+		const buf = typeof chunk === "string" ? Buffer.from(chunk) : chunk;
+		const length = Math.min(buf.length, this.logMaxBytes - live.bytes);
+		let offset = 0;
+		try {
+			while (offset < length && live.fd !== undefined) {
+				const written = writeSync(live.fd, buf, offset, length - offset);
+				if (!written) throw new Error("process log write made no progress");
+				offset += written;
+				live.bytes += written;
+			}
+		} catch (err) {
+			// A throw here would be uncaught (stream listener). Stop recording
+			// (disk full, fd closed) and say why; the process keeps running.
+			meta.capped = true;
+			meta.logError = err instanceof Error ? err.message : String(err);
+			this.closeFd(live);
+			return;
+		}
+		if (live.bytes >= this.logMaxBytes) meta.capped = true;
+	}
+
+	private register(live: LiveProc): void {
+		const { meta } = live;
+		this.procs.set(meta.handle, live);
+		writeFileSync(
+			this.pidPath(meta.handle),
+			JSON.stringify({
+				pgid: meta.pgid,
+				startTicks: meta.startTicks,
+				command: meta.command,
+				name: meta.name,
+				cwd: meta.cwd,
+				startTime: meta.startTime,
+				owner: process.pid,
+			}),
+		);
+	}
+
+	/** Spawn in a pseudo-terminal (ConPTY on Windows) so prompts, keys and TUIs work. */
+	async startPty(
+		command: string,
+		cwd: string,
+		name?: string,
+		cols = 120,
+		rows = 30,
+	): Promise<ProcMeta> {
+		// Lazy: node-pty is a native module; a failed build must only disable interactive mode.
+		const pty = await import("node-pty")
+			.then((m) => m.default)
+			.catch((err: unknown) => {
+				throw new Error(
+					`interactive mode needs the node-pty native module (${err instanceof Error ? err.message.split("\n")[0] : err})`,
+				);
+			});
+		const handle = this.freshHandle();
+		const logPath = this.logPathFor(handle);
+		const win = currentPlatform().os === "win32";
+		const proc = pty.spawn(
+			win ? "cmd.exe" : "/bin/sh",
+			win ? ["/d", "/s", "/c", command] : ["-c", command],
+			{ cwd, cols, rows, name: "xterm-256color", env: process.env as Record<string, string> },
+		);
+		const fd = openSync(logPath, "w");
+		const meta: ProcMeta = {
+			handle,
+			command,
+			cwd,
+			name,
+			pid: proc.pid,
+			pgid: proc.pid, // node-pty makes the child a session leader (POSIX)
+			startTime: Date.now(),
+			startTicks: readStartTicks(proc.pid),
+			status: "running",
+			capped: false,
+			interactive: true,
+		};
+		const term = new xterm.Terminal({ cols, rows, scrollback: 1000, allowProposedApi: true });
+		const live: LiveProc = { meta, logPath, fd, bytes: 0, cursor: 0, pty: proc, term };
+		proc.onData((data) => {
+			this.record(live, data);
+			term.write(data);
+		});
+		proc.onExit(({ exitCode, signal }) => {
+			meta.status = signal ? "killed" : "exited";
+			meta.exitCode = exitCode;
+			this.closeFd(live);
+			silent(() => rmSync(this.pidPath(handle), { force: true }));
+		});
+		this.register(live);
+		return meta;
+	}
+
+	/** Send text and named keys to an interactive process. */
+	send(handle: string, input: string, keys: string[] = []): { ok: boolean; note: string } {
+		const live = this.procs.get(handle);
+		if (!live) return { ok: false, note: `unknown handle ${handle}` };
+		if (!live.pty)
+			return { ok: false, note: `${handle} is not interactive — start it with interactive: true` };
+		if (live.meta.status !== "running") return { ok: false, note: `${handle} is not running` };
+		const seqs: string[] = [];
+		for (const k of keys) {
+			const seq = keySequence(k);
+			if (seq === undefined) return { ok: false, note: `unknown key "${k}"` };
+			seqs.push(seq);
+		}
+		live.pty.write(input + seqs.join(""));
+		return { ok: true, note: `sent to ${handle}` };
+	}
+
+	/** Rendered terminal screen (what a user would see), trailing blank rows dropped. */
+	async screen(handle: string): Promise<string[] | undefined> {
+		const term = this.procs.get(handle)?.term;
+		if (!term) return undefined;
+		await new Promise<void>((r) => term.write("", r)); // flush pending parser input
+		const buf = term.buffer.active;
+		const lines: string[] = [];
+		for (let y = 0; y < term.rows; y++)
+			lines.push(buf.getLine(buf.viewportY + y)?.translateToString(true) ?? "");
+		while (lines.length && !lines.at(-1)) lines.pop();
+		return lines;
 	}
 
 	private closeFd(live: LiveProc): void {
@@ -388,6 +488,10 @@ export class ProcManager {
 				ok: true,
 				note: `already ${live.meta.status === "killed" ? "killed" : `exited(${live.meta.exitCode ?? "?"})`}`,
 			};
+		}
+		if (live.pty && currentPlatform().os === "win32") {
+			silent(() => live.pty?.kill()); // ConPTY: no process groups
+			return { ok: true, note: `${handle} stopped` };
 		}
 		killGroup(live.meta.pgid, "SIGTERM");
 		await new Promise((r) => setTimeout(r, graceMs));
@@ -527,6 +631,41 @@ export class ProcManager {
 		}
 		for (const live of this.procs.values()) this.closeFd(live);
 	}
+}
+
+const KEYS: Record<string, string> = {
+	enter: "\r",
+	return: "\r",
+	tab: "\t",
+	space: " ",
+	escape: "\x1b",
+	esc: "\x1b",
+	backspace: "\x7f",
+	delete: "\x1b[3~",
+	up: "\x1b[A",
+	down: "\x1b[B",
+	right: "\x1b[C",
+	left: "\x1b[D",
+	home: "\x1b[H",
+	end: "\x1b[F",
+	pageup: "\x1b[5~",
+	pagedown: "\x1b[6~",
+};
+
+/**
+ * Key name → bytes. `C-x`/`Ctrl-x` is a control char, `M-x`/`Alt-x` is ESC+x.
+ * ponytail: terminals cannot tell Ctrl-Shift-a from Ctrl-a, so `C-S-a` sends Ctrl-A.
+ */
+export function keySequence(key: string): string | undefined {
+	const named = KEYS[key.toLowerCase()];
+	if (named) return named;
+	const m = /^(c|ctrl|m|alt)((?:-s|-shift)?)-(.)$/i.exec(key);
+	if (!m) return undefined;
+	const ch = m[3] as string;
+	if (m[1]?.toLowerCase().startsWith("m") || m[1]?.toLowerCase() === "alt")
+		return `\x1b${m[2] ? ch.toUpperCase() : ch}`;
+	const code = ch.toUpperCase().charCodeAt(0);
+	return code >= 64 && code <= 95 ? String.fromCharCode(code & 31) : undefined;
 }
 
 export { MAX_LOG_LINES };
