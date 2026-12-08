@@ -2,8 +2,8 @@ import { describe, expect, it } from "bun:test";
 import { type TuiMouseEvent, visibleWidth } from "@earendil-works/pi-tui";
 import { renderCodeFences } from "../src/code-blocks.js";
 import {
-	COPY_BUTTON,
 	type CodeFrame,
+	copyButton,
 	frameClickAt,
 	initCodeFrames,
 	isFolded,
@@ -34,17 +34,19 @@ function fakeUi() {
 }
 
 describe("code frame header", () => {
-	it("draws the button at the far right without widening the row", () => {
+	it("draws the button right after the language without widening the row", () => {
 		const [header] = renderCodeFences(["```ts", "const a = 1;", "```"], 40, theme);
 		const text = plain(header ?? "");
-		expect(text).toEndWith(COPY_BUTTON);
+		expect(text).toStartWith(`▾ ts ${copyButton()}─`);
 		expect(visibleWidth(text)).toBe(40);
 	});
 
 	it("reports each frame's header row and its source without the fence", () => {
 		const frames: CodeFrame[] = [];
 		renderCodeFences(["```py", "  if x:", "      y()", "```"], 40, theme, frames);
-		expect(frames).toEqual([{ row: 0, text: "if x:\n    y()" }]);
+		expect(frames).toEqual([
+			{ row: 0, text: "if x:\n    y()", copy: { from: 5, to: 5 + visibleWidth(copyButton()) } },
+		]);
 	});
 
 	it("copies on a click inside the button and folds anywhere else on the row", () => {
@@ -55,18 +57,18 @@ describe("code frame header", () => {
 			return Promise.resolve();
 		});
 		const owner = {};
-		rememberFrames(owner, [{ row: 2, text: "a\nb" }]);
+		rememberFrames(owner, [{ row: 2, text: "a\nb", copy: { from: 5, to: 8 } }]);
 		const width = 40;
 
-		expect(frameClickAt(owner, click(width - COPY_BUTTON.length, 2, width))).toBe(true);
+		expect(frameClickAt(owner, click(5, 2, width))).toBe(true);
 		expect(written).toEqual(["a\nb"]);
-		expect(frameClickAt(owner, click(width - 1, 1, width))).toBe(false);
+		expect(frameClickAt(owner, click(5, 1, width))).toBe(false);
 		expect(written).toEqual(["a\nb"]);
 
-		// The whole header row folds: the label, the rule, and just left of the button.
+		// The whole header row folds: the label, just past the button, and the rule.
 		expect(frameClickAt(owner, click(3, 2, width))).toBe(true);
 		expect(isFolded("a\nb")).toBe(true);
-		expect(frameClickAt(owner, click(width - COPY_BUTTON.length - 1, 2, width))).toBe(true);
+		expect(frameClickAt(owner, click(8, 2, width))).toBe(true);
 		expect(isFolded("a\nb")).toBe(false);
 		expect(written).toEqual(["a\nb"]);
 	});
@@ -111,7 +113,7 @@ describe("code frame header", () => {
 			} as never;
 			const component = new AssistantMessageComponent(message, false, getMarkdownTheme());
 			const rows = component.render(width);
-			const headers = rows.flatMap((row, y) => (plain(row).endsWith(COPY_BUTTON) ? [y] : []));
+			const headers = rows.flatMap((row, y) => (plain(row).includes(copyButton()) ? [y] : []));
 			expect(headers).toHaveLength(2);
 
 			const at = (y: number, x: number): TuiMouseEvent => ({
@@ -128,7 +130,7 @@ describe("code frame header", () => {
 				ctrl: false,
 			});
 			// Second frame's button: the row map must survive the first frame above it.
-			component.handleMouse?.(at(headers[1] ?? 0, width - 1));
+			component.handleMouse?.(at(headers[1] ?? 0, 5));
 			expect(written).toEqual(["print(2)"]);
 		} finally {
 			await fixture.restore();
@@ -151,10 +153,16 @@ describe("code frame header", () => {
 		const closedFrames: CodeFrame[] = [];
 		const closed = renderCodeFences(lines, width, theme, closedFrames).map(plain);
 		expect(closed).toHaveLength(1);
-		expect(closed[0]).toStartWith("▸ ts · 2 lines ");
-		expect(closed[0]).toEndWith(COPY_BUTTON);
+		expect(closed[0]).toStartWith(`▸ ts ${copyButton()}· 2 lines `);
+		expect(closed[0]).toContain(copyButton());
 		expect(visibleWidth(closed[0] ?? "")).toBe(width);
-		expect(closedFrames).toEqual([{ row: 0, text: "const a = 1;\nconst b = 2;" }]);
+		expect(closedFrames).toEqual([
+			{
+				row: 0,
+				text: "const a = 1;\nconst b = 2;",
+				copy: { from: 5, to: 5 + visibleWidth(copyButton()) },
+			},
+		]);
 
 		// Pi's expand key opens every block again.
 		expect(setCodeFramesExpanded(true)).toBe(true);

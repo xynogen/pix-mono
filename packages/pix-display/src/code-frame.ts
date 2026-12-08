@@ -1,22 +1,24 @@
 /**
  * Interactions on a code frame's header row: a click anywhere on the row folds the
- * block, except the `copy` button at its right end, which writes the source to the
+ * block, except the copy button next to the language, which writes the source to the
  * system clipboard.
  *
  * Rows come from the same render that drew the frames, so a hit test cannot drift
  * from what the user sees. Display only: the session keeps the raw text.
  */
+import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import { showTransientMessage, type TransientErrorUI } from "@xynogen/pix-pretty/transient-error";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import { copyToClipboard } from "@xynogen/pix-runtime/host";
 
 /** Right-aligned header label. Its width is the click target at the row's end. */
-export const COPY_BUTTON = " copy ";
+export const copyButton = (): string => ` ${icon("copy")} `;
 /** Columns taken by the fold arrow at the row's start. */
 export const FOLD_ARROW = 1;
 
 /** One framed block: its header row in the rendered lines, and the source it holds. */
-export type CodeFrame = { row: number; text: string };
+/** `copy` is the button's column range [from, to) on the header row. */
+export type CodeFrame = { row: number; text: string; copy: { from: number; to: number } };
 
 type Click = { type: string; button: string; x: number; y: number; width: number };
 type Owner = { invalidate?(): void };
@@ -67,14 +69,14 @@ function copyFrame(frame: CodeFrame): void {
 }
 
 /**
- * Left click on a frame's header row: the trailing `copy` button writes the block,
+ * Left click on a frame's header row: the copy button writes the block,
  * anywhere else on the row folds it. Returns true when the click was ours.
  */
 export function frameClickAt(owner: Owner, event: Click): boolean {
 	if (event.type !== "click" || event.button !== "left") return false;
 	const frame = frames.get(owner)?.find((candidate) => candidate.row === event.y);
 	if (!frame) return false;
-	if (event.x >= event.width - COPY_BUTTON.length) {
+	if (event.x >= frame.copy.from && event.x < frame.copy.to) {
 		copyFrame(frame);
 		return true;
 	}

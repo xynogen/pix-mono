@@ -9,8 +9,8 @@ import { gutterWidth, lineGutter } from "@xynogen/pix-pretty/utils";
 import type { ExtensionAPI } from "@xynogen/pix-runtime/host";
 import { wrapMethod } from "@xynogen/pix-runtime/patch";
 import {
-	COPY_BUTTON,
 	type CodeFrame,
+	copyButton,
 	FOLD_ARROW,
 	forgetFrames,
 	isFolded,
@@ -83,17 +83,20 @@ function topRule(
 	theme: CodeFrameTheme,
 	lines: number,
 	folded: boolean,
-): string {
+): { text: string; copy: CodeFrame["copy"] } {
 	const meta = folded ? theme.fg("dim", `· ${lines} lines `) : "";
-	const available = Math.max(1, width - 4 - COPY_BUTTON.length - visibleWidth(meta));
+	const button = copyButton();
+	const available = Math.max(1, width - 4 - visibleWidth(button) - visibleWidth(meta));
 	const displayLanguage = truncateToWidth(language, available, "…");
 	const label = theme.bold(theme.fg("accent", ` ${displayLanguage} `));
-	const ruleWidth = Math.max(
-		0,
-		width - FOLD_ARROW - visibleWidth(label) - visibleWidth(meta) - COPY_BUTTON.length,
-	);
+	const from = FOLD_ARROW + visibleWidth(label);
+	const ruleWidth = Math.max(0, width - from - visibleWidth(button) - visibleWidth(meta));
 	const arrow = theme.fg("accent", folded ? "▸" : "▾");
-	return `${arrow}${label}${meta}${theme.fg("borderMuted", "─".repeat(ruleWidth))}${theme.fg("dim", COPY_BUTTON)}`;
+	return {
+		// The button sits right after the language so it stays near the left edge.
+		text: `${arrow}${label}${theme.fg("dim", button)}${meta}${theme.fg("borderMuted", "─".repeat(ruleWidth))}`,
+		copy: { from, to: from + visibleWidth(button) },
+	};
 }
 
 function bottomRule(width: number, theme: CodeFrameTheme): string {
@@ -142,9 +145,8 @@ export function renderCodeFences(
 			.map((line) => plainText(stripLayoutWhitespace(line, bodyIndent)))
 			.join("\n");
 		const isFoldedBlock = isFolded(source);
-		const framed: string[] = [
-			`${oscSequences(out[start] ?? "")}${topRule(frameWidth, language, theme, body.length, isFoldedBlock)}`,
-		];
+		const top = topRule(frameWidth, language, theme, body.length, isFoldedBlock);
+		const framed: string[] = [`${oscSequences(out[start] ?? "")}${top.text}`];
 		if (!isFoldedBlock) {
 			for (let index = start + 1; index < end; index++) {
 				framed.push(
@@ -155,7 +157,7 @@ export function renderCodeFences(
 		}
 
 		out.splice(start, end - start + 1, ...framed);
-		frames.push({ row: start, text: source });
+		frames.push({ row: start, text: source, copy: top.copy });
 		start += framed.length - 1;
 	}
 	return out;

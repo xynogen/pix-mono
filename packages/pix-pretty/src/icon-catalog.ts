@@ -36,6 +36,8 @@ const PRETTY_CATALOG = {
 	"mode.loop": { nerd: "\u{F0456}", unicode: `\u21BB${VS}`, ascii: "@" },
 	// ── model kind (pix-models picker) ─────────────────────────────────────
 	"model.classifier": { nerd: "\u{F05D1}", unicode: `\u2696${VS}`, ascii: "C" },
+	// ── code frame header (pix-display): the clipboard button ──────────────
+	copy: { nerd: "\u{F018F}", unicode: `\u29C9${VS}`, ascii: "copy" },
 	// ── steering hint (pix-nudge cards): advice, not a warning — keep it off `⚠` ──
 	nudge: { nerd: "\u{F0335}", unicode: `\u279C${VS}`, ascii: ">" },
 } as const satisfies Record<string, Record<IconMode, string>>;

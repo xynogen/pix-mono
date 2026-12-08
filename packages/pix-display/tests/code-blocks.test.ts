@@ -5,6 +5,7 @@ import codeBlocksExtension, {
 	renderCodeFences,
 	themeAfterSessionStart,
 } from "../src/code-blocks.js";
+import { copyButton } from "../src/code-frame.ts";
 
 const ANSI_RE = /\x1b\[[0-?]*[ -/]*[@-~]/g;
 
@@ -21,7 +22,7 @@ describe("renderCodeFences", () => {
 	it("keeps the foreground-only Markdown style", () => {
 		const rendered = renderCodeFences(["```ts", "  const answer = 42;", "```"], 24, theme);
 		expect(rendered.map(plain)).toEqual([
-			`▾ ts ${"─".repeat(13)} copy `,
+			`▾ ts ${copyButton()}${"─".repeat(24 - 5 - visibleWidth(copyButton()))}`,
 			"  1 │ const answer = 42;",
 			"─".repeat(24),
 		]);
