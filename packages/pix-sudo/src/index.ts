@@ -6,11 +6,11 @@
  *
  *   Stage 1 — confirm
  *     Shows AI intent; the command stays in its transcript tool card. Allow/Deny.
- *     Auto-denies after 60 s.
+ *     Auto-denies after 60 s by default; sudo.promptTimeoutEnabled can disable it.
  *
  *   Stage 2 — password (skipped when a valid PAM ticket already exists)
  *     Inline masked input (● per char) inside the same overlay.
- *     Enter submits, Esc cancels, 60 s inactivity auto-cancels.
+ *     Enter submits, Esc cancels. The first keypress disarms the initial timer.
  *
  * Security notes:
  *   - Password never leaves JS memory; never written to disk.
@@ -28,6 +28,7 @@ import { type OverlayResult, type OverlayUI, showOverlay } from "@xynogen/pix-pr
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import { normalizeLineEndings } from "@xynogen/pix-pretty/text";
 import { getUnattendedMode } from "@xynogen/pix-runtime";
+import { config } from "@xynogen/pix-runtime/config";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import { editSchema, prepareEditArguments, readText } from "@xynogen/pix-runtime/files";
 import { initHashline } from "@xynogen/pix-runtime/hashline";
@@ -36,6 +37,7 @@ import { once } from "@xynogen/pix-runtime/once";
 import { truncateOutput } from "@xynogen/pix-runtime/output";
 import { currentPlatform } from "@xynogen/pix-runtime/platform";
 import { privilegedFileView } from "@xynogen/pix-runtime/privileged-files";
+import { sudoSection } from "@xynogen/pix-runtime/sections";
 import { runToolExecution } from "@xynogen/pix-runtime/tool-execution";
 import { Type } from "typebox";
 import {
@@ -130,7 +132,7 @@ function askApproval(
 		icon: icon("lock"),
 		title: intent || "Root Command Request",
 		accent: "error",
-		timeoutMs: ROOT_PROMPT_TIMEOUT_MS,
+		timeoutMs: config(sudoSection).promptTimeoutEnabled ? ROOT_PROMPT_TIMEOUT_MS : 0,
 		approveValue: ["yes", "session"],
 	} as const;
 	const body = [

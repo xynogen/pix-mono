@@ -15,6 +15,7 @@ import { prettySection } from "../src/sections/index.ts";
 import { ioSection } from "../src/sections/io.ts";
 import { optimizerSection } from "../src/sections/optimizer.ts";
 import { extensionsSection } from "../src/sections/services.ts";
+import { sudoSection } from "../src/sections/sudo.ts";
 import { createIsolatedRuntime, type IsolatedRuntime } from "../src/testing.ts";
 
 let iso: IsolatedRuntime | null = null;
@@ -41,6 +42,7 @@ describe("schema and normalization", () => {
 		expect(runtime.get(collapseSection).enabled).toBe(true);
 		expect(runtime.get(compactionSection).minimumTokens).toBe(100_000);
 		expect(runtime.get(gateSection).guardrails).toBe("on");
+		expect(runtime.get(sudoSection).promptTimeoutEnabled).toBe(true);
 		expect(runtime.get(ioSection).timeoutSec).toBe(30);
 		expect(runtime.get(optimizerSection).rtk).toBe("on");
 	});
@@ -73,6 +75,22 @@ describe("schema and normalization", () => {
 		writeFileSync(join(agentDir, "pix.json"), JSON.stringify({ io: { timeoutSec: 0 } }));
 		await runtime.reload();
 		expect(runtime.get(ioSection).timeoutSec).toBe(30);
+	});
+
+	it("disables the sudo prompt timeout only for an explicit false", async () => {
+		const { runtime, agentDir } = fresh();
+		for (const raw of [false, true, "false", 0, null]) {
+			writeFileSync(
+				join(agentDir, "pix.json"),
+				JSON.stringify({ sudo: { promptTimeoutEnabled: raw } }),
+			);
+			await runtime.reload();
+			expect(runtime.get(sudoSection).promptTimeoutEnabled).toBe(raw !== false);
+		}
+		await runtime.update(sudoSection, { promptTimeoutEnabled: false });
+		expect(readConfig(agentDir).sudo).toEqual({ promptTimeoutEnabled: false });
+		await runtime.reload();
+		expect(runtime.get(sudoSection).promptTimeoutEnabled).toBe(false);
 	});
 
 	it("keeps the edit syntax guard off unless set to true", async () => {

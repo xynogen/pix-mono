@@ -1,4 +1,4 @@
-import { describe, expect, spyOn, test } from "bun:test";
+import { describe, expect, jest, spyOn, test } from "bun:test";
 import * as platform from "@xynogen/pix-runtime/platform";
 import { detectAuthFailure, filterSudoPrompt } from "../src/lib.ts";
 
@@ -96,6 +96,8 @@ describe("detectAuthFailure", () => {
 import { mock } from "bun:test";
 import { createEventBus } from "@earendil-works/pi-coding-agent";
 import { setUnattendedMode } from "@xynogen/pix-runtime";
+import { updateConfig } from "@xynogen/pix-runtime/config";
+import { sudoSection } from "@xynogen/pix-runtime/sections";
 import type { SudoResult } from "../src/lib.ts";
 
 // Swappable runWithSudo stub — index.ts imports the mocked module.
@@ -311,6 +313,7 @@ function makeCtx(
 					) {
 						if (opts.selectKeys) comp.handleInput(opts.selectKeys);
 						comp.handleInput("\r");
+						if (completed) return completed;
 						for (const result of overlayResults) {
 							if (result.action !== "approved") return result as T;
 							comp.handleInput(result.password ?? "");
@@ -333,6 +336,29 @@ function makeCtx(
 			},
 			notify: (_msg: string, _level: string) => {},
 			theme: stubTheme,
+		},
+	};
+}
+
+function makePendingCtx() {
+	const ctx = makeCtx();
+	let live: ReturnType<CustomCb<OverlayResult>> | undefined;
+	let opened: (() => void) | undefined;
+	const ready = new Promise<void>((resolve) => {
+		opened = resolve;
+	});
+	ctx.ui.custom = <T>(cb: CustomCb<T>) =>
+		new Promise<T | undefined>((resolve) => {
+			live = cb(stubTui, stubTheme, undefined, resolve);
+			live.render(80);
+			opened?.();
+		});
+	return {
+		ctx,
+		ready,
+		get component() {
+			if (!live) throw new Error("overlay not opened");
+			return live;
 		},
 	};
 }
@@ -1058,6 +1084,93 @@ describe("sudo_run tool execute()", () => {
 			}),
 		);
 		expect(rendered.join("\n")).toContain("No reason provided");
+	});
+});
+
+describe("sudo prompt timeout setting", () => {
+	test.each([false, true])("keeps the default 60-second timeout (cached=%s)", async (cached) => {
+		ticketMock = cached;
+		jest.useFakeTimers();
+		const ui = makePendingCtx();
+		try {
+			const pending = makeHost().execute("id", { command: "whoami" }, undefined, undefined, ui.ctx);
+			await ui.ready;
+			expect(ui.component.render(80).join("\n")).toContain("auto-deny in 60s");
+			jest.advanceTimersByTime(60_000);
+			expect((await pending).details).toMatchObject({
+				outcome: "timed-out",
+				cancellationKind: "timeout",
+			});
+		} finally {
+			jest.useRealTimers();
+			ticketMock = false;
+		}
+	});
+
+	test.each([
+		false,
+		true,
+	])("waits without executing until cancelled when disabled (cached=%s)", async (cached) => {
+		await updateConfig(sudoSection, { promptTimeoutEnabled: false });
+		ticketMock = cached;
+		const run = mock(async () => ({ stdout: "", stderr: "", code: 0 }));
+		sudoMock = run;
+		const controller = new AbortController();
+		const ui = makePendingCtx();
+		jest.useFakeTimers();
+		try {
+			const pending = makeHost().execute(
+				"id",
+				{ command: "whoami" },
+				controller.signal,
+				undefined,
+				ui.ctx,
+			);
+			let settled = false;
+			void pending.then(() => {
+				settled = true;
+			});
+			await ui.ready;
+			expect(ui.component.render(80).join("\n")).not.toContain("auto-deny in");
+			jest.advanceTimersByTime(300_000);
+			await Promise.resolve();
+			expect(settled).toBe(false);
+			expect(run).not.toHaveBeenCalled();
+			if (cached) controller.abort();
+			else ui.component.handleInput("\x1b");
+			expect((await pending).details.cancellationKind).toBe(cached ? "aborted" : "denied");
+			expect(run).not.toHaveBeenCalled();
+		} finally {
+			controller.abort();
+			jest.useRealTimers();
+			ticketMock = false;
+			await updateConfig(sudoSection, { promptTimeoutEnabled: true });
+		}
+	});
+
+	test.each([
+		false,
+		true,
+	])("still requires approval before executing when disabled (cached=%s)", async (cached) => {
+		await updateConfig(sudoSection, { promptTimeoutEnabled: false });
+		ticketMock = cached;
+		const run = mock(async () => ({ stdout: "root", stderr: "", code: 0 }));
+		sudoMock = run;
+		try {
+			const result = await makeHost().execute(
+				"id",
+				{ command: "whoami" },
+				undefined,
+				undefined,
+				makeCtx({ overlayResult: { action: "approved", password: "pw" } }),
+			);
+			expect(result.details.outcome).toBe("success");
+			expect(run).toHaveBeenCalledTimes(1);
+			expect(run).toHaveBeenCalledWith("whoami", cached ? "" : "pw");
+		} finally {
+			ticketMock = false;
+			await updateConfig(sudoSection, { promptTimeoutEnabled: true });
+		}
 	});
 });
 

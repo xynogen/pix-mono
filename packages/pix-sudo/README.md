@@ -8,7 +8,7 @@ Pi tool — `sudo_run` with interactive PAM password prompt.
 
 ## What it does
 
-Registers the `sudo_run` tool — run shell commands as root behind a permission dialog (the shared overlay from `@xynogen/pix-pretty`). Every command needs explicit per-call Allow/Deny, with a 60-second auto-deny timeout. That approval is never skipped.
+Registers the `sudo_run` tool — run shell commands as root behind a permission dialog (the shared overlay from `@xynogen/pix-pretty`). In normal mode, every command needs explicit per-call Allow/Deny, with a default 60-second auto-deny timeout until the first keypress.
 
 **Approval flow** — depends on PAM's sudo ticket cache:
 
@@ -27,6 +27,20 @@ Output is truncated to 50 KB / 2000 lines. In non-interactive (RPC/JSON) mode th
 - `/yolo` — auto-approves only when a valid PAM ticket is already cached (a password can't be auto-typed, so a first uncached root command still prompts). Only the Allow/Deny is skipped; nothing else changes.
 
 **Collapse** — completed calls collapse after the Pix delay into a row like `✓ sudo apt install ripgrep · exit 0 · 18 lines` (`⚡` denied/timed-out, `✗` nonzero exit). Before that, long output shows a preview whose last rows fade out, followed by `… N more lines (ctrl+o to expand)`. Expanding restores full stdout/stderr without restarting the timer. Configure via `collapse.delaySec` and `collapse.tools.sudo` in `~/.pi/agent/pix.json`. Approval and password overlays never collapse; passwords never appear in result metadata or render state.
+
+## Settings
+
+Set `sudo.promptTimeoutEnabled` to `false` in `~/.pi/agent/pix.json` to keep an untouched approval prompt open until you approve, deny, or cancel it:
+
+```json
+{
+  "sudo": {
+    "promptTimeoutEnabled": false
+  }
+}
+```
+
+The default is `true`, which keeps the initial 60-second auto-deny timer. The first keypress cancels that timer. Disabling it does not approve any command or change password handling, unattended modes, SSH prompts, or command-gating timeouts. Reload Pi after editing the file.
 
 ## Install
 
