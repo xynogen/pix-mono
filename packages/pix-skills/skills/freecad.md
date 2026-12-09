@@ -108,28 +108,31 @@ CNC: ISO 286 hole basis, diametral (not per side) and size-dependent, so read th
 
 Rotate to print orientation, drop on the bed; 3MF or STL to print, STEP to exchange, FCStd to edit; never scale a mesh. Use one chord tolerance (0.05 mm), verify `mesh.isSolid()` and `not mesh.hasNonManifolds()`, and write to a temp name then `os.replace` so a failed build keeps the old file.
 
+Check the triangle count of every exported mesh against the part (the project's `triangles` task, or `len(mesh.Facets)`). Keep the chord tolerance below what the printer can resolve (nozzle width, layer height) but no finer: a coarser mesh shows facets on curves and shrinks small holes; a finer one only bloats the file and slows the slicer. A part with only flat faces should stay small, and the count should grow with its curved area and small radii. If the count is far from that, find the cause (wrong tolerance, `Relative=True`, spline noise, a needless fillet) before changing the tolerance. Report the count with the tolerance used.
+
 ## Scripted parts (code architecture)
 
 New project: start from <https://github.com/xynogen/freecad-template> (`gh repo create <name> --template xynogen/freecad-template`). It provides `Part`, `EdgeSelector`, `finish`, `expect`, the value types and `Joint`/`Measured`/`Assumed`. `Fit`, `Report` and joint placement are not in it yet; add them with the first multi-part assembly. Rules:
 
-- Wrap a FreeCAD call only when the helper adds something: a project type (`Box3`, `Vec3`, `Direction`), input validation, or an error that names the numbers. Otherwise call FreeCAD directly (see "Check what FreeCAD already has"). The template wraps `extrude`, `revolve`, `makeLoft`, `makePipeShell`, `makeThickness`, `mirror`, `distToShape`, `check(True)`, shape arrays, constrained sketch profiles, edge selection and geometry checks.
+- Wrap a FreeCAD call only when the helper adds something: a project type (`Box3`, `Vec3`, `Direction`), input validation, or an error that names the numbers. Otherwise call FreeCAD directly (see "Check what FreeCAD already has"). The template wraps `extrude`, `revolve`, `makeLoft`, `makePipeShell`, `makeThickness`, `makeOffsetShape`, `mirror`, `distToShape`, `check(True)`, shape arrays, constrained sketch profiles, edge selection and geometry checks.
 - Flat `src/`, absolute imports, `tests/` mirroring `src/`, no geometry in `scripts/`.
-- A part is a class `Part[In]`: frozen-dataclass inputs, pure `shape(inp)` and `check(shape, inp)`; `base()` plus an ordered `features` tuple of `Fillet`/`Chamfer`/`Cut`; edges chosen by a named `EdgeSelector` that asserts the count.
-- Parts keyed by a `PartId` enum; placed by pairing `Joint`s; every fit a `Fit` value in one table; colour and visibility only in the output layer; reports are frozen dataclasses.
+- A part is a class `Part[In]`: frozen-dataclass inputs, pure `shape(inp)` and `check(shape, inp)`; `base()` returns the complete form with every hole and pocket, then an ordered `features` tuple of `Fillet`/`Chamfer` finishes it (never cut after rounding); edges chosen by a named `EdgeSelector` that asserts the count.
+- Bought parts (screws, inserts, bearings) are modelled from their standard in one module per item and returned by the part's `bought(inp)` in its own frame; the same shapes feed `check()` clearance and show as see-through ghosts in the assembly, never in the print export.
+- A part's name is its module file name (one `Part` per module), and outputs and the report are keyed by it; placed by pairing `Joint`s; every fit a `Fit` value in one table; colour and visibility only in the output layer; reports are frozen dataclasses.
 - Plain value types inside (`Vec3`, `Box3`, `Direction`); FreeCAD types only at the boundary through small Protocols.
 - Tag every physical input `Measured(value, tol)` or `Assumed(value, reason)`.
 - Assertions live in `check()` via named helpers (`expect.solid`, `expect.void`, `expect.clear`); construction code never asserts.
 
 ## Verify
 
-Build order: main shape → supports → modifiers → validation; decorative fillets and chamfers last. Cross-part values live in one config module; a part's own dimensions stay with the part.
+Build order: main shape → supports → modifiers → validation; decorative fillets and chamfers last. Printer, material and mesh values live in one config module; bought-part sizes in one module per bought item; values from other parts arrive through the part's `In`, never as aliased constants; a part's own dimensions stay with the part.
 
 Verify in this order, and stop at the first failure:
 1. Validity and exactly one solid.
 2. Bounding box and key dimensions, with numbers.
 3. Each feature present (probe a hole, a wall) and its absent space empty.
 4. Clearance and interference with neighbours; assembly path and tool access.
-5. Print export: watertight mesh, fits the bed in print orientation.
+5. Print export: watertight mesh, fits the bed in print orientation, triangle count right for the part.
 6. A render you inspect. A render is a review aid; it never proves a fit.
 
 Leave one runnable check for non-trivial geometry. A failed check must stop the build. If recompute is slow, measure first; keep fillets out of mid-tree, hide intermediate features, run heavy work headless. Kernel and display settings are user preferences: ask before changing, restore after.
