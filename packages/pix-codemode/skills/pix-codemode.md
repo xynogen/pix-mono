@@ -10,9 +10,9 @@ The script runs in a QuickJS sandbox: top-level `await` and `return` work, with 
 ## Call tools by their identifier
 
 - Call `await tools.<identifier>(args)`. A tool named `mcp__docs__search` is `tools.mcp__docs__search`.
-- Only tools listed in the `codemode` description, or found with `await searchTools("query")`, exist under `tools`. `tool_search` itself is not a script tool: `tools.tool_search` failed 28 times in history.
-- A tool that is not listed: `await describeTool(name)` shows its schema; `ALL_TOOLS` lists every callable name.
-- Most tools resolve to a string. Tools whose declaration says so resolve to an object; `bash`, for example, returns `{ output, exit_code, ... }`.
+- The `codemode` system-prompt section names non-deferred tools and lists every namespace on one line. Deferred tools are not named there: look them up with `await api("name")`, `api("namespace")` or `api({ query, namespace? })`; `searchTools("query")` also works. `tool_search` itself is not a script tool: `tools.tool_search` failed 28 times in history.
+- A name that differs from exactly one tool's only in case or punctuation calls that tool (`tools.Bash`, `tools.MCP__Docs__search`). `describeTool(name)` shows a schema; `ALL_TOOLS` lists every callable name.
+- Tools with an output schema resolve to an object; `bash`, for example, returns `{ output, exit_code, ... }`, and `api()` / `describeTool()` show it. Others resolve to their text.
 
 ## Batch independent calls
 
@@ -37,7 +37,7 @@ return r.map((x) => (x.status === "fulfilled" ? x.value : `ERR ${x.reason}`)).jo
 
 | Error | Fix |
 |---|---|
-| `tools.tool_search does not exist` | Call `tool_search` directly, outside the script, or use `searchTools()`. |
+| `tools.tool_search does not exist` | Call `tool_search` directly, outside the script, or use `api()` / `searchTools()`. |
 | `SyntaxError: unexpected end of string` | Long strings with quotes or backticks: build them with template literals, or pass arrays. |
 | `oldText matches more than once` | The inner `edit` call needs a unique match or hash anchors. |
 | `Script aborted` | The user cancelled, or a call ran too long. Split the script. |
