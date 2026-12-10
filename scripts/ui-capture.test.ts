@@ -186,7 +186,7 @@ const hostThemeKeys = [
 ];
 
 test("opt-in fixture checks installed host reads and real Markdown semantic roles", async () => {
-	expect(VERSION).toBe("1.8.0");
+	expect(VERSION).toBe("1.9.0");
 	const source = readFileSync(
 		new URL(
 			"./modes/interactive/theme/theme.js",
