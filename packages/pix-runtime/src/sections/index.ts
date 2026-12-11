@@ -24,6 +24,7 @@ export {
 	prettySection,
 	type RenderSize,
 } from "./pretty.ts";
+export { type SudoConfig, sudoSection } from "./sudo.ts";
 
 import { collapseSection } from "./collapse.ts";
 import { compactionSection } from "./compaction.ts";
@@ -32,6 +33,7 @@ import { gateSection } from "./gate.ts";
 import { ioSection } from "./io.ts";
 import { optimizerSection } from "./optimizer.ts";
 import { prettySection } from "./pretty.ts";
+import { sudoSection } from "./sudo.ts";
 
 export {
 	type ExtensionsConfig,
@@ -63,6 +65,7 @@ export const builtinSections = [
 	ioSection,
 	optimizerSection,
 	gateSection,
+	sudoSection,
 	compactionSection,
 	editSection,
 	fetchSection,

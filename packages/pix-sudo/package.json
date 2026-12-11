@@ -1,6 +1,6 @@
 {
 	"name": "@xynogen/pix-sudo",
-	"version": "0.6.2",
+	"version": "0.6.3",
 	"description": "Pi tool — sudo_run with interactive PAM password prompt (PAM via sudo -S)",
 	"type": "module",
 	"main": "src/index.ts",
@@ -39,7 +39,7 @@
 	},
 	"dependencies": {
 		"@xynogen/pix-pretty": "^3.6.2",
-		"@xynogen/pix-runtime": "^0.26.1"
+		"@xynogen/pix-runtime": "^0.26.2"
 	},
 	"peerDependencies": {
 		"typebox": "*",

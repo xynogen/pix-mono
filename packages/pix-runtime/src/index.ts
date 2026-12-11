@@ -67,6 +67,8 @@ export {
 	optimizerSection,
 	type PrettyConfig,
 	prettySection,
+	type SudoConfig,
+	sudoSection,
 } from "./sections/index.ts";
 export {
 	type FindExecutableOptions,

@@ -1,6 +1,6 @@
 {
 	"name": "@xynogen/pix-core",
-	"version": "0.9.4",
+	"version": "0.9.5",
 	"description": "Pi extension bundle — installs and activates all core pix-* extensions",
 	"type": "module",
 	"main": "src/extension.ts",
@@ -42,7 +42,7 @@
 		"access": "public"
 	},
 	"dependencies": {
-		"@xynogen/pix-runtime": "^0.26.1",
+		"@xynogen/pix-runtime": "^0.26.2",
 		"@xynogen/pix-data": "^0.6.3",
 		"@xynogen/pix-pretty": "^3.6.3",
 		"@xynogen/pix-welcome": "^0.2.21",
