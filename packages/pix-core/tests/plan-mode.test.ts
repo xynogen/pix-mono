@@ -5,7 +5,6 @@ import {
 	CustomEditor,
 	type ExtensionAPI,
 	type ExtensionContext,
-	type KeybindingsManager,
 	type ToolCallEvent,
 	type ToolCallEventResult,
 } from "@earendil-works/pi-coding-agent";
@@ -144,12 +143,17 @@ describe("modeStatus", () => {
 });
 
 describe("attachModeKeys", () => {
-	it("Shift+Tab toggles mode, Tab cycles thinking only in an empty prompt", () => {
+	it("keeps both Pix and Pi thinking shortcuts from cycling with a draft", () => {
 		const tui = { requestRender() {} } as unknown as TUI;
+		// SAFETY: CustomEditor only calls matches() on the keybinding manager.
+		const keybindings = {
+			matches: (data: string, action: string) =>
+				action === "app.thinking.cycle" && ["\t", "\x07"].includes(data),
+		} as ConstructorParameters<typeof CustomEditor>[2];
 		const editor = new CustomEditor(
 			tui,
 			{ borderColor: (t: string) => t, selectList: {} } as EditorTheme,
-			{ matches: () => false } as unknown as KeybindingsManager,
+			keybindings,
 		);
 		let toggles = 0;
 		let cycles = 0;
@@ -164,9 +168,13 @@ describe("attachModeKeys", () => {
 		});
 		editor.handleInput("a");
 		editor.handleInput("\t");
+		editor.handleInput("\x07");
 		editor.handleInput("\x1b[Z");
 		expect({ toggles, cycles }).toEqual({ toggles: 2, cycles: 1 });
-		expect(editor.getText()).toStartWith("a");
+		expect(editor.getText()).toBe("a");
+		editor.setText("");
+		editor.handleInput("\x07");
+		expect(cycles).toBe(2);
 	});
 });
 

@@ -113,7 +113,7 @@
     },
     "packages/pix-core": {
       "name": "@xynogen/pix-core",
-      "version": "0.9.4",
+      "version": "0.9.5",
       "dependencies": {
         "@xynogen/pix-ask": "^0.4.5",
         "@xynogen/pix-bash": "^0.2.20",
@@ -136,7 +136,7 @@
         "@xynogen/pix-prompts": "^0.6.6",
         "@xynogen/pix-read": "^0.4.17",
         "@xynogen/pix-runtime": "^0.26.1",
-        "@xynogen/pix-skills": "^0.13.0",
+        "@xynogen/pix-skills": "^0.13.1",
         "@xynogen/pix-subagent": "^0.11.3",
         "@xynogen/pix-todo": "^0.5.0",
         "@xynogen/pix-update": "^0.2.16",

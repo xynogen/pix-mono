@@ -105,23 +105,37 @@ export function listPlans(cwd: string): Plan[] {
 		.sort((a, b) => b.updated_at - a.updated_at || b.file.localeCompare(a.file));
 }
 
-/**
- * Shift+Tab toggles plan mode. Tab cycles the thinking level, but only in an empty
- * prompt with no autocomplete list open. Any text keeps Tab for Pi's completion.
- * The thinking cycle reuses Pi's own `app.thinking.cycle` handler (status line included).
- */
-export function attachModeKeys(editor: CustomEditor, toggleMode: () => void): void {
+/** Restrict keyboard thinking changes to an empty prompt, even with custom Pi bindings. */
+export function attachModeKeys(
+	editor: Pick<CustomEditor, "getText" | "handleInput"> &
+		Partial<Pick<CustomEditor, "actionHandlers" | "isShowingAutocomplete">>,
+	toggleMode: () => void,
+): void {
+	// Pi can load the editor from a different module instance than the extension.
+	const { actionHandlers } = editor;
+	if (!(actionHandlers instanceof Map)) return;
 	const handleInput = editor.handleInput.bind(editor);
 	editor.handleInput = (data: string) => {
 		if (matchesKey(data, "shift+tab")) {
 			toggleMode();
 			return;
 		}
-		if (matchesKey(data, "tab") && editor.getText() === "" && !editor.isShowingAutocomplete()) {
-			editor.actionHandlers.get("app.thinking.cycle")?.();
+		const action = "app.thinking.cycle";
+		const canCycle = editor.getText() === "" && !editor.isShowingAutocomplete?.();
+		const cycle = actionHandlers.get(action);
+		if (canCycle && cycle && matchesKey(data, "tab")) {
+			cycle();
 			return;
 		}
-		handleInput(data);
+		if (canCycle || !cycle) return handleInput(data);
+
+		// Let the editor handle Tab normally, even if Pi also binds it to thinking.
+		actionHandlers.delete(action);
+		try {
+			handleInput(data);
+		} finally {
+			actionHandlers.set(action, cycle);
+		}
 	};
 }
 
@@ -216,14 +230,12 @@ export default function registerPlanMode(pi: ExtensionAPI): void {
 		handler: (ctx) => apply(ctx, !enabled),
 	});
 
-	// ponytail: registerShortcut("tab") runs before the editor and would break Pi's
-	// Tab autocomplete. Wrap the editor so Tab acts only when the prompt is empty.
 	pi.on("session_start", (_event, ctx) => {
 		if (ctx.mode !== "tui") return;
 		const previous = ctx.ui.getEditorComponent();
 		ctx.ui.setEditorComponent((tui, theme, kb) => {
 			const editor = previous?.(tui, theme, kb) ?? new CustomEditor(tui, theme, kb);
-			if (editor instanceof CustomEditor) attachModeKeys(editor, () => apply(ctx, !enabled));
+			attachModeKeys(editor, () => apply(ctx, !enabled));
 			return editor;
 		});
 	});
