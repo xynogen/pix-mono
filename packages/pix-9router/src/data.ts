@@ -27,11 +27,13 @@ export interface RouterModel {
 	max_tokens?: number;
 	maxTokens?: number;
 	owned_by?: string;
+	thinking_levels?: string[] | null;
 	/** 9router v1 API nests these inside capabilities */
 	capabilities?: {
 		contextWindow?: number;
 		maxOutput?: number;
 		reasoning?: boolean;
+		thinkingCanDisable?: boolean;
 		vision?: boolean;
 		[key: string]: unknown;
 	};
