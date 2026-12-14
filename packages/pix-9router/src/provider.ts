@@ -67,7 +67,7 @@ interface RouterModelsResponse {
 
 const COMPAT = {
 	supportsDeveloperRole: false,
-	supportsUsageInStreaming: false,
+	supportsUsageInStreaming: true,
 	maxTokensField: "max_tokens",
 } as const;
 
