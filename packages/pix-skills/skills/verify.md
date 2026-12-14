@@ -13,7 +13,7 @@ disable-model-invocation: true
 2. **Reproduce the original case.** Bug fix → run the original failing scenario and confirm it is gone. Feature → walk the user flow end to end.
 3. **Check for regressions.** Run integration or smoke tests if they exist. Check the code next to the change. Read the diff for changes you did not intend.
 4. **Check the output.** No new warnings or errors. No debug logs or commented-out code. Docs updated if a public interface changed.
-5. **Report** what you verified, how (commands and results), and what is still uncertain. Never hide uncertainty.
+5. **Report** the verdict first, then what you verified, how (commands and results), and what remains uncertain. Use plain text for a short reply. For three or more comparable checks, use a compact Markdown table with text statuses such as `:green[pass]`, `:red[fail]`, and `:yellow[not checked]`. Keep errors visible and use `::fold` for long logs, not for the result. Do not use status emoji.
 
 ## Not done if
 

@@ -25,23 +25,9 @@ If the target is unclear (whole repo, one package, one diff), ask once.
 
 ## Report
 
-```
-## Audit findings — [scope]
+Lead with the scope and what needs attention first. List findings in severity order: `:red[Critical]`, `:yellow[Warning]`, then `:blue[Info]`. Give each finding a title, `file:line`, evidence, and a fix. Redact secrets from evidence. Do not use status emoji.
 
-### Critical
-- **[Issue]** — `file:line`
-  Evidence: [exact snippet]
-  Fix: [step]
-
-### Warning
-- **[Issue]** — `file:line` · Fix: [step]
-
-### Info
-- **[Issue]** — `file:line` · Note: [context]
-
-## Summary
-[N critical, N warning, N info. Scanned: [what]. Not checked: [what]. Fix first: [item].]
-```
+For a longer audit, use up to three `::card` totals for verified finding counts or a compact Markdown table for three or more scan results with the same fields. Keep critical findings visible; use `::fold` only for long supporting output. Finish with what was not checked and why.
 
 ## Rules
 

@@ -16,7 +16,7 @@ Goal: the reader understands the code from your answer alone. They do not need t
    - Trace the data: where it enters, what changes it, where it leaves.
    - Give the reason for each non-obvious choice. If the reason is unknown, say so. Do not invent one.
    - List the types, invariants, and assumptions the code needs.
-4. **Report** in this form:
+4. **Report** in this form. Omit sections that add nothing. For a verified flow with three or more parts, use a short Mermaid diagram before the explanation instead of the arrow line. Use a compact Markdown table only when three or more items share the same fields.
 
 ```
 ## What it does

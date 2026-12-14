@@ -507,7 +507,7 @@
     },
     "packages/pix-skills": {
       "name": "@xynogen/pix-skills",
-      "version": "0.13.0",
+      "version": "0.13.1",
       "dependencies": {
         "@xynogen/pix-gate": "^0.5.0",
         "@xynogen/pix-pretty": "^3.4.0",

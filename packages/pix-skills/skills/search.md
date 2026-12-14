@@ -40,4 +40,6 @@ Terms tried: [list]
 [Surprises only: dead paths, missing tests, conflicting copies.]
 ```
 
+Use a compact Markdown table when three or more locations share the same fields. Use a short Mermaid flowchart for a verified call chain with branches or several parts, then explain the key path. For a small result, keep the list and skip the diagram.
+
 No match → say so and list the terms you tried.

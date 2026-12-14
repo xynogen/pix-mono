@@ -22,5 +22,5 @@ Goal: the reader gets the full picture in the fewest tokens.
 **[Subject]**
 - [Core fact]
 - [Config/data] — `value`
-- ⚠️ [Uncertain point] (confidence: X%)
+- Uncertain: [point] (confidence: [level])
 ```

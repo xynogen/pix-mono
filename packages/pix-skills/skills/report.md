@@ -1,131 +1,53 @@
 ---
 name: report
-description: Writes a detailed report that reads well in a terminal — verdict first, then numbered findings with severity, file:line, cause, impact, and fix, plus what was checked and what was not. Emoji only as a status marker beside a text label, never as decoration. Use when the user asks for a "report", "laporan", "status report", or "write up what we did".
+description: Writes an evidence-based chat report with a clear verdict, numbered findings, checks, and next steps. Uses Pix display directives and compact Markdown tables when they make the report easier to scan. Use when the user asks for a "report", "laporan", "status report", or "write up what we did".
 disable-model-invocation: true
 ---
 # Report
 
-Goal: the reader sees the verdict at once, and gets enough detail on every real problem to act on it without asking again. The report reads well in an 80-column terminal.
+Lead with the verdict. Give the reader enough evidence to decide what to do next.
 
-## Steps
+## Build the report
 
-1. Collect facts from the conversation, code, and commands. Never report from memory. Re-run a check if its result may be stale.
-2. For each finding, get the evidence: `file:line`, command output, or test name. Read the code around it so you can state the cause.
-3. Print the report in chat, in the user's language. Size follows content: about 30–60 lines. Above 80 lines, give every finding in short form and offer "detail #N".
+1. **Verdict:** Use `DONE`, `READY`, `READY WITH FIXES`, or `BLOCKED`. Say why in one sentence. Add a status color for a substantial report, not an emoji.
+2. **Scope:** Name the commits, packages, or files you checked. Collect evidence from the conversation, code, and command output. Re-run a check if its result may be stale.
+3. **Findings:** Sort by severity, then impact. Number each finding so the user can ask for `detail #N`. Include the symptom, `file:line` (or command or test), cause, impact, and concrete fix. Mark inferences `(likely)` and unchecked claims `(unverified)`. If there are no findings, say so.
+4. **Checks and gaps:** Give the command and result for each check. Keep failures, exact errors, and unverified areas visible. Say why each check was skipped or not run.
+5. **Next:** List the actions in order, with the file or package each affects. Omit this section if no action is needed.
 
-## Format
+## Choose the simplest layout
 
-```markdown
-**Verdict:** [emoji] [WORD] — [one sentence: state + what blocks done]
+- Use plain Markdown for a short status. Do not add visuals just to fill the format. Use text labels, not status emoji; color must never carry the meaning alone.
+- Use a short Markdown table for three or more checks with the same fields. Use a list if commands or errors would make the table wide. Keep finding explanations out of table cells.
+- Use `:red[HIGH]`, `:yellow[MED]`, and `:blue[LOW]` for finding severity. Keep the number, symptom, evidence, and fix visible.
+- Use `::card` for two to four verified headline totals if they help the reader decide. Do not repeat those totals in a table or chart.
+- Use `::bar` to compare one measured value across three or more groups, `::stacked` to show parts of one whole, or `:spark` for a short trend. Include the unit and use verified values only. Choose one view per dataset.
+- Use `:badge` for a short tag that helps identify a phase or category. Skip it if the heading or status label already says the same thing.
+- Use `::fold[Label]` and a closing `::fold` for long logs, traces, or additional evidence. If there are more than eight findings, show the most important ones in full and summarize the rest by number. Do not hide blockers in a fold.
+- Use a short Mermaid diagram when it explains a verified flow or cause chain better than text. Follow it with the one point the reader should take away.
 
-**Scope:** [what was checked: commits, packages, files, commands]
-
-**Findings**
-
-1. 🔴 [HIGH] [symptom, one line]
-   Where:  `file:line`
-   Cause:  [why it happens, one sentence]
-   Impact: [what breaks, for whom, when]
-   Fix:    [concrete change]
-
-2. 🟡 [MED] [symptom]
-   ...
-
-**Checks:** ✅ [n] tests pass · ✅ lint · ❌ typecheck FAIL (`[error]`)
-**Not checked:** [area] ([reason]), [area] ([reason])
-
-**Next:**
-1. [step] — [file or package]
-2. [step] — [file or package]
-```
-
-## Rules
-
-Readers scan first, then read the items they care about. Write for both.
-
-1. **Front-load.** Put the verdict on line 1. Start each finding with its severity label and a one-line symptom. Put the detail on indented lines below it.
-2. **Emoji as markers, not decoration.** The text label carries the meaning. The emoji is only a fast visual cue, because it renders differently per terminal and font.
-   - Use only this set: 🔴 HIGH · 🟡 MED · 🔵 LOW · ✅ pass · ❌ FAIL · ⚠️ partial or warning.
-   - Put it only at the start of a verdict, finding, or check item. Use at most one per line.
-   - Always pair it with a text label: `🔴 [HIGH]`, `✅ 584 pass`, `❌ format FAIL`.
-   - Never put emoji in prose, in `Cause:`/`Impact:`/`Fix:` lines, in headings, in tables, or in the `Next:` list.
-   - Verdict words: `DONE`, `READY`, `READY WITH FIXES`, `BLOCKED`. Write the bad state in uppercase, so it stands out even when the emoji does not render.
-3. **Order and number.** Sort findings by severity, then by impact. Number them, so the user can say "detail #2".
-4. **Chunk.** Give at most 8 findings in full. List the rest as one line each under `**Minor (+N)**`.
-5. **Evidence beside the claim.** Every finding has a `Where:` line with `file:line`, a command, or a test name. Quote the exact error string in backticks when there is one.
-6. **Fit the terminal.** Keep lines to 80 characters or less. Do not use `#` headings. Indent finding detail by 3 spaces and align the field names. Put one blank line between findings and between sections.
-
-**Language:** write in the user's language with STE100 rules (common words, short active sentences, one fact per sentence), in that language's own grammar. Keep standard English technical terms as-is (`race condition`, `signature resistance`, `passive PoE`). Never translate them literally. Keep code names, paths, versions, and errors exact. Field names (`Where`, `Cause`, `Impact`, `Fix`) may use the user's language.
-
-## Content
-
-- **Each finding has five parts:** symptom, location, cause, impact, and fix. If you do not know a part, write `(unverified)`. Never guess.
-- **Fact or inference:** mark inference as `(likely)`. Mark claims you did not check as `(unverified)`.
-- **Exact values:** keep exact numbers, paths, versions, status codes, and error strings.
-- **Strengths:** give them on one `**Good:**` line with at most 3 items, and only when they affect the decision.
-- **Not checked:** list what you did not check, with a reason (no access, no test, out of scope).
-- **Next:** give ordered steps, each with the file or package it touches.
-- **No filler:** no intro, no outro, and no restating the request.
-- **Nothing broken:** write `**Findings:** none`, then say what you checked.
-- **"detail #N":** expand only that item, with a code excerpt, the trace, and alternative fixes.
-
-## Visual tools
-
-Use one only when it is clearer than text.
-
-| Data | Tool | Limit |
-|---|---|---|
-| Quality, fit, confidence | Stars `★★★☆☆` | Out of 5, next to an exact count |
-| Same fields over 3+ items | Compact table | ≤ 4 columns, ≤ 80 chars, no sentences |
-| Flow, layers, before/after | ASCII diagram | ≤ 8 lines, ≤ 70 chars, code block, mark the problem with `<-- #N` |
+Write in the user's language. Keep identifiers, paths, versions, errors, and counts exact. If the user asks for `detail #N`, expand only that finding.
 
 ## Example
 
-````markdown
-**Verdict:** ⚠️ READY WITH FIXES — the intrusion feature (6 commits) works;
-2 HIGH and 2 MED issues block prod.
+```markdown
+**Verdict:** :red[BLOCKED] — retries can create duplicate receipts.
 
-**Scope:** commits a1b2c3..f6e7d8, `intrusion_*` modules, pytest, ruff.
+**Scope:** Receipt writes and the retry path.
 
-**Findings**
+1. :red[HIGH] Retrying a request creates a second receipt
+   - Where: `receipts.ts:42`
+   - Cause: The write ignores the request ID.
+   - Impact: Customers may receive two receipts for one payment.
+   - Fix: Store the request ID and enforce its uniqueness.
 
-1. 🔴 [HIGH] A worker can resolve another camera's event
-   Where:  `intrusion_service.py:209`
-   Cause:  `resolve()` filters by `event_id` only, not by `camera_id`.
-   Impact: any worker can close any open alert; the audit log shows the
-           wrong camera.
-   Fix:    add `camera_id` to the WHERE clause; return 404 on a mismatch.
+| Check | Result |
+|---|---|
+| `bun test --isolate tests/receipts.test.ts` | :red[fail] |
+| `bun run lint` | :green[pass] |
+| `bun run typecheck` | :green[pass] |
 
-2. 🔴 [HIGH] Concurrent uploads overwrite MinIO evidence
-   Where:  `intrusion_service.py:236`
-   Cause:  the object key is `event_id.jpg`, with no lock and no version.
-   Impact: the second upload replaces the first; the evidence is lost.
-   Fix:    key by `event_id/<uuid>.jpg`, or enable bucket versioning.
+**Not checked:** Staging retries (no access).
 
-3. 🟡 [MED] A second resolve returns 200, not 409
-   Where:  `intrusion_repository.py:216`
-   Cause:  the update does not check the current status.
-   Impact: clients cannot detect a double resolve.
-   Fix:    `WHERE status = 'open'`; return 409 when 0 rows match.
-
-4. 🟡 [MED] Config upsert is not atomic; parallel PUT gives 500
-   Where:  `intrusion_repository.py:59`
-   Cause:  SELECT then INSERT, without `ON CONFLICT`.
-   Impact: `UniqueViolation` under load (reproduced with 2 parallel PUTs).
-   Fix:    `INSERT ... ON CONFLICT (camera_id) DO UPDATE`.
-
+**Next:** Fix the write in `receipts.ts` and rerun the retry test.
 ```
-worker --> service --> PostgreSQL   pass (tx)
-              \------> MinIO        same key, no lock  <-- #2
-```
-
-**Checks:** ✅ 584 tests pass · ✅ ruff · ❌ format FAIL (6 files)
-**Not checked:** concurrency under load (no test), PG + MinIO together (no
-staging access), monitoring and analytics (out of scope)
-**Quality:** Design ★★★★☆ · Tests ★★☆☆☆ (no concurrency tests)
-
-**Next:**
-1. Fix #1 and #2 — `intrusion_service.py`
-2. Add regression tests for #1–#4 — `tests/test_intrusion.py`
-3. Run `ruff format` — 6 files
-````

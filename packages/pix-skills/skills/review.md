@@ -24,15 +24,13 @@ Read the repo instructions first (AGENTS.md, CONTRIBUTING, linter config). They 
 
 ## Report
 
-```
-### [Blocker|Major|Minor] [title] — `file:line` (real line numbers from the hunk header, not offsets inside the hunk)
-**Problem:** [what is wrong, with evidence]
-**Fix:** [concrete change]
-```
+Start with the verdict and scope. List findings in severity order with a short title, the actual `file:line`, the problem and its evidence, and a concrete fix. Number findings so the user can refer to them.
+
+For longer reviews, mark severity with `:red[Blocker]`, `:yellow[Major]`, or `:blue[Minor]`. Keep findings visible. Use a compact Markdown table for three or more check results with the same fields, or `::fold` for long supporting output. Use plain text for a brief review; do not use status emoji.
 
 Severity: **Blocker** = incorrect, unsafe, or untested new behavior. **Major** = will cause trouble (debug logs that leak data, dead code). **Minor** = style and polish.
 
-End with one verdict:
+Use one verdict: `:red[Fail]`, `:yellow[Pass with suggestions]`, or `:green[Pass]` (plain labels also work):
 
 - **Fail** — any blocker: logic error, missing tests for new behavior, security issue, broken contract.
 - **Pass with suggestions** — correct, with Major or Minor items.
