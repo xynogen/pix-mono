@@ -1,0 +1,40 @@
+import { expect, mock, test } from "bun:test";
+
+const exec = await import("@xynogen/pix-runtime/exec");
+const runBinary = mock(async (_name: string, _args: string[]) => ({
+	code: 0,
+	stdout: "",
+	stderr: "",
+}));
+mock.module("@xynogen/pix-runtime/exec", () => ({ ...exec, runBinary }));
+
+const { probeKeyAuth, probePasswordAuth } = await import("../src/lib.ts");
+
+test("login probes work with Windows shells and only retry on auth rejection", async () => {
+	const host = { host: "node.invalid", user: "user" };
+	await expect(probeKeyAuth(host, "none")).resolves.toBe("ok");
+	await expect(probePasswordAuth(host, "none", "test-password")).resolves.toBe(true);
+	expect(runBinary.mock.calls.map(([name, args]) => [name, args.at(-1)])).toEqual([
+		["ssh", "exit 0"],
+		["sshpass", "exit 0"],
+	]);
+
+	runBinary.mockResolvedValue({
+		code: 255,
+		stdout: "",
+		stderr: "exec request failed on channel 0",
+	});
+	await expect(probeKeyAuth(host, "none")).resolves.toBe("unreachable");
+	await expect(probePasswordAuth(host, "none", "test-password")).resolves.toBe(true);
+
+	runBinary.mockResolvedValue({
+		code: 255,
+		stdout: "",
+		stderr: "user@node.invalid: Permission denied (publickey,password).\r\n",
+	});
+	await expect(probeKeyAuth(host, "none")).resolves.toBe("auth");
+	await expect(probePasswordAuth(host, "none", "test-password")).resolves.toBe(false);
+
+	runBinary.mockResolvedValue({ code: 5, stdout: "", stderr: "" });
+	await expect(probePasswordAuth(host, "none", "test-password")).resolves.toBe(false);
+});

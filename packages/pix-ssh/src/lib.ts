@@ -495,16 +495,19 @@ export async function resetKnownHost(
 }
 
 /** Outcome of the key-auth probe. `ok` = connected without a password;
- * `auth` = reachable but needs a password; `unreachable` = host down / timeout
- * / DNS — a password won't help, so don't prompt. */
+ * `auth` = credentials rejected; `unreachable` = probe failed without an auth rejection. */
 export type ProbeResult = "ok" | "auth" | "unreachable";
+
+function loginRejected(code: number | null, stderr: string): boolean {
+	return code === 255 && /: Permission denied \([^)]+\)\.\r?$/im.test(stderr);
+}
 
 /**
  * Probe key-based (or agent, or existing-master) auth with `BatchMode=yes` so
  * ssh never prompts. Distinguishes three cases from the exit code + stderr:
  * clean connect (ok), auth rejected but host reachable (auth), and
- * connection/DNS failure (unreachable) — the last must NOT trigger a password
- * prompt, since a login password can't fix an unreachable host.
+ * other probe failures (unreachable) — the last must NOT trigger a password
+ * prompt, since a password can't fix a transport or remote shell failure.
  * Pass `controlPath = "none"` to bypass a live master: a password-authed master
  * answers `ok` for any probe, which hides whether the key itself works.
  */
@@ -513,12 +516,22 @@ export async function probeKeyAuth(
 	controlPath: string,
 	signal?: AbortSignal,
 ): Promise<ProbeResult> {
-	const args = [...baseSshArgs(spec, controlPath), "-o", "BatchMode=yes", hostTarget(spec), "true"];
+	const args = [
+		...baseSshArgs(spec, controlPath),
+		"-o",
+		"BatchMode=yes",
+		hostTarget(spec),
+		"exit 0",
+	];
 	try {
 		const result = await runBinary("ssh", args, { signal });
 		if (result.code !== 0 && detectHostKeyFailure(result.stderr))
 			throw new HostKeyError(result.stderr);
-		return result.code === 0 ? "ok" : isUnreachable(result.stderr) ? "unreachable" : "auth";
+		return result.code === 0
+			? "ok"
+			: loginRejected(result.code, result.stderr)
+				? "auth"
+				: "unreachable";
 	} catch (error) {
 		signal?.throwIfAborted();
 		if (error instanceof HostKeyError) throw error;
@@ -549,9 +562,8 @@ export async function closeMaster(
 /**
  * Validate an SSH *login* password by attempting one real password auth. Forces
  * password auth (no pubkey/agent) with a single prompt, fed via `sshpass -e`
- * (env, never argv). Returns true only on a clean login; an auth rejection
- * returns false so the overlay can re-prompt. Unreachable/spawn errors return
- * true — a password can't fix connectivity, so defer to the real run instead of
+ * (env, never argv). Returns false only on an auth rejection so the overlay
+ * can re-prompt. Other failures are deferred to the real run instead of
  * burning retry attempts. ponytail: each call is one fresh connection (its own
  * MaxAuthTries counter, NumberOfPasswordPrompts=1), so retries don't stack
  * toward a per-connection lockout; a host with fail2ban-style IP banning is the
@@ -576,15 +588,15 @@ export async function probePasswordAuth(
 		"-o",
 		"NumberOfPasswordPrompts=1",
 		hostTarget(spec),
-		"true",
+		"exit 0",
 	];
 	try {
 		const result = await runBinary("sshpass", args, {
 			signal,
 			env: { ...process.env, SSHPASS: password },
 		});
-		// Defer a key change during password entry to the real run, not a wrong-password retry.
-		return result.code === 0 || detectHostKeyFailure(result.stderr) || isUnreachable(result.stderr);
+		// sshpass uses exit code 5 for rejected passwords.
+		return result.code !== 5 && !loginRejected(result.code, result.stderr);
 	} catch {
 		signal?.throwIfAborted();
 		return true;
