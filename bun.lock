@@ -19,7 +19,7 @@
     },
     "packages/pix-9router": {
       "name": "@xynogen/pix-9router",
-      "version": "0.10.0",
+      "version": "0.10.1",
       "dependencies": {
         "@xynogen/pix-data": "^0.6.3",
         "@xynogen/pix-runtime": "^0.22.2",
