@@ -13,7 +13,7 @@ import {
 	setCellDimensions,
 } from "@earendil-works/pi-tui";
 import { renderDirectives } from "../src/directives.js";
-import { renderImageRows } from "../src/image.js";
+import { patchImagePayloads, renderImageRows } from "../src/image.js";
 import pixDisplayExtension from "../src/index.js";
 import tablesExtension from "../src/tables.js";
 
@@ -148,6 +148,17 @@ describe("::image framing and table cells", () => {
 		const top = lines.findIndex((line) => line.includes("╭"));
 		expect(top).toBeGreaterThanOrEqual(0);
 		expect(lines.slice(top).some((line) => line.includes("╰"))).toBe(true);
+	});
+
+	it("keeps the Kitty payload out of the Markdown source and restores it after render", () => {
+		kitty();
+		patchImagePayloads();
+		const md = renderDirectives(`::image[dot]{${src} width=6}`, 40);
+		expect(md).toContain(",pix=");
+		expect(md).not.toContain(PNG.toString("base64").slice(0, 40));
+		const lines = new Markdown(md, 0, 0, theme).render(40).join("\n");
+		expect(lines).toContain(PNG.toString("base64").slice(0, 40));
+		expect(lines).not.toContain(",pix=");
 	});
 
 	it("sizes width=N% as a share of the reply or the table column", () => {

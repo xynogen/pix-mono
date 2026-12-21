@@ -14,8 +14,10 @@ import {
 	getCellDimensions,
 	getImageDimensions,
 	Image,
+	Markdown,
 } from "@xynogen/pix-pretty/tui";
 import { readFileSync, statSync } from "@xynogen/pix-runtime/fs";
+import { wrapMethod } from "@xynogen/pix-runtime/patch";
 import { localFilePath, requireFrom } from "@xynogen/pix-runtime/paths";
 
 const IMAGE = /^::image\[([^\]\n]*)\](?:\{([^}\n]*)\})?\s*$/;
@@ -273,9 +275,9 @@ export const FRAME_COLS = 2 + 2 * PAD_X;
 export function frameImage(image: string[], width: number): string[] {
 	// The columns Pi's Image actually drew, which can differ from the requested cap.
 	const cols = Number(/[;,]c=(\d+)/.exec(image[0] ?? "")?.[1]);
-	if (getCapabilities().images !== "kitty" || !(cols > 0) || cols + FRAME_COLS > width) {
-		return image;
-	}
+	if (getCapabilities().images !== "kitty" || !(cols > 0)) return image;
+	const seq = stashPayload(image[0] ?? "");
+	if (cols + FRAME_COLS > width) return [seq, ...image.slice(1)];
 	const pad = " ".repeat(PAD_X);
 	const under = " ".repeat(cols);
 	const side = `${FG_DIM}│${RST}`;
@@ -288,10 +290,54 @@ export function frameImage(image: string[], width: number): string[] {
 	return [
 		`${FG_DIM}╭${rule}╮${RST}`,
 		...Array<string>(PAD_Y).fill(blank),
-		...image.map((row, i) =>
-			i === 0 ? `${margin}${side}${pad}${row}${under}${pad}${side}` : blank,
+		...image.map((_row, i) =>
+			i === 0 ? `${margin}${side}${pad}${seq}${under}${pad}${side}` : blank,
 		),
 		...Array<string>(PAD_Y).fill(blank),
 		`${FG_DIM}╰${rule}╯${RST}`,
 	];
+}
+
+// Kitty payloads stay out of the Markdown text: marked scans each paragraph with
+// backtracking regexes, and a photo's base64 (hundreds of KB) overflowed V8's stack there.
+// The placeholder keeps the controls (`c=`, `r=`), so Pi lays the row out as an image row.
+const payloads = new Map<string, string>();
+// Above the frame caches combined (image 16, math 32, Mermaid 16): a cached frame finds its payload.
+const MAX_PAYLOADS = 128;
+const PLACEHOLDER = /\x1b_G[^;\x1b]*,pix=\d+;\x1b\\/g;
+
+/** A short stand-in for a Kitty sequence; the same sequence always gets the same one. */
+export function stashPayload(seq: string): string {
+	const controls = /^\x1b_G([^;\x1b]*);/.exec(seq)?.[1];
+	if (controls === undefined) return seq;
+	const key = `\x1b_G${controls},pix=${seq.length};\x1b\\`;
+	payloads.delete(key);
+	payloads.set(key, seq);
+	if (payloads.size > MAX_PAYLOADS) payloads.delete(payloads.keys().next().value ?? "");
+	return key;
+}
+
+/** Lines with each placeholder swapped back for its sequence; an evicted one draws nothing. */
+export function restorePayloads(lines: readonly string[]): readonly string[] {
+	if (!lines.some((line) => line.includes(",pix="))) return lines;
+	return lines.map((line) => line.replace(PLACEHOLDER, (key) => payloads.get(key) ?? ""));
+}
+
+/** Restore stashed payloads after Pi's Markdown has lexed and laid out the placeholders. */
+export function patchImagePayloads(): void {
+	const restored = new WeakMap<readonly string[], readonly string[]>();
+	wrapMethod(
+		Markdown.prototype,
+		"render",
+		(native) =>
+			function renderWithPayloads(this: object, width: number): readonly string[] {
+				const lines: readonly string[] = native.call(this, width);
+				// Pi returns the same array while its render cache holds: restore it once.
+				const hit = restored.get(lines);
+				if (hit) return hit;
+				const out = restorePayloads(lines);
+				restored.set(lines, out);
+				return out;
+			},
+	);
 }

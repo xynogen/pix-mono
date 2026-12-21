@@ -24,7 +24,7 @@ import {
 } from "@xynogen/pix-pretty/tui";
 import type { ExtensionAPI } from "@xynogen/pix-runtime/host";
 import { foldsOpen, renderFolds } from "./fold.ts";
-import { parseImage, renderImageBlock } from "./image.ts";
+import { parseImage, patchImagePayloads, renderImageBlock } from "./image.ts";
 import { renderMathBlocks } from "./math.ts";
 import { renderMermaidBlocks } from "./mermaid.ts";
 
@@ -494,6 +494,7 @@ export function renderDisplayMarkdown(markdown: string, width: number): string {
 }
 
 export default function directivesExtension(pi: ExtensionAPI): void {
+	patchImagePayloads();
 	pi.registerMarkdownTransformer?.(
 		(markdown, { availableWidth }) => renderDisplayMarkdown(markdown, availableWidth),
 		{ messageTypes: ["assistant"] },
