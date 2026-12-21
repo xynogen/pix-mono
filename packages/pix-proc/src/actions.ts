@@ -1,4 +1,4 @@
-/** proc tool actions: start, list, logs, stop, rm. Each returns result details. */
+/** proc tool actions: start, list, logs, stop, restart, rm. Each returns result details. */
 
 import { type ProcMeta, statusLine, statusWord } from "./format.ts";
 import type { ProcManager } from "./manager.ts";
@@ -130,6 +130,34 @@ function noteResult(action: string, handle: string, r: { ok: boolean; note: stri
 	};
 }
 
+/** Stop, drop the old entry, start the same command again under a new handle. */
+async function doRestart(
+	mgr: ProcManager,
+	p: ProcParams,
+	cwd: string,
+	startPolling: () => void,
+): Promise<ProcResultDetails> {
+	if (!p.handle) return fail("restart", "restart requires a handle");
+	const old = mgr.list().find((m) => m.handle === p.handle);
+	if (!old) return fail("restart", `unknown or foreign handle ${p.handle}`);
+	const stopped = await mgr.stop(old.handle);
+	if (!stopped.ok) return fail("restart", stopped.note);
+	mgr.rm(old.handle);
+	const r = await doStart(
+		mgr,
+		{
+			action: "start",
+			command: old.command,
+			cwd: old.cwd,
+			name: old.name,
+			interactive: old.interactive,
+		},
+		cwd,
+		startPolling,
+	);
+	return { ...r, action: "restart", lines: [`restarted ${old.handle}`, ...r.lines] };
+}
+
 async function doSend(mgr: ProcManager, p: ProcParams): Promise<ProcResultDetails> {
 	if (!p.handle) return fail("send", "send requires a handle");
 	if (!p.input && !p.keys?.length) return fail("send", "send requires input or keys");
@@ -166,6 +194,7 @@ export async function runAction(
 	if (p.action === "start") return doStart(mgr, p, cwd, startPolling);
 	if (p.action === "list") return doList(mgr);
 	if (p.action === "logs") return doLogs(mgr, p);
+	if (p.action === "restart") return doRestart(mgr, p, cwd, startPolling);
 	if (p.action === "send") return doSend(mgr, p);
 	if (p.action === "screen") {
 		if (!p.handle) return fail("screen", "screen requires a handle");
