@@ -12,7 +12,7 @@ import { describeRegistry, editEnvText, envPath, loadPath, loadRegistry } from "
 import type { ReadEnvDetails } from "./render.ts";
 
 export interface ReadEnvParams {
-	action: "info" | "read" | "add" | "edit";
+	action: "info" | "read" | "add" | "edit" | "ask";
 	path?: string;
 	names?: string[];
 	name?: string;
@@ -55,7 +55,8 @@ async function approve(
 	return result.action;
 }
 
-/** add/edit: one key in one file, after approval, with a stale-file check before the write. */
+/** add/edit/ask: one key in one file, after approval, with a stale-file check before the write.
+ * ask: the user types the value in a prompt (it never enters the transcript); add or edit is inferred. */
 export async function writeEnv(
 	pi: ExtensionAPI,
 	params: ReadEnvParams,
@@ -63,10 +64,12 @@ export async function writeEnv(
 	ctx: ExtensionContext,
 	onWritten: () => void,
 ): Promise<ReadEnvResult> {
-	const action = params.action as "add" | "edit";
+	const asking = params.action === "ask";
+	let action = params.action as "add" | "edit";
 	try {
-		if (!params.name || params.value === undefined)
-			throw new Error("name and value are required for add/edit");
+		if (!params.name) throw new Error("name is required for add/edit/ask");
+		if (!asking && params.value === undefined) throw new Error("value is required for add/edit");
+		if (asking && !ctx.hasUI) throw new Error("ask needs an interactive UI");
 		if (params.path === undefined) throw new Error("path is required for add/edit");
 		const path = envPath(params.path, ctx.cwd);
 		const safe = await validateOutputPath(path);
@@ -74,23 +77,58 @@ export async function writeEnv(
 		if (existsSync(path) && !statSync(path).isFile())
 			throw new Error("env path must be a regular file");
 		const before = existsSync(path) ? readFileSync(path, "utf-8") : null;
-		const next = editEnvText(before ?? "", params.name, String(params.value), action);
-		const outcome = await approve(pi, ctx, signal, {
-			message: "env write approval",
-			title: `${action === "add" ? "Add" : "Edit"} Environment Variable`,
-			body: [
-				`File: ${path}`,
-				`Variable: ${params.name}`,
-				"Values are hidden. Other assignments are preserved.",
-			],
-			accent: "warning",
-			timeoutMs: 30_000,
-			choices: [
-				{ value: "no", label: "Deny — keep file", description: "Keep file unchanged" },
-				{ value: "yes", label: "Allow — write file", description: `Save ${params.name}` },
-			],
-			approveValue: "yes",
-		});
+		let value = params.value === undefined ? "" : String(params.value);
+		if (asking) {
+			// Gate overlay in sudo mode: pick Allow, then type the value into a masked input.
+			const typed = await showOverlay(ctx.ui, {
+				state: { events: pi.events, source: "read_env", message: "env value prompt" },
+				signal,
+				mode: "sudo",
+				icon: icon("secret"),
+				title: "Set Environment Variable",
+				body: [
+					`File: ${path}`,
+					`Variable: ${params.name}`,
+					"The value is masked and never shown to the agent.",
+				],
+				accent: "warning",
+				choices: [
+					{ value: "yes", label: "Allow — enter value", description: `Type ${params.name}` },
+					{ value: "no", label: "Deny — keep file", description: "Keep file unchanged" },
+				],
+				passwordLabel: `Value for ${params.name}:`,
+			});
+			if (typed.action !== "approved" || !typed.password)
+				return ok(`read_env cancelled: ${params.name}`, {
+					action: "ask",
+					name: params.name,
+					outcome: "cancelled",
+				});
+			value = typed.password;
+			// Typing the value is the approval; infer add vs edit from the file.
+			action = new RegExp(`^\\s*(?:export\\s+)?${params.name}\\s*=`, "m").test(before ?? "")
+				? "edit"
+				: "add";
+		}
+		const next = editEnvText(before ?? "", params.name, value, action);
+		const outcome = asking
+			? "approved"
+			: await approve(pi, ctx, signal, {
+					message: "env write approval",
+					title: `${action === "add" ? "Add" : "Edit"} Environment Variable`,
+					body: [
+						`File: ${path}`,
+						`Variable: ${params.name}`,
+						"Values are hidden. Other assignments are preserved.",
+					],
+					accent: "warning",
+					timeoutMs: 30_000,
+					choices: [
+						{ value: "no", label: "Deny — keep file", description: "Keep file unchanged" },
+						{ value: "yes", label: "Allow — write file", description: `Save ${params.name}` },
+					],
+					approveValue: "yes",
+				});
 		if (outcome === null) throw new Error("env writes require interactive user approval");
 		signal?.throwIfAborted();
 		if (outcome !== "approved")

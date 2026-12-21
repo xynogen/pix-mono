@@ -9,7 +9,7 @@ Values never enter the model's context. The model sees key names only and writes
 
 ## Input
 
-`{ "action": "info" | "read" | "add" | "edit", "path": ".env", "names": ["API_KEY"], "name": "APP_PORT", "value": "8080" }`
+`{ "action": "info" | "read" | "add" | "edit" | "ask", "path": ".env", "names": ["API_KEY"], "name": "APP_PORT", "value": "8080" }`
 
 | Action | Needs | Returns |
 |---|---|---|
@@ -17,6 +17,7 @@ Values never enter the model's context. The model sees key names only and writes
 | `read` | `names` | only the requested values, after approval |
 | `add` | `path`, `name`, `value` | creates the key |
 | `edit` | `path`, `name`, `value` | updates an existing key |
+| `ask` | `path`, `name` | the user types the value in a masked prompt; adds or edits the key. Use for secrets: the value never reaches you |
 
 - `path` accepts `.env` or `.env.<suffix>`, including `.env.examples`. `info`/`read` also accept a directory and default to the configured files.
 - `name` must match `^[A-Za-z_][A-Za-z0-9_]*$`. `value` is single-line text.

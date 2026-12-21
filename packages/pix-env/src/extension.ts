@@ -57,13 +57,13 @@ export default function pixEnvExtension(pi: ExtensionAPI): void {
 			...({ exposure: "deferred" } as const),
 			label: "Environment",
 			description:
-				'Inspect, read, add, or edit environment (env) variables: check which are set. "info" returns names/types only. "read" reveals only requested names. "add" creates a new key; "edit" changes an existing key using name/value. Read disclosure and writes require user approval. Never request unrelated variables.',
-			promptSnippet: "Inspect, read, add, or edit env variables with gated disclosure and writes",
+				'Inspect, read, add, or edit environment (env) variables: check which are set. "info" returns names/types only. "read" reveals only requested names. "add" creates a new key; "edit" changes an existing key using name/value. "ask" prompts the user to type the value for name (add or edit inferred); the value never reaches you, so use it for secrets. Read disclosure and writes require user approval. Never request unrelated variables.',
+			promptSnippet: "Inspect, read, add, edit env variables, or ask the user to type one",
 			parameters: Type.Object(
 				{
-					action: StringEnum(["info", "read", "add", "edit"] as const, {
+					action: StringEnum(["info", "read", "add", "edit", "ask"] as const, {
 						description:
-							'"info" lists names/types; "read" reveals names; "add" creates and "edit" updates name/value.',
+							'"info" lists names/types; "read" reveals names; "add" creates and "edit" updates name/value; "ask" prompts the user for the value of name.',
 					}),
 					path: Type.Optional(
 						Type.String({
@@ -101,6 +101,7 @@ export default function pixEnvExtension(pi: ExtensionAPI): void {
 							properties: { action: { enum: ["add", "edit"] } },
 							required: ["path", "name", "value"],
 						},
+						{ properties: { action: { const: "ask" } }, required: ["path", "name"] },
 					],
 				},
 			),
@@ -117,7 +118,7 @@ export default function pixEnvExtension(pi: ExtensionAPI): void {
 			async execute(_toolCallId, params, signal, _onUpdate, ctx) {
 				signal?.throwIfAborted();
 				const { action } = params;
-				if (action === "add" || action === "edit")
+				if (action === "add" || action === "edit" || action === "ask")
 					return writeEnv(pi, { ...params, action }, signal, ctx, () => cache.clear());
 				return readEnv(pi, { ...params, action: action === "info" ? "info" : "read" }, signal, ctx);
 			},
