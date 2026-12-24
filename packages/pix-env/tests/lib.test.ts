@@ -376,8 +376,10 @@ describe("read_env tool", () => {
 				},
 			},
 		);
-		expect(result.content[0]?.text).toBe("TOKEN=secret-value");
-		expect(result.content[0]?.text).not.toContain("api.example.com");
+		expect(result.content[0]?.text).not.toContain("secret-value");
+		expect(result.content[0]?.text).toContain(braced("TOKEN"));
+		expect(process.env.TOKEN).toBe("secret-value");
+		delete process.env.TOKEN;
 	});
 
 	test("renders info with type icons and accent-colored names", () => {
@@ -665,28 +667,32 @@ describe("refsIn / collectRefs", () => {
 		["API_KEY", "sk-1"],
 		["TOKEN", "t-2"],
 	]);
-	test("detects bare and braced refs, only known keys", () => {
+	test("detects braced refs only, only known keys", () => {
 		expect(refsIn(`Bearer $API_KEY and ${braced("TOKEN")} and $UNKNOWN`, reg).sort()).toEqual([
-			"API_KEY",
 			"TOKEN",
 		]);
 	});
 	test("walks nested input objects and arrays", () => {
-		const input = { url: "https://x/?k=$API_KEY", headers: [`Auth: ${braced("TOKEN")}`], n: 5 };
+		const input = {
+			url: `https://x/?k=${braced("API_KEY")}`,
+			headers: [`Auth: ${braced("TOKEN")}`],
+			n: 5,
+		};
 		expect(collectRefs(input, reg).sort()).toEqual(["API_KEY", "TOKEN"]);
+		expect(collectRefs({ url: "k=$API_KEY" }, reg)).toEqual([]);
 	});
 });
 
 describe("resolveString", () => {
 	const reg = new Map([["API_KEY", "sk-1"]]);
 	test("raw substitution for non-shell", () => {
-		expect(resolveString("k=$API_KEY", reg, false)).toBe("k=sk-1");
+		expect(resolveString(`k=${braced("API_KEY")}`, reg, false)).toBe("k=sk-1");
 	});
 	test("shell-quotes for bash", () => {
-		expect(resolveString("k=$API_KEY", reg, true)).toBe("k='sk-1'");
+		expect(resolveString(`k=${braced("API_KEY")}`, reg, true)).toBe("k='sk-1'");
 	});
 	test("leaves unknown refs untouched", () => {
-		expect(resolveString("$OTHER", reg, false)).toBe("$OTHER");
+		expect(resolveString("$OTHER $API_KEY", reg, false)).toBe("$OTHER $API_KEY");
 	});
 });
 
@@ -717,7 +723,7 @@ describe("allRefsIn / shellPrelude", () => {
 	]);
 	const mod = (b: string) => L + b + R;
 	test("allRefsIn unions plain, braced and modifier forms", () => {
-		expect(allRefsIn(`$HOST ${braced("TOKEN")} ${mod("HOST%/")}`, reg).sort()).toEqual([
+		expect(allRefsIn(`${braced("HOST")} ${braced("TOKEN")} ${mod("HOST%/")}`, reg).sort()).toEqual([
 			"HOST",
 			"TOKEN",
 		]);
@@ -741,7 +747,7 @@ describe("resolveInput", () => {
 	test("mutates nested object in place", () => {
 		const input = { a: "x $TOKEN", b: { c: [braced("TOKEN")] }, n: 1 };
 		resolveInput(input, reg, false);
-		expect(input).toEqual({ a: "x t-2", b: { c: ["t-2"] }, n: 1 });
+		expect(input).toEqual({ a: "x $TOKEN", b: { c: ["t-2"] }, n: 1 });
 	});
 });
 

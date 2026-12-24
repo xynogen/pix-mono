@@ -2,9 +2,11 @@
  * pix-env — Pi extension
  *
  * Loads `.env` files into an in-memory registry the AI never sees the values
- * of. The AI authors `$KEY` / `${KEY}` references; on every `tool_call` those
- * references are resolved into the real value AFTER a yolo-style approval
- * popup, mutating the tool input in place.
+ * of. The AI authors `${KEY}` references (bare `$KEY` is not resolved); on
+ * every `tool_call` those references are resolved into the real value AFTER a
+ * yolo-style approval popup, mutating the tool input in place. `read_env read`
+ * loads approved values into process.env instead of revealing them; those keys
+ * are pre-approved for later calls.
  *
  * The bash tool receives shell-quoted values; all other tools receive raw
  * values. Key *names* (never values) are advertised to the model once via the
@@ -51,19 +53,20 @@ export default function pixEnvExtension(pi: ExtensionAPI): void {
 			}
 			return reg;
 		};
+		// Keys approved via `read_env read`: loaded into process.env, no further popup.
+		const loaded = new Map<string, string>();
+		const getAll = (): Map<string, string> => new Map([...getReg(), ...loaded]);
 
 		pi.registerTool({
 			name: "read_env",
 			...({ exposure: "deferred" } as const),
 			label: "Environment",
-			description:
-				'Inspect, read, add, or edit environment (env) variables: check which are set. "info" returns names/types only. "read" reveals only requested names. "add" creates a new key; "edit" changes an existing key using name/value. "ask" prompts the user to type the value for name (add or edit inferred); the value never reaches you, so use it for secrets. Read disclosure and writes require user approval. Never request unrelated variables.',
-			promptSnippet: "Inspect, read, add, edit env variables, or ask the user to type one",
+			description: `Inspect, load, add, or edit environment (env) variables. "info" returns names/types only. "read" loads the requested names into the process environment after approval and never returns values; then write \${NAME} in tool arguments. "add" creates a new key; "edit" changes an existing key using name/value. "ask" prompts the user to type the value for name (add or edit inferred); the value never reaches you, so use it for secrets. Read and writes require user approval. Never request unrelated variables.`,
+			promptSnippet: `Inspect, load (use as \${NAME}), add, edit env variables, or ask the user to type one`,
 			parameters: Type.Object(
 				{
 					action: StringEnum(["info", "read", "add", "edit", "ask"] as const, {
-						description:
-							'"info" lists names/types; "read" reveals names; "add" creates and "edit" updates name/value; "ask" prompts the user for the value of name.',
+						description: `"info" lists names/types; "read" loads names into the environment (reference as \${NAME}); "add" creates and "edit" updates name/value; "ask" prompts the user for the value of name.`,
 					}),
 					path: Type.Optional(
 						Type.String({
@@ -74,7 +77,7 @@ export default function pixEnvExtension(pi: ExtensionAPI): void {
 					),
 					names: Type.Optional(
 						Type.Array(Type.String(), {
-							description: 'Exact variable names to reveal. Required for action="read".',
+							description: 'Exact variable names to load. Required for action="read".',
 							minItems: 1,
 						}),
 					),
@@ -87,8 +90,7 @@ export default function pixEnvExtension(pi: ExtensionAPI): void {
 					),
 					value: Type.Optional(
 						Type.Union([Type.String(), Type.Number(), Type.Boolean()], {
-							description:
-								"Single-line value required for add/edit, for example 8080. Stored as text. Supplied values enter the transcript; use $KEY for existing brokered secrets.",
+							description: `Single-line value required for add/edit, for example 8080. Stored as text. Supplied values enter the transcript; use \${KEY} for existing brokered secrets.`,
 						}),
 					),
 				},
@@ -120,30 +122,37 @@ export default function pixEnvExtension(pi: ExtensionAPI): void {
 				const { action } = params;
 				if (action === "add" || action === "edit" || action === "ask")
 					return writeEnv(pi, { ...params, action }, signal, ctx, () => cache.clear());
-				return readEnv(pi, { ...params, action: action === "info" ? "info" : "read" }, signal, ctx);
+				return readEnv(
+					pi,
+					{ ...params, action: action === "info" ? "info" : "read" },
+					signal,
+					ctx,
+					(name, value) => loaded.set(name, value),
+				);
 			},
 		});
 
 		// ── Advertise key NAMES only (values stay in the registry) ──────────
 		pi.on("before_agent_start", (event) => {
-			const reg = getReg();
+			const reg = getAll();
 			if (reg.size === 0) return; // nothing to advertise from this cwd
 			const existing = event.systemPrompt ?? "";
 			if (existing.includes(`<${REF_TAG}>`)) return; // idempotent on retry
 			const names = [...reg.keys()].sort((a, b) => a.localeCompare(b)).join(", ");
 			const body =
-				`Secret env vars available (VALUES HIDDEN). Reference them as $KEY or ` +
-				`\${KEY} in any tool argument — the value is injected at run time after ` +
-				`user approval, never shown to you. In bash you may use any form including ` +
-				`parameter-expansion modifiers (\${KEY%/}, \${KEY:-x}, \${KEY#p}); the value is ` +
-				`exported into the shell first. In non-bash tools use plain $KEY / \${KEY} only: ${names}`;
+				`Secret env vars available (VALUES HIDDEN). Reference them only as \${KEY} ` +
+				`(braces required; bare $KEY is NOT resolved) in any tool argument — the value ` +
+				`is injected at run time after user approval, never shown to you. Never ask to ` +
+				`see a value; read_env "read" only loads it into the environment. In bash you may ` +
+				`also use parameter-expansion modifiers (\${KEY%/}, \${KEY:-x}, \${KEY#p}). In ` +
+				`non-bash tools use plain \${KEY} only: ${names}`;
 			const block = `<${REF_TAG}>\n${body}\n</${REF_TAG}>`;
 			return { systemPrompt: existing ? `${existing}\n\n${block}` : block };
 		});
 
 		// ── Resolve references on every tool call, gated by approval ────────
 		pi.on("tool_call", async (event, ctx) => {
-			const reg = getReg();
+			const reg = getAll();
 			if (reg.size === 0) return undefined; // no secrets loaded from this cwd
 			const shell = event.toolName === "bash";
 
@@ -158,7 +167,7 @@ export default function pixEnvExtension(pi: ExtensionAPI): void {
 						block: true,
 						reason:
 							`[pix-env] parameter-expansion modifiers (\${KEY%/}, \${KEY:-x}, \${KEY#p}) ` +
-							`are only supported in bash. For "${event.toolName}" use plain $KEY or \${KEY}: ${blist}.`,
+							`are only supported in bash. For "${event.toolName}" use plain \${KEY}: ${blist}.`,
 					};
 				}
 			}
@@ -168,6 +177,12 @@ export default function pixEnvExtension(pi: ExtensionAPI): void {
 				? allRefsIn(JSON.stringify(event.input), reg)
 				: collectRefs(event.input, reg);
 			if (keys.length === 0) return undefined;
+
+			// Every key already approved via read_env read: inject without asking again.
+			if (keys.every((k) => loaded.get(k) === reg.get(k))) {
+				inject(event, reg, shell, keys);
+				return undefined;
+			}
 
 			const mode = getUnattendedMode(pi.events);
 			const list = keys.sort((a, b) => a.localeCompare(b)).join(", ");
@@ -245,7 +260,7 @@ function inject(
 	resolveInput(event.input, reg, shell);
 }
 
-/** What the secret flows into, still holding `$KEY` refs (no value leaks into the modal). */
+/** What the secret flows into, still holding `${KEY}` refs (no value leaks into the modal). */
 export function secretTarget(input: unknown): string {
 	const command = (input as { command?: unknown } | null)?.command;
 	return typeof command === "string" ? command : JSON.stringify(input);

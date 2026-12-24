@@ -150,12 +150,14 @@ export async function writeEnv(
 	}
 }
 
-/** info: names and types only. read: reveal exactly the named values, after approval. */
+/** info: names and types only. read: after approval, load the named values into process.env
+ * (child processes inherit them) and return names only; the values never enter the transcript. */
 export async function readEnv(
 	pi: ExtensionAPI,
 	params: ReadEnvParams,
 	signal: AbortSignal | undefined,
 	ctx: ExtensionContext,
+	onLoaded: (name: string, value: string) => void,
 ): Promise<ReadEnvResult> {
 	let reg: Map<string, string>;
 	try {
@@ -186,24 +188,31 @@ export async function readEnv(
 	const list = names.sort((a, b) => a.localeCompare(b)).join(", ");
 	const outcome = await approve(pi, ctx, signal, {
 		message: "secret disclosure approval",
-		title: `Reveal Environment Value${names.length > 1 ? "s" : ""}`,
+		title: `Load Environment Value${names.length > 1 ? "s" : ""}`,
 		body: [
 			`Variables: ${list}`,
-			"Warning: approved values enter model context and session transcript.",
+			"Values are loaded into the process environment, not shown to the model.",
+			`Later tools that reference \${KEY} receive the value without another prompt.`,
 		],
 		accent: "error",
 		timeoutMs: 30_000,
 		choices: [
-			{ value: "no", label: "Deny — hide values", description: "Keep values hidden" },
-			{ value: "yes", label: "Allow — reveal values", description: `Expose only ${list}` },
+			{ value: "no", label: "Deny — keep unloaded", description: "Do not load values" },
+			{ value: "yes", label: "Allow — load values", description: `Load only ${list}` },
 		],
 		approveValue: "yes",
 	});
 	if (outcome === null) return fail("read_env requires interactive user approval.", denied);
 	signal?.throwIfAborted();
 	if (outcome !== "approved") return ok(`read_env ${outcome}: ${list}`, { ...denied, outcome });
-	return ok(names.map((name) => `${name}=${reg.get(name) as string}`).join("\n"), {
-		action: "read",
-		revealed: names,
-	});
+	for (const name of names) {
+		const value = reg.get(name) as string;
+		process.env[name] = value;
+		onLoaded(name, value);
+	}
+	const refs = names.map((name) => `\${${name}}`).join(", ");
+	return ok(
+		`Loaded ${list} into the environment (values hidden). Reference them as ${refs} in tool arguments.`,
+		{ action: "read", revealed: names },
+	);
 }

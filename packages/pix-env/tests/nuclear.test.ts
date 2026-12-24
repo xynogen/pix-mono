@@ -6,6 +6,8 @@ import { setUnattendedMode } from "@xynogen/pix-runtime";
 import { tempDir } from "@xynogen/pix-runtime/paths";
 import register from "../src/extension.ts";
 
+const braced = (k: string) => `${String.fromCharCode(36, 123)}${k}}`;
+
 test("nuclear skips env write, read, and injection approval while retaining validation", async () => {
 	const cwd = mkdtempSync(join(tempDir(), "pix-env-nuclear-"));
 	const previousCwd = process.cwd();
@@ -42,10 +44,18 @@ test("nuclear skips env write, read, and injection approval while retaining vali
 			undefined,
 			ctx,
 		);
-		expect(read.content[0].text).toBe("PORT=8080");
-		const event = { toolName: "fixture", input: { value: "$TOKEN" } };
+		expect(read.content[0].text).not.toContain("8080");
+		expect(process.env.PORT).toBe("8080");
+		const event = { toolName: "fixture", input: { value: braced("TOKEN"), bare: "$TOKEN" } };
 		expect(await inject(event, ctx)).toBeUndefined();
-		expect(event.input.value).toBe("fixture-secret");
+		expect(event.input).toEqual({ value: "fixture-secret", bare: "$TOKEN" });
+		// A key loaded by read is pre-approved: no popup needed even without UI.
+		setUnattendedMode(events, "off");
+		const loaded = { toolName: "fixture", input: { value: braced("PORT") } };
+		expect(await inject(loaded, ctx)).toBeUndefined();
+		expect(loaded.input.value).toBe("8080");
+		const unloaded = { toolName: "fixture", input: { value: braced("TOKEN") } };
+		expect((await inject(unloaded, ctx))?.block).toBe(true);
 		const invalid = await tool.execute(
 			"n",
 			{ action: "add", path: "notes.txt", name: "PORT", value: 1 },
@@ -56,6 +66,7 @@ test("nuclear skips env write, read, and injection approval while retaining vali
 		expect(invalid.isError).toBe(true);
 	} finally {
 		process.chdir(previousCwd);
+		delete process.env.PORT;
 		rmSync(cwd, { recursive: true, force: true });
 	}
 });

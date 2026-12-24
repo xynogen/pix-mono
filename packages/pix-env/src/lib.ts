@@ -2,9 +2,9 @@
  * pix-env/lib — .env registry + reference resolution.
  *
  * The registry holds real secret values in memory. They are never written to
- * the transcript by this module. The AI only ever authors `$KEY` / `${KEY}`
- * references; resolution to the real value happens at tool_call time, gated by
- * an approval popup.
+ * the transcript by this module. The AI only ever authors `${KEY}` references;
+ * resolution to the real value happens at tool_call time, gated by an approval
+ * popup. Bare `$KEY` is deliberately not resolved.
  *
  * ACCEPTED LIMITATION: once a reference is resolved into a tool's input, the
  * value may surface in that tool's rendered call or output if the tool echoes
@@ -159,14 +159,14 @@ export function describeRegistry(reg: Map<string, string>): Record<string, EnvVa
 	);
 }
 
-/** Match `$KEY` or `${KEY}` where KEY is a valid env name. */
-const REF_RE = /\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)/g;
+/** Match `${KEY}` where KEY is a valid env name. Bare `$KEY` is not a reference. */
+const REF_RE = /\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
 
 /** Return the set of registry keys referenced anywhere in a string. */
 export function refsIn(text: string, reg: Map<string, string>): string[] {
 	const found = new Set<string>();
 	for (const m of text.matchAll(REF_RE)) {
-		const key = (m[1] ?? m[2]) as string;
+		const key = m[1] as string;
 		if (reg.has(key)) found.add(key);
 	}
 	return [...found];
@@ -177,7 +177,7 @@ export function refsIn(text: string, reg: Map<string, string>): string[] {
  * `${KEY:-def}`, `${KEY%/}`, `${KEY#p}`, `${KEY/a/b}`, `${KEY^^}`, `${KEY:0:5}`.
  * In bash these are handled natively via an export prelude (see shellPrelude).
  * In non-shell tools there is no interpreter to expand them, so the caller must
- * still block and nudge the model to plain $KEY/${KEY}. The char class is the
+ * still block and nudge the model to plain ${KEY}. The char class is the
  * set of operator chars that can follow the name.
  */
 const MOD_RE = /\$\{([A-Za-z_][A-Za-z0-9_]*)[:%#/^,@!*=+?-][^}]*\}/g;
@@ -218,13 +218,12 @@ export function shellQuote(value: string): string {
 }
 
 /**
- * Replace known `$KEY`/`${KEY}` references in a string with their registry
+ * Replace known `${KEY}` references in a string with their registry
  * values. `shell=true` wraps each value in shell-safe single quotes (for the
  * bash command string); otherwise the raw value is substituted.
  */
 export function resolveString(text: string, reg: Map<string, string>, shell: boolean): string {
-	return text.replace(REF_RE, (whole, braced?: string, bare?: string) => {
-		const key = (braced ?? bare) as string;
+	return text.replace(REF_RE, (whole, key: string) => {
 		if (!reg.has(key)) return whole;
 		const val = reg.get(key) as string;
 		return shell ? shellQuote(val) : val;
