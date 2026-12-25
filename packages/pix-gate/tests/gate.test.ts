@@ -195,7 +195,7 @@ describe("classifyBash", () => {
 			"echo 'rm -rf /' # rm -rf /",
 			"cat <<'EOF'\nrm -rf /\nEOF",
 		]) {
-			expect(await classifyBash(command, rules)).toEqual({
+			expect(await classifyBash(command, rules)).toMatchObject({
 				parsed: true,
 				rule: undefined,
 				circuitBreaker: false,
@@ -226,6 +226,43 @@ describe("classifyBash", () => {
 		const result = await classifyBash("rm -rf / 'unterminated", rules);
 		expect(result).toMatchObject({ parsed: false, circuitBreaker: true });
 		expect(result.rule?.severity).toBe("critical");
+	});
+});
+
+describe("classifyBash sudo/ssh", () => {
+	const { rules } = buildRules({});
+
+	test("A7: printed or searched sudo/ssh is not a call", async () => {
+		for (const command of [
+			"echo sudo ls",
+			"echo ssh host",
+			"grep -rn ssh src | head",
+			'git commit -m "remove sudo and ssh"',
+			"ssh-keygen -t ed25519",
+		]) {
+			expect(await classifyBash(command, rules)).toMatchObject({ sudo: false, ssh: false });
+		}
+	});
+
+	test("real, wrapped, quoted and piped-to-shell calls still count", async () => {
+		for (const tool of ["sudo", "ssh"] as const) {
+			for (const command of [
+				`${tool} host`,
+				`/usr/bin/${tool} host`,
+				`"${tool}" host`,
+				`echo a && ${tool} host`,
+				`echo $(${tool} host)`,
+				`timeout 5 ${tool} host`,
+				`find . -exec ${tool} host {} +`,
+				`bash -c '${tool} host'`,
+				`echo ${tool} host | sh`,
+				`echo ${tool} host | $SHELL`,
+				`echo ${tool} host | xargs env`,
+				`\`which ${tool}\` host`,
+			]) {
+				expect((await classifyBash(command, rules))[tool]).toBe(true);
+			}
+		}
 	});
 });
 

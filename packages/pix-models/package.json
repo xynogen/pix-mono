@@ -44,7 +44,7 @@
 	"dependencies": {
 		"@xynogen/pix-data": "^0.6.1",
 		"@xynogen/pix-pretty": "^3.1.0",
-		"@xynogen/pix-runtime": "^0.22.4"
+		"@xynogen/pix-runtime": "^0.26.1"
 	},
 	"peerDependencies": {
 		"@earendil-works/pi-ai": "*",

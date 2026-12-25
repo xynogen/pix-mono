@@ -9,56 +9,13 @@
  * a clear "unsupported" result.
  */
 
-import { relative, resolve } from "node:path";
-import { type ExecuteCtx, grammarConsent } from "@xynogen/pix-pretty/grammar-consent";
-import { abortable, cancellationCheckpoint } from "@xynogen/pix-runtime/abort";
-import { languageForFile, parseWithGrammar, type SgNode } from "@xynogen/pix-runtime/ast";
-import { readFileSync } from "@xynogen/pix-runtime/fs";
 import { defineTool } from "@xynogen/pix-runtime/host";
-import { truncateStringToBytes } from "@xynogen/pix-runtime/utf8";
 import { Type } from "typebox";
-import { grammarErrorResult } from "../grammar-result.ts";
+import { findSymbol, readNode } from "../decl.ts";
 import { astCall, astResult } from "../render.ts";
-
-const MAX_BYTES = 16 * 1024;
-
-// Declaration node kinds that carry a named symbol, across the six grammars.
-const DECL_KINDS = new Set([
-	"function_declaration",
-	"method_definition",
-	"class_declaration",
-	"interface_declaration",
-	"type_alias_declaration",
-	"enum_declaration",
-	"variable_declarator",
-	"lexical_declaration",
-	"public_field_definition",
-	"abstract_class_declaration",
-]);
 
 export interface ReadSymbolToolDeps {
 	cwd: string;
-}
-
-/** Find the smallest declaration node whose identifier child equals `name`. */
-function findSymbol(root: SgNode, name: string): SgNode | undefined {
-	const stack: SgNode[] = [root];
-	let best: SgNode | undefined;
-	while (stack.length > 0) {
-		const node = stack.pop();
-		if (!node) continue;
-		if (DECL_KINDS.has(node.kind())) {
-			// An identifier child with the exact name marks this declaration.
-			const named = node.children().some((c) => {
-				return c.kind().endsWith("identifier") && c.text() === name;
-			});
-			if (named) {
-				if (!best || node.text().length < best.text().length) best = node;
-			}
-		}
-		for (const child of node.children()) stack.push(child);
-	}
-	return best;
 }
 
 export function readSymbolTool(deps: ReadSymbolToolDeps) {
@@ -80,61 +37,17 @@ export function readSymbolTool(deps: ReadSymbolToolDeps) {
 		renderResult: astResult("symbol"),
 
 		async execute(_id, params, signal, _onUpdate, ctx) {
-			await cancellationCheckpoint(signal);
-			const path = params.path as string;
 			const symbol = params.symbol as string;
-			const abs = resolve(cwd, path);
-			const rel = relative(cwd, abs);
-
-			const lang = languageForFile(abs);
-			if (!lang) {
-				return {
-					content: [{ type: "text" as const, text: `Unsupported language for ${rel}.` }],
-					details: { _type: "pixReadSymbol", outcome: "unsupported" },
-					isError: true,
-				};
-			}
-
-			let source: string;
-			try {
-				source = readFileSync(abs, "utf8");
-			} catch {
-				return {
-					content: [{ type: "text" as const, text: `Cannot read ${rel}.` }],
-					details: { _type: "pixReadSymbol", outcome: "error" },
-					isError: true,
-				};
-			}
-
-			const parsed = await abortable(
-				parseWithGrammar(lang, source, grammarConsent(ctx as ExecuteCtx, signal), signal),
+			return readNode({
+				type: "pixReadSymbol",
+				cwd,
+				path: params.path as string,
 				signal,
-			);
-			signal?.throwIfAborted();
-			if (parsed.kind !== "ok") {
-				return grammarErrorResult(parsed, lang, "pixReadSymbol");
-			}
-			const node = findSymbol(parsed.root, symbol);
-			if (!node) {
-				return {
-					content: [{ type: "text" as const, text: `Symbol "${symbol}" not found in ${rel}.` }],
-					details: { _type: "pixReadSymbol", outcome: "empty" },
-					isError: true,
-				};
-			}
-
-			let body = node.text();
-			let truncated = false;
-			if (Buffer.byteLength(body, "utf8") > MAX_BYTES) {
-				body = truncateStringToBytes(body, MAX_BYTES);
-				truncated = true;
-			}
-			const line = node.range().start.line + 1;
-			const header = `${rel}:${line}  ${symbol}${truncated ? " (truncated)" : ""}`;
-			return {
-				content: [{ type: "text" as const, text: `${header}\n${body}` }],
-				details: { _type: "pixReadSymbol", outcome: "success", line, truncated },
-			};
+				ctx,
+				find: (root) => findSymbol(root, symbol),
+				label: () => symbol,
+				missing: (rel) => `Symbol "${symbol}" not found in ${rel}.`,
+			});
 		},
 	});
 }

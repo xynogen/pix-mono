@@ -65,7 +65,6 @@ import {
 	controlPathFor,
 	detectHostKeyFailure,
 	detectSshFailure,
-	detectSudoFailure,
 	HostKeyError,
 	type HostSpec,
 	hostKeyReset,
@@ -455,7 +454,7 @@ function commandResult(
 		});
 	}
 	// Remote sudo password failure → drop the bad sudo password.
-	if (sudo && detectSudoFailure(result.stderr)) {
+	if (result.sudoRejected) {
 		credCache.set(key, loginPassword ? { loginPassword } : {});
 		return fail(operation, host, `Remote sudo authentication failed:\n${result.stderr}`, {
 			outcome: "error",
@@ -613,7 +612,9 @@ function runApproved(
 							...(sig ? { signal: sig } : {}),
 						});
 
-			if (result.code !== 0 && detectHostKeyFailure(result.stderr)) {
+			// A command's own stderr can mention host keys (remote git); ssh's errors exit 255.
+			const sshError = action === "file" ? result.code !== 0 : result.code === 255;
+			if (sshError && detectHostKeyFailure(result.stderr)) {
 				const failure = await handleHostKeyError(call, new HostKeyError(result.stderr));
 				return (
 					failure ?? {

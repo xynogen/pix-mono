@@ -165,9 +165,21 @@ export function pluralize(count: number, noun: string, plural?: string): string 
 
 export function humanSize(bytes: number): string {
 	if (bytes < 1024) return `${bytes} B`;
-	if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
-	if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
-	return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GiB`;
+	const units = ["KiB", "MiB", "GiB", "TiB"];
+	let value = bytes / 1024;
+	let unit = 0;
+	// 1023.95 and up would print as "1024.0".
+	while (value >= 1023.95 && unit < units.length - 1) {
+		value /= 1024;
+		unit++;
+	}
+	return `${value.toFixed(1)} ${units[unit]}`;
+}
+
+/** Backspace for a plain string: removes the last user-visible character, whole emoji included. */
+export function dropLastGrapheme(text: string): string {
+	const last = Array.from(new Intl.Segmenter().segment(text)).at(-1);
+	return last ? text.slice(0, last.index) : "";
 }
 
 export function appendNotices(text: string, notices: string[]): string {

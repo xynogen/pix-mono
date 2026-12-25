@@ -2,7 +2,7 @@
 // rebuilt these same mocks (MockTextComponent, capture-pi, theme, render ctx)
 // by hand; this collapses them to one import. Pure and Pi-host-agnostic.
 
-import type { CursorStore, FffState } from "./fff.ts";
+import type { FffState } from "./fff.ts";
 import type { ToolContext } from "./tools/context.ts";
 import type { PiPrettyApi, RenderContextLike, TextComponentCtor, ThemeLike } from "./types.ts";
 
@@ -61,8 +61,6 @@ export function makeToolContext(overrides: Partial<ToolContext> = {}): ToolConte
 		// TextComponentCtor requires; the ctor arity differs but callers only use `new C(text)`.
 		TextComponent: MockTextComponent as unknown as TextComponentCtor,
 		fffState: { module: null, finder: null, partialIndex: false, dbDir: null } as FffState,
-		// SAFETY: tool renderers only call store()/get() on the cursor store; this stub covers both.
-		cursorStore: { store: () => "", get: () => undefined } as unknown as CursorStore,
 		...overrides,
 	};
 }

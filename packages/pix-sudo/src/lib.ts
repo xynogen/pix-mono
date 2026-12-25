@@ -40,6 +40,8 @@ export interface SudoResult {
 	stdout: string;
 	stderr: string;
 	code: number;
+	/** True when sudo itself refused the credentials; the command never ran. */
+	rejected?: boolean;
 	/** Set by file actions: what the result card draws. */
 	view?: FileView;
 }
@@ -68,6 +70,9 @@ export async function hasValidTicket(signal?: AbortSignal): Promise<boolean> {
 	}
 }
 
+/** Printed to stderr once sudo has let us in: from then on stderr belongs to the command. */
+export const SUDO_STARTED = "__pix_sudo_started__";
+
 /**
  * Run `command` via `sudo -S -- sh -c <command>`. With a `password`, `-k`
  * makes sudo ignore any cached ticket and always read the password from stdin,
@@ -76,14 +81,20 @@ export async function hasValidTicket(signal?: AbortSignal): Promise<boolean> {
  * An empty `password` relies on a cached ticket. Returns stdout, stderr
  * (prompt lines stripped), and exit code.
  */
-export function runWithSudo(
+export async function runWithSudo(
 	command: string,
 	password: string,
 	signal?: AbortSignal,
 	input?: string,
 ): Promise<SudoResult> {
-	const flags = password ? ["-k", "-S"] : ["-S"];
-	return spawnSudo([...flags, "--", "sh", "-c", command], password, signal, input);
+	// An empty prompt keeps sudo from gluing its prompt onto the marker line.
+	const flags = [...(password ? ["-k"] : []), "-S", "-p", ""];
+	const script = `echo ${SUDO_STARTED} >&2; exec sh -c "$1"`;
+	const args = [...flags, "--", "sh", "-c", script, "sh", command];
+	const result = await spawnSudo(args, password, signal, input);
+	const stderr = result.stderr.replace(`${SUDO_STARTED}\n`, "");
+	const rejected = stderr === result.stderr && detectAuthFailure(result.code, stderr);
+	return { ...result, stderr, ...(rejected ? { rejected } : {}) };
 }
 
 async function spawnSudo(

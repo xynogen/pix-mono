@@ -6,6 +6,7 @@
  * error; the caller keeps the previous snapshot.
  */
 
+import { randomUUID } from "node:crypto";
 import {
 	closeSync,
 	existsSync,
@@ -119,8 +120,13 @@ export class FileStorage implements StorageAdapter {
 		}
 	}
 
-	private acquireLock(): void {
-		const me = JSON.stringify({ pid: process.pid, host: hostname() } satisfies LockOwner);
+	/** Returns the text written to the lock, unique per hold. */
+	private acquireLock(): string {
+		const me = JSON.stringify({
+			pid: process.pid,
+			host: hostname(),
+			token: randomUUID(),
+		} satisfies LockOwner & { token: string });
 		for (let i = 0; i < LOCK_MAX_RETRIES; i++) {
 			try {
 				const fd = openSync(this.lockPath, "wx", 0o600);
@@ -129,7 +135,7 @@ export class FileStorage implements StorageAdapter {
 				} finally {
 					closeSync(fd);
 				}
-				return;
+				return me;
 			} catch (err) {
 				// Only EEXIST means "another writer holds it". EACCES/EROFS/ENOSPC will
 				// not clear by waiting, so fail at once with the real cause.
@@ -179,9 +185,10 @@ export class FileStorage implements StorageAdapter {
 		return true;
 	}
 
-	private releaseLock(): void {
+	/** Remove the lock only while it is still ours: a stalled holder may have been replaced. */
+	private releaseLock(me: string): void {
 		try {
-			rmSync(this.lockPath, { force: true });
+			if (readFileSync(this.lockPath, "utf-8") === me) rmSync(this.lockPath, { force: true });
 		} catch {
 			/* best effort */
 		}
@@ -189,12 +196,12 @@ export class FileStorage implements StorageAdapter {
 
 	transact(fn: (raw: string | undefined) => string | undefined): void {
 		this.ensureDir();
-		this.acquireLock();
+		const lock = this.acquireLock();
 		try {
 			const contents = fn(this.readRaw());
 			if (contents !== undefined) this.writeAtomic(contents);
 		} finally {
-			this.releaseLock();
+			this.releaseLock(lock);
 		}
 	}
 

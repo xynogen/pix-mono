@@ -181,10 +181,10 @@ function askApproval(
 
 /** Map the finished root command to its tool result. */
 function commandResult(params: SudoParams, result: SudoResult): SudoToolResult {
-	if (detectAuthFailure(result.code, result.stderr)) {
+	if (result.rejected) {
 		return fail(
 			params,
-			"sudo authentication failed — sudo rejected the credentials when running the command.",
+			`sudo authentication failed — sudo rejected the credentials when running the command.\n${result.stderr}`,
 			{
 				outcome: "error",
 				exitCode: result.code,
@@ -315,7 +315,7 @@ async function runSudo(
 	let rejected = false;
 	const run = async (script: string, input?: string) => {
 		const r = await runWithSudo(script, password, signal, input);
-		rejected ||= detectAuthFailure(r.code, r.stderr);
+		rejected ||= r.rejected === true;
 		return r;
 	};
 	const result =

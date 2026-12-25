@@ -231,6 +231,39 @@ describe("lookupInIndex", () => {
 	});
 });
 
+describe("lookup does not borrow another model's data", () => {
+	const index = buildModelsDevIndex(
+		["x/gpt-5-mini", "x/o3", "x/o4", "x/o4-mini", "x/hy3-preview"].map((id) => mg(id)),
+	);
+	const find = (id: string) => lookupInIndex(id, index)?.id;
+
+	it("rejects a shared prefix that names a different model", () => {
+		expect(find("gpt-5")).toBeUndefined();
+		expect(find("o3-deep-research")).toBeUndefined();
+		expect(find("o30")).toBeUndefined();
+	});
+
+	it("accepts known variant suffixes, longest key first", () => {
+		expect(find("o3-high")).toBe("o3");
+		expect(find("o3-2025-04-16")).toBe("o3");
+		expect(find("o4-mini-thinking")).toBe("o4-mini");
+		expect(find("hy3")).toBe("hy3-preview");
+	});
+
+	it("applies the same rule to benchlm names", () => {
+		const mem = modelgrep as unknown as { _mem: ModelGrepModel[] | null };
+		const bench = benchlm as unknown as { _mem: unknown };
+		mem._mem = [mg("x/gpt-5")];
+		bench._mem = [{ rank: 1, model: "GPT-5 mini", overallScore: 50 }];
+		try {
+			expect(lookupBenchmark("gpt-5")?.overallScore).toBeNull();
+		} finally {
+			mem._mem = null;
+			bench._mem = null;
+		}
+	});
+});
+
 // ── modelgrep adapters (lookupModelsDev + lookupBenchmark) ────────────────────
 
 describe("modelgrep adapters", () => {

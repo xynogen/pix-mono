@@ -1,4 +1,4 @@
-import { CursorStore, fffState } from "@xynogen/pix-pretty/fff";
+import { fffState } from "@xynogen/pix-pretty/fff";
 import { Text } from "@xynogen/pix-pretty/tui";
 import { linkedShortPath, viewportTextConstructor } from "@xynogen/pix-pretty/utils";
 import { initHashline } from "@xynogen/pix-runtime/hashline";
@@ -25,7 +25,6 @@ export default async function pixReadExtension(pi: ExtensionAPI): Promise<void> 
 			sp: (p: string) => linkedShortPath(cwd, home, p),
 			TextComponent: viewportTextConstructor(Text),
 			fffState,
-			cursorStore: new CursorStore(),
 		});
 	});
 }

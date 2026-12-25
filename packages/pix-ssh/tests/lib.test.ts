@@ -261,13 +261,13 @@ describe("detectSshFailure", () => {
 	it("is false on exit 0", () => {
 		expect(detectSshFailure(0, "permission denied")).toBe(false);
 	});
-	it("flags common ssh errors", () => {
-		expect(detectSshFailure(255, "Permission denied (publickey,password).")).toBe(true);
-		expect(detectSshFailure(255, "ssh: connect to host x: Connection refused")).toBe(true);
-		expect(detectSshFailure(255, "Could not resolve hostname x")).toBe(true);
+	it("flags an ssh or sshpass login rejection", () => {
+		expect(detectSshFailure(255, "u@x: Permission denied (publickey,password).")).toBe(true);
+		expect(detectSshFailure(5, "Permission denied, please try again.")).toBe(true);
 	});
-	it("does not flag a normal nonzero command exit", () => {
-		expect(detectSshFailure(1, "ls: no such file")).toBe(false);
+	it("does not flag the remote command's own errors", () => {
+		expect(detectSshFailure(1, "cat: /root/x: Permission denied")).toBe(false);
+		expect(detectSshFailure(7, "curl: (7) Failed: Connection refused")).toBe(false);
 	});
 });
 

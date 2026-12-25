@@ -13,54 +13,33 @@ import { languageForFile, parseWithGrammar, type SgNode } from "@xynogen/pix-run
 import { readFileSync } from "@xynogen/pix-runtime/fs";
 import { defineTool } from "@xynogen/pix-runtime/host";
 import { Type } from "typebox";
+import { DECL_KINDS, nameOf } from "../decl.ts";
 import { collectCodeFiles } from "../files.ts";
 import { grammarErrorResult } from "../grammar-result.ts";
 import { astCall, astResult } from "../render.ts";
 
 const MAX_FILES = 500;
-// Declaration node kinds worth listing, including Python's definition nodes.
+// Outline also lists imports and exports.
 const OUTLINE_KINDS = new Set([
-	"function_declaration",
-	"class_declaration",
-	"function_definition",
-	"class_definition",
+	...DECL_KINDS,
 	"import_from_statement",
-	"abstract_class_declaration",
-	"interface_declaration",
-	"type_alias_declaration",
-	"enum_declaration",
-	"method_definition",
-	"public_field_definition",
 	"import_statement",
 	"export_statement",
-	"lexical_declaration",
 ]);
+// Top-level nodes that only wrap the declaration (`namespace N {}` is an expression statement).
+const WRAPPERS = new Set(["decorated_definition", "expression_statement", "ambient_declaration"]);
 
 export interface OutlineToolDeps {
 	cwd: string;
-}
-
-/** First identifier found in a bounded descent, used as the declaration name. */
-function nameOf(node: SgNode, depth = 3): string {
-	if (depth < 0) return "";
-	for (const child of node.children()) {
-		if (child.kind().endsWith("identifier")) return child.text();
-	}
-	for (const child of node.children()) {
-		const found = nameOf(child, depth - 1);
-		if (found) return found;
-	}
-	return "";
 }
 
 /** One outline line per top-level declaration in a parsed file. */
 function outlineFile(root: SgNode): Array<{ line: number; kind: string; name: string }> {
 	const rows: Array<{ line: number; kind: string; name: string }> = [];
 	for (const child of root.children()) {
-		const node =
-			child.kind() === "decorated_definition"
-				? child.children().find((node) => OUTLINE_KINDS.has(node.kind()))
-				: child;
+		const node = WRAPPERS.has(child.kind())
+			? child.children().find((node) => node.isNamed() && OUTLINE_KINDS.has(node.kind()))
+			: child;
 		if (!node || !OUTLINE_KINDS.has(node.kind())) continue;
 		const line = node.range().start.line + 1;
 		const first = node.text().split("\n")[0]?.slice(0, 80) ?? "";

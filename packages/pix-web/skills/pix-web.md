@@ -10,7 +10,7 @@ One tool, two actions:
 | Action | Fields | Returns |
 |---|---|---|
 | `search` | `query`, `search_type?` (`web`\|`news`), `max_results?` (1-10, default 5) | numbered title, URL, snippet |
-| `fetch` | `url`, `format?` (`markdown`\|`text`\|`html`), `max_characters?` (default 1000, `0` = all, hard cap 20000) | page as plain text |
+| `fetch` | `url`, `format?` (`markdown`\|`text`\|`html`), `max_characters?` (default 1000, `0` = up to 2000 lines / 50KB) | page as plain text, `[truncated]` when cut |
 
 Providers and models are user settings (`/pix web`). Never pick one per call.
 

@@ -59,6 +59,8 @@ export interface SshResult {
 	stdout: string;
 	stderr: string;
 	code: number;
+	/** True when remote sudo itself refused the credentials; the command never ran. */
+	sudoRejected?: boolean;
 	/** Set by file actions: what the result card draws. */
 	view?: FileView;
 }
@@ -346,11 +348,15 @@ export function transferArgs(
 		: [remoteTransferPath(spec, source), destination];
 }
 
+/** Printed to stderr once sudo has let us in: from then on stderr belongs to the command. */
+export const SUDO_STARTED = "__pix_sudo_started__";
+
 /** Wrap a command for optional remote sudo. `sudo -S -p ''` reads the sudo
  * password from stdin with no prompt echo; the command runs under `sh -c`. */
 export function remoteCommand(command: string, sudo: boolean): string {
 	if (!sudo) return command;
-	return `sudo -S -p '' -- sh -c ${shellQuote(command)}`;
+	const script = `echo ${SUDO_STARTED} >&2; exec sh -c "$1"`;
+	return `sudo -S -p '' -- sh -c ${shellQuote(script)} sh ${shellQuote(command)}`;
 }
 
 /** Single-quote a string for POSIX sh (wrap in quotes, escape embedded quotes). */
@@ -360,21 +366,14 @@ export function shellQuote(value: string): string {
 
 // ── Auth-failure detection ───────────────────────────────────────────────────
 
-/** SSH-level auth/connection failure (wrong login password, refused, etc.). */
-export function detectSshFailure(code: number, stderr: string): boolean {
-	if (code === 0) return false;
-	const lower = stderr.toLowerCase();
-	return (
-		lower.includes("permission denied") ||
-		lower.includes("connection refused") ||
-		lower.includes("connection timed out") ||
-		lower.includes("could not resolve hostname") ||
-		lower.includes("no route to host") ||
-		lower.includes("host key verification failed")
-	);
+/** SSH login rejection. ssh reserves exit 255 for its own errors and sshpass uses 5
+ * for a rejected password, so a remote command's "Permission denied" never matches. */
+export function detectSshFailure(code: number | null, stderr: string): boolean {
+	if (code === 5) return /^Permission denied, please try again\./m.test(stderr);
+	return code === 255 && /: Permission denied \([^)]+\)\.\r?$/im.test(stderr);
 }
 
-/** Remote sudo password failure. */
+/** Remote sudo password failure. Only pass stderr written by sudo itself. */
 export function detectSudoFailure(stderr: string): boolean {
 	const lower = stderr.toLowerCase();
 	return (
@@ -498,10 +497,6 @@ export async function resetKnownHost(
  * `auth` = credentials rejected; `unreachable` = probe failed without an auth rejection. */
 export type ProbeResult = "ok" | "auth" | "unreachable";
 
-function loginRejected(code: number | null, stderr: string): boolean {
-	return code === 255 && /: Permission denied \([^)]+\)\.\r?$/im.test(stderr);
-}
-
 /**
  * Probe key-based (or agent, or existing-master) auth with `BatchMode=yes` so
  * ssh never prompts. Distinguishes three cases from the exit code + stderr:
@@ -529,7 +524,7 @@ export async function probeKeyAuth(
 			throw new HostKeyError(result.stderr);
 		return result.code === 0
 			? "ok"
-			: loginRejected(result.code, result.stderr)
+			: detectSshFailure(result.code, result.stderr)
 				? "auth"
 				: "unreachable";
 	} catch (error) {
@@ -596,7 +591,7 @@ export async function probePasswordAuth(
 			env: { ...process.env, SSHPASS: password },
 		});
 		// sshpass uses exit code 5 for rejected passwords.
-		return result.code !== 5 && !loginRejected(result.code, result.stderr);
+		return result.code !== 5 && !detectSshFailure(result.code, result.stderr);
 	} catch {
 		signal?.throwIfAborted();
 		return true;
@@ -679,7 +674,7 @@ export async function probeSftp(
 			? "ok"
 			: isUnreachable(result.stderr)
 				? "unreachable"
-				: detectSshFailure(result.code ?? 1, result.stderr)
+				: detectSshFailure(result.code, result.stderr)
 					? "auth"
 					: "unreachable";
 	} catch (error) {
@@ -788,14 +783,23 @@ export function buildRunSshArgs(
 }
 
 /** Run a remote shell command; sudo and login passwords never enter argv. */
-export function runSsh(spec: HostSpec, command: string, opts: RunOptions): Promise<SshResult> {
+export async function runSsh(
+	spec: HostSpec,
+	command: string,
+	opts: RunOptions,
+): Promise<SshResult> {
 	const { bin, args } = buildRunSshArgs(spec, command, opts);
 	const env = opts.loginPassword ? { ...process.env, SSHPASS: opts.loginPassword } : process.env;
 
 	// Remote sudo reads its password from stdin (first line); anything else
 	// closes stdin so the remote command sees EOF.
 	const stdin = opts.sudo ? `${opts.sudoPassword ?? ""}\n${opts.input ?? ""}` : undefined;
-	return spawnResult(bin, args, env, opts.signal, opts.sudo ? filterSudoPrompt : undefined, stdin);
+	if (!opts.sudo) return spawnResult(bin, args, env, opts.signal, undefined, stdin);
+	const result = await spawnResult(bin, args, env, opts.signal, filterSudoPrompt, stdin);
+	const stderr = result.stderr.replace(new RegExp(`${SUDO_STARTED}\r?\n`), "");
+	// sudo exits 1 when it refuses; ssh's own errors exit 255.
+	const sudoRejected = stderr === result.stderr && result.code === 1 && detectSudoFailure(stderr);
+	return { ...result, stderr, ...(sudoRejected ? { sudoRejected } : {}) };
 }
 
 async function spawnResult(

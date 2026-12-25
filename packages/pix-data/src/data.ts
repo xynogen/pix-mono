@@ -328,18 +328,33 @@ function slugOf(id: string): string {
 	return id.includes("/") ? id.slice(id.lastIndexOf("/") + 1) : id;
 }
 
+// Suffixes that name a variant of the same model. Anything else (-mini, -pro,
+// -max, -deep-research) is a different model with its own price and limits.
+const VARIANT_SUFFIX =
+	/-(?:thinking|preview|latest|none|minimal|low|medium|high|xhigh|\d{8}|\d{4}-\d{2}-\d{2})$/;
+
+/** The id, then the id with each known variant suffix peeled off, longest first. */
+function variantsOf(id: string): string[] {
+	const shorter = id.replace(VARIANT_SUFFIX, "");
+	return shorter === id ? [id] : [id, ...variantsOf(shorter)];
+}
+
 /**
- * Generic normalized-index lookup: exact slug → normalized slug → fuzzy
- * prefix overlap. Handles routing suffixes (`:nitro`, `@date`, `-YYYYMMDD`)
+ * Generic normalized-index lookup: exact slug → normalized slug → known variant
+ * of either side. Handles routing suffixes (`:nitro`, `@date`, `-YYYYMMDD`)
  * and maker prefixes (e.g. `tencent/hy3-preview:nitro` → `hy3-preview`).
  */
 function findInIndex<T>(id: string, index: Map<string, T>): T | undefined {
 	const stripped = stripPrefix(id);
-	const direct = index.get(stripped) ?? index.get(normalize(stripped));
+	const direct = index.get(stripped);
 	if (direct) return direct;
 	const norm = normalize(stripped);
+	for (const candidate of variantsOf(norm)) {
+		const value = index.get(candidate);
+		if (value) return value;
+	}
 	for (const [key, value] of index) {
-		if (key.startsWith(norm) || norm.startsWith(key)) return value;
+		if (variantsOf(key).includes(norm)) return value;
 	}
 	return undefined;
 }
@@ -600,8 +615,7 @@ function normalizeBenchlmName(name: string): string {
 
 // Try to find a benchlm score for a modelgrep model. Match strategy:
 //   1. exact normalized match of modelgrep slug
-//   2. prefix overlap (claude-opus-4-8 ↔ claude-opus-4-8-thinking) — benchlm
-//      may list a long-form name; prefer the shortest match on tie (base > variants)
+//   2. known variant suffix on either side (claude-opus-4-8 ↔ …-thinking)
 //   3. if multiple benchlm entries match, return the highest score
 function lookupBenchlmScore(
 	g: ModelGrepModel,
@@ -610,13 +624,11 @@ function lookupBenchlmScore(
 	const slug = slugOf(g.id);
 	const norm = normalize(slug);
 
-	// Collect candidates: exact match + prefix matches (either side).
+	// Collect candidates: exact match + known variants (either side).
 	const candidates: BenchLMRawEntry[] = [];
-	const direct = benchlmByNorm.get(norm);
-	if (direct) candidates.push(...direct);
+	const variants = variantsOf(norm);
 	for (const [key, entries] of benchlmByNorm) {
-		if (key === norm) continue;
-		if (key.startsWith(norm) || norm.startsWith(key)) candidates.push(...entries);
+		if (variants.includes(key) || variantsOf(key).includes(norm)) candidates.push(...entries);
 	}
 	if (candidates.length === 0) return null;
 

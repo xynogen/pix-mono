@@ -91,13 +91,21 @@ function shellPayloads(parts: SgNode[]): string[] {
 	return payloads;
 }
 
-async function commandUnits(command: string, depth: number): Promise<string[] | undefined> {
+export interface BashUnits {
+	/** Command, pipeline and redirect text for the gate rules. */
+	units: string[];
+	/** Words of each simple command; a quoted argument stays one word. */
+	commands: string[][];
+}
+
+async function commandUnits(command: string, depth: number): Promise<BashUnits | undefined> {
 	const parsed = await parseWithGrammar("bash", command);
 	if (parsed.kind !== "ok" || parsed.root.findAll({ rule: { kind: "ERROR" } }).length > 0) {
 		return undefined;
 	}
 	const root = parsed.root;
 	const units: string[] = [];
+	const commands: string[][] = [];
 	const nested: string[] = [];
 	let interpreter = false;
 	for (const node of root.findAll({ rule: { kind: "command" } })) {
@@ -105,6 +113,7 @@ async function commandUnits(command: string, depth: number): Promise<string[] | 
 		const words = parts.map(word);
 		interpreter ||= words.some((part) => INTERPRETER.test(part));
 		units.push(words.join(" "));
+		commands.push(words);
 		nested.push(...shellPayloads(parts));
 	}
 	for (const node of root.findAll({ rule: { kind: "pipeline" } })) {
@@ -127,12 +136,13 @@ async function commandUnits(command: string, depth: number): Promise<string[] | 
 		if (depth >= MAX_NESTING) return undefined;
 		const inner = await commandUnits(source, depth + 1);
 		if (!inner) return undefined;
-		units.push(...inner);
+		units.push(...inner.units);
+		commands.push(...inner.commands);
 	}
-	return units;
+	return { units, commands };
 }
 
 /** Normalized command units for gate rules, or undefined when parsing is not reliable. */
-export function bashCommandUnits(command: string): Promise<string[] | undefined> {
+export function bashCommandUnits(command: string): Promise<BashUnits | undefined> {
 	return commandUnits(command, 0);
 }

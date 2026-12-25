@@ -108,8 +108,6 @@ export class McpSetupPanel {
 	private t: SetupTheme;
 	private keys: PanelKeys;
 	private pager = new ModalPager();
-	private inactivityTimeout: ReturnType<typeof setTimeout> | null = null;
-	private static readonly INACTIVITY_MS = 60_000;
 
 	constructor(
 		private discovery: McpDiscoverySummary,
@@ -126,22 +124,6 @@ export class McpSetupPanel {
 		this.screen = options.mode;
 		for (const entry of discovery.imports) {
 			this.selectedImports.add(entry.kind);
-		}
-		this.resetInactivityTimeout();
-	}
-
-	private resetInactivityTimeout(): void {
-		if (this.inactivityTimeout) clearTimeout(this.inactivityTimeout);
-		this.inactivityTimeout = setTimeout(() => {
-			this.cleanup();
-			this.done();
-		}, McpSetupPanel.INACTIVITY_MS);
-	}
-
-	private cleanup(): void {
-		if (this.inactivityTimeout) {
-			clearTimeout(this.inactivityTimeout);
-			this.inactivityTimeout = null;
 		}
 	}
 
@@ -218,11 +200,9 @@ export class McpSetupPanel {
 	}
 
 	handleInput(data: string): void {
-		this.resetInactivityTimeout();
 		if (!this.busy) this.notice = null;
 
 		if (matchesKey(data, "ctrl+c")) {
-			this.cleanup();
 			this.done();
 			return;
 		}
@@ -249,7 +229,6 @@ export class McpSetupPanel {
 				this.tui.requestRender();
 				return;
 			}
-			this.cleanup();
 			this.done();
 			return;
 		}
@@ -380,7 +359,6 @@ export class McpSetupPanel {
 			return;
 		}
 		if (action === "close") {
-			this.cleanup();
 			this.done();
 			return;
 		}
@@ -714,9 +692,7 @@ export class McpSetupPanel {
 
 	invalidate(): void {}
 
-	dispose(): void {
-		this.cleanup();
-	}
+	dispose(): void {}
 }
 
 export function createMcpSetupPanel(

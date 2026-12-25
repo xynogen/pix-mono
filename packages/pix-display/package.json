@@ -39,7 +39,7 @@
 	},
 	"dependencies": {
 		"@xynogen/pix-pretty": "^3.6.3",
-		"@xynogen/pix-runtime": "^0.24.0"
+		"@xynogen/pix-runtime": "^0.26.1"
 	},
 	"devDependencies": {
 		"@mathjax/src": "4.1.3",

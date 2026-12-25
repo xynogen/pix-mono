@@ -2,10 +2,12 @@ import { describe, expect, test } from "bun:test";
 import { colorToRgb, rgbColor, stripTerminalSequences, visibleWidth } from "@earendil-works/pi-tui";
 import {
 	alignDashLabels,
+	dropLastGrapheme,
 	fadeLine,
 	fadeRowsOf,
 	fadeText,
 	fadeTextRow,
+	humanSize,
 	pluralize,
 } from "../src/text.ts";
 
@@ -212,4 +214,11 @@ describe("alignDashLabels", () => {
 		]).map((c) => c.label);
 		expect(labels).toEqual(["Allow — run command", "Deny  — block command", "Cancel"]);
 	});
+});
+
+test("humanSize rolls over before 1024.0 and reaches TiB; backspace drops a whole emoji", () => {
+	expect(humanSize(1_048_575)).toBe("1.0 MiB");
+	expect(humanSize(1024 ** 4)).toBe("1.0 TiB");
+	expect(dropLastGrapheme("a👨‍👩‍👧")).toBe("a");
+	expect(dropLastGrapheme("")).toBe("");
 });

@@ -6,6 +6,7 @@ import {
 	modalWidth,
 	terminalModalHeight,
 } from "@xynogen/pix-pretty/modal-frame";
+import { dropLastGrapheme } from "@xynogen/pix-pretty/text";
 import { matchesKey, visibleWidth } from "@xynogen/pix-pretty/tui";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import type { AddServerScope, AddServerType, ConfigWritePreview } from "./config.ts";
@@ -346,8 +347,6 @@ export class McpAddPanel {
 	private t: AddTheme;
 	private keys: PanelKeys;
 	private pager = new ModalPager();
-	private inactivityTimeout: ReturnType<typeof setTimeout> | null = null;
-	private static readonly INACTIVITY_MS = 60_000;
 
 	constructor(
 		private options: { cwd: string; callbacks: AddPanelCallbacks; edit?: EditPanelOptions },
@@ -367,22 +366,6 @@ export class McpAddPanel {
 			this.fieldValues = fieldsFromEntry(options.edit.name, options.edit.entry);
 		} else {
 			for (const f of this.fieldDefs) this.fieldValues[f.key] = "";
-		}
-		this.resetInactivityTimeout();
-	}
-
-	private resetInactivityTimeout(): void {
-		if (this.inactivityTimeout) clearTimeout(this.inactivityTimeout);
-		this.inactivityTimeout = setTimeout(() => {
-			this.cleanup();
-			this.done({ cancelled: true, configChanged: false });
-		}, McpAddPanel.INACTIVITY_MS);
-	}
-
-	private cleanup(): void {
-		if (this.inactivityTimeout) {
-			clearTimeout(this.inactivityTimeout);
-			this.inactivityTimeout = null;
 		}
 	}
 
@@ -508,7 +491,6 @@ export class McpAddPanel {
 	private handleEscape(data: string): boolean {
 		if (!matchesKey(data, "escape")) return false;
 		if (this.step === "pickType" || (this.step === "form" && this.options.edit)) {
-			this.cleanup();
 			this.done({ cancelled: true, configChanged: false });
 			return true;
 		}
@@ -578,7 +560,7 @@ export class McpAddPanel {
 			const key = focused?.key;
 			if (key) {
 				const cur = this.fieldValues[key] ?? "";
-				this.fieldValues[key] = cur.slice(0, -1);
+				this.fieldValues[key] = dropLastGrapheme(cur);
 				this.error = null;
 				this.tui.requestRender();
 			}
@@ -607,12 +589,10 @@ export class McpAddPanel {
 	}
 
 	handleInput(data: string): void {
-		this.resetInactivityTimeout();
 		if (this.busy && this.step !== "connecting") return;
 		if (this.handlePasteInput(data)) return;
 
 		if (matchesKey(data, "ctrl+c")) {
-			this.cleanup();
 			this.done({ cancelled: true, configChanged: false });
 			return;
 		}
@@ -729,7 +709,6 @@ export class McpAddPanel {
 				}
 				if (built.entry.enabled === false) {
 					// A disabled server must not connect, so skip the connection test.
-					this.cleanup();
 					this.done({
 						cancelled: false,
 						configChanged: true,
@@ -744,7 +723,6 @@ export class McpAddPanel {
 				this.options.callbacks
 					.testConnect(built.name, built.entry)
 					.then((status) => {
-						this.cleanup();
 						this.done({
 							cancelled: false,
 							configChanged: true,
@@ -754,7 +732,6 @@ export class McpAddPanel {
 						});
 					})
 					.catch(() => {
-						this.cleanup();
 						this.done({
 							cancelled: false,
 							configChanged: true,
@@ -927,9 +904,7 @@ export class McpAddPanel {
 
 	invalidate(): void {}
 
-	dispose(): void {
-		this.cleanup();
-	}
+	dispose(): void {}
 }
 
 export function createMcpAddPanel(

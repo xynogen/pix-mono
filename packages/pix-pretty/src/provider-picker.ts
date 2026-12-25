@@ -28,6 +28,7 @@ import {
 	modalWidth,
 	terminalModalHeight,
 } from "./modal-frame.ts";
+import { dropLastGrapheme } from "./text.ts";
 
 export interface ProviderPickerRow {
 	id: string;
@@ -442,11 +443,12 @@ export async function showSettingsPicker(
 						if (query) field?.setValue(query);
 					} else if (choice.value !== row.value) void run({ key: row.key, value: choice.value });
 				} else if (matchesKey(data, Key.backspace)) {
-					list.query = list.query.slice(0, -1);
+					list.query = dropLastGrapheme(list.query);
 					list.cursor = 0;
 				} else {
 					const char = decodeKittyPrintable(data) ?? data;
-					if (char.length !== 1 || char < " ") return;
+					// Any printable text, emoji included; key escape sequences carry a control byte.
+					if (!char || /\p{Cc}/u.test(char)) return;
 					list.query += char;
 					list.cursor = 0;
 				}

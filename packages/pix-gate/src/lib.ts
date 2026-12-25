@@ -361,6 +361,29 @@ export interface BashCommandCheck {
 	parsed: boolean;
 	rule?: Rule;
 	circuitBreaker: boolean;
+	/** AST-only facts; absent when parsing failed. */
+	units?: string[];
+	sudo?: boolean;
+	ssh?: boolean;
+}
+
+// Commands that only print or search their arguments, so `echo sudo ls` runs no sudo.
+const DATA_COMMANDS = /^(?:echo|printf|grep|egrep|fgrep|rg|man|which|whereis)$/;
+const SHELL_WORD = /^(?:.*\/)?(?:sh|bash|zsh|dash|ksh|fish)$/;
+
+// Any other command may be a wrapper (`timeout`, `xargs`, `find -exec`), so every word counts.
+function runsTool(commands: string[][], tool: "sudo" | "ssh"): boolean {
+	// `echo sudo ls | sh` executes the printed text.
+	const feedsShell = commands.some(
+		(words) =>
+			/^(?:eval|source|\.|at|batch|xargs|parallel|[$`].*)$/.test(words[0] ?? "") ||
+			words.some((w) => SHELL_WORD.test(w)),
+	);
+	return commands.some((words) => {
+		const name = (words[0] ?? "").replace(/^.*\//, "");
+		if (!feedsShell && DATA_COMMANDS.test(name)) return false;
+		return [name, ...words.slice(1)].some((w) => w.toLowerCase() === tool);
+	});
 }
 
 /**
@@ -368,8 +391,8 @@ export interface BashCommandCheck {
  * fallback, so parser failure never weakens the gate.
  */
 export async function classifyBash(command: string, rules: Rule[]): Promise<BashCommandCheck> {
-	const units = await bashCommandUnits(command).catch(() => undefined);
-	if (!units) {
+	const bash = await bashCommandUnits(command).catch(() => undefined);
+	if (!bash) {
 		return {
 			parsed: false,
 			rule: classify(command, rules),
@@ -378,8 +401,11 @@ export async function classifyBash(command: string, rules: Rule[]): Promise<Bash
 	}
 	return {
 		parsed: true,
-		rule: classifyAny(units, rules),
-		circuitBreaker: units.some(isCircuitBreaker),
+		rule: classifyAny(bash.units, rules),
+		circuitBreaker: bash.units.some(isCircuitBreaker),
+		units: bash.units,
+		sudo: runsTool(bash.commands, "sudo"),
+		ssh: runsTool(bash.commands, "ssh"),
 	};
 }
 
@@ -532,15 +558,43 @@ export function classifyPath(
 	return undefined;
 }
 
-/** Extract candidate file paths from a bash command string */
-export function extractPathsFromBash(command: string): string[] {
-	// ponytail: `\` → `/` also rewrites bash escapes (`a\ b`). That only loosens path detection.
-	const cmd = command.replace(/\\/g, "/");
+/**
+ * Extract candidate file paths from a command string. `windows` reads `\` as a
+ * separator; in POSIX Bash it is an escape, so `'process\.env'` names no `.env`.
+ */
+export function extractPathsFromBash(command: string, windows = true): string[] {
+	const cmd = windows ? command.replace(/\\/g, "/") : command;
 	const out: string[] = [];
 	const re =
 		/(?:^|[\s=><|;&"'`(])((?:\.\.\/|\.\/|\/|~\/|[A-Za-z]:\/|\$env:\w+\/|%\w+%\/|\$\{?\w+\}?\/|\.[A-Za-z0-9_-]+\/)[^\s"'`<>|;&)]+|(?:\.env(?:\.[A-Za-z0-9_-]+)?|[A-Za-z0-9_./-]+\.(?:pem|key|p12|pfx|ppk|crt|cer|env|envrc|netrc)|(?:[A-Za-z0-9_.-]+\/)*(?:credentials|service-account|secrets?)\.(?:json|ya?ml|toml))(?![A-Za-z0-9]))/g;
 	for (const m of cmd.matchAll(re)) out.push(m[1] ?? "");
 	return out;
+}
+
+/**
+ * Paths a shell command names, and those it writes (redirect or `tee` target).
+ * `units` are the Bash AST texts, where escapes are resolved (`\.env` → `.env`).
+ */
+export function shellPaths(
+	command: string,
+	units: string[],
+	windows: boolean,
+): { paths: string[]; writes: Set<string> } {
+	// Unquoted escapes also count: assignments and `for` words are not in `units`.
+	const unescaped = command.replace(
+		/'[^']*'|"(?:[^"\\]|\\.)*"|\\(.)/g,
+		(match, char: string | undefined) => char ?? match,
+	);
+	const texts = windows ? [command, ...units] : [command, unescaped, ...units];
+	const writeRe = /(?:>>?|\btee\s+(?:-\S+\s+)*)\s*["']?([^\s"'`;&|<>)]+)/g;
+	return {
+		paths: [...new Set(texts.flatMap((text) => extractPathsFromBash(text, windows)))],
+		writes: new Set(
+			texts.flatMap((text) =>
+				[...(windows ? text.replace(/\\/g, "/") : text).matchAll(writeRe)].map((m) => m[1] ?? ""),
+			),
+		),
+	};
 }
 
 /** Blank out quoted strings, so `git commit -m "drop sudo"` holds no `sudo` token. */

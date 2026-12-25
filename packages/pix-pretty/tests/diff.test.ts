@@ -1,9 +1,11 @@
 import { describe, expect, it } from "bun:test";
+import { visibleWidth } from "@earendil-works/pi-tui";
 import { parseDiff } from "../src/diff.ts";
 import {
 	DEFAULT_DIFF_COLORS,
 	diffThemeCacheKey,
 	renderDiffSummary,
+	renderSplit,
 	renderUnified,
 	resolveDiffColors,
 } from "../src/diff-render.ts";
@@ -127,5 +129,33 @@ describe("parseDiff baseLine", () => {
 		const add = lines.find((l) => l.type === "add");
 		expect(del?.oldNum).toBe(85);
 		expect(add?.newNum).toBe(85);
+	});
+});
+
+// Regression: widths were counted as string length, so CJK rows overflowed.
+describe("wide characters", () => {
+	it("keeps unified and split rows inside the terminal", async () => {
+		const original = process.stdout.columns;
+		const setColumns = (columns: number) => {
+			(process.stdout as { columns?: number }).columns = columns;
+			process.stdout.emit("resize");
+		};
+		const context = Array.from({ length: 10 }, (_, i) => `ctx${i}`).join("\n");
+		const diff = parseDiff(`${context}\nold`, `${context}\n${"漢".repeat(70)}`);
+		try {
+			for (const [columns, render] of [
+				[100, renderUnified],
+				[200, renderSplit],
+			] as const) {
+				setColumns(columns);
+				const out = await render(diff, undefined);
+				expect(out).toContain("漢");
+				for (const line of out.split("\n")) {
+					expect(visibleWidth(line)).toBeLessThanOrEqual(columns);
+				}
+			}
+		} finally {
+			setColumns(original);
+		}
 	});
 });

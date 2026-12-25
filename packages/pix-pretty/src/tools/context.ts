@@ -1,4 +1,4 @@
-import type { CursorStore, FffState } from "../fff.ts";
+import type { FffState } from "../fff.ts";
 import type { TextComponentCtor } from "../types.ts";
 
 // ── Shared context passed to each tool registrar ───────────────────────
@@ -12,8 +12,6 @@ export interface ToolContext {
 	TextComponent: TextComponentCtor;
 	/** FFF state (shared across tools) */
 	fffState: FffState;
-	/** FFF cursor store */
-	cursorStore: CursorStore;
 	/** Optional terminal-width override — used by tests to avoid process-global mutation. */
 	terminalWidth?: () => number;
 }

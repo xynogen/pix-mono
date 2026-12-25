@@ -30,12 +30,12 @@ import {
 	classify,
 	classifyBash,
 	classifyPath,
-	extractPathsFromBash,
 	isCircuitBreaker,
 	isSshCommand,
 	isSudoCommand,
 	loadUserConfig,
 	type PathRule,
+	shellPaths,
 	unattendedGateDecision,
 } from "./lib.ts";
 import {
@@ -220,16 +220,21 @@ function register(pi: ExtensionAPI): void {
 		// Collect all concerns: path hits + command hit
 		const concerns: Concern[] = [];
 
-		// Path concerns. A redirect or `tee` target counts as a write.
-		const candidates = extractPathsFromBash(command);
-		const writeTargets = new Set(
-			[
-				...command
-					.replace(/\\/g, "/")
-					.matchAll(/(?:>>?|\btee\s+(?:-\S+\s+)*)\s*["']?([^\s"'`;&|<>)]+)/g),
-			].map((m) => m[1]),
-		);
-		const opFor = (p: string): "read" | "write" => (writeTargets.has(p) ? "write" : "read");
+		// Bash uses its AST; other shells keep the full-string rules.
+		const bash =
+			toolName === "powershell" || (toolName === "proc" && currentPlatform().os === "win32")
+				? undefined
+				: await classifyBash(command, rules);
+
+		// Path concerns. Git Bash and nested Windows shells use `\` as a separator.
+		const windows =
+			!bash?.parsed ||
+			currentPlatform().os === "win32" ||
+			(bash.units ?? []).some((u) =>
+				/(?:^|[\s/])(?:pwsh|powershell|cmd)(?:\.exe)?(?:\s|$)/i.test(u),
+			);
+		const { paths: candidates, writes } = shellPaths(command, bash?.units ?? [], windows);
+		const opFor = (p: string): "read" | "write" => (writes.has(p) ? "write" : "read");
 
 		// Steer a blocked ssh-config read toward the dedicated `ssh info` tool
 		// (ssh_run action:"info"), which reads the effective config without touching
@@ -257,11 +262,7 @@ function register(pi: ExtensionAPI): void {
 			});
 		}
 
-		// Command concern. Bash uses its AST; other shells keep the full-string rules.
-		const bash =
-			toolName === "powershell" || (toolName === "proc" && currentPlatform().os === "win32")
-				? undefined
-				: await classifyBash(command, rules);
+		// Command concern.
 		const cmdHit = bash ? bash.rule : classify(command, rules);
 		if (cmdHit) {
 			concerns.push({
@@ -277,7 +278,8 @@ function register(pi: ExtensionAPI): void {
 		// it must use the dedicated tool. Only fires when that tool is installed.
 		// Runs before the empty-concerns exit: plain `ssh host` matches no rule.
 		for (const redirect of AUTH_REDIRECTS) {
-			if (!redirect.match(command) || !isRegistered(redirect.tool)) continue;
+			const runs = bash?.[redirect.label] ?? redirect.match(command);
+			if (!runs || !isRegistered(redirect.tool)) continue;
 			const tier = Math.max(SEVERITY_TIER.dangerous, ...concerns.map((c) => c.tier));
 			if (unattendedGateDecision(pi.events, tier) === "deny") {
 				return { block: true, reason: `[AFK] ${redirect.label} is denied while user is away.` };

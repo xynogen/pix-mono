@@ -49,6 +49,6 @@
 	"dependencies": {
 		"@vscode/ripgrep": "^1.18.0",
 		"@xynogen/pix-pretty": "^3.0.2",
-		"@xynogen/pix-runtime": "^0.22.2"
+		"@xynogen/pix-runtime": "^0.26.1"
 	}
 }

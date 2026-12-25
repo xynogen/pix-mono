@@ -704,7 +704,7 @@ describe("sudo_run tool execute()", () => {
 			sudoMock = async (command, password) => {
 				state.runs.push(`${command}:${password}`);
 				return state.reject
-					? { stdout: "", stderr: "sudo: incorrect password", code: 1 }
+					? { stdout: "", stderr: "sudo: incorrect password", code: 1, rejected: true }
 					: { stdout: "root", stderr: "", code: 0 };
 			};
 			const host = makeHost();

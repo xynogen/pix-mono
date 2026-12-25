@@ -70,7 +70,8 @@ export function getSessionContextPercent(session: SessionLike | undefined): numb
 
 export function formatTokens(count: number): string {
 	const t = icon("tokens");
-	if (count >= 1_000_000) return `${t} ${(count / 1_000_000).toFixed(1)}M token`;
+	// 999_950 and up would print as "1000.0k".
+	if (count >= 999_950) return `${t} ${(count / 1_000_000).toFixed(1)}M token`;
 	if (count >= 1_000) return `${t} ${(count / 1_000).toFixed(1)}k token`;
 	return `${t} ${count} token`;
 }
@@ -78,7 +79,7 @@ export function formatTokens(count: number): string {
 /** Compact token count: 500 → "500", 30_100 → "30.1K", 1_000_000 → "1.00M". */
 export function fmtTokenCount(n: number): string {
 	if (n < 1_000) return `${n}`;
-	if (n < 1_000_000) return `${(n / 1_000).toFixed(1)}K`;
+	if (n < 999_950) return `${(n / 1_000).toFixed(1)}K`;
 	return `${(n / 1_000_000).toFixed(2)}M`;
 }
 
@@ -110,20 +111,17 @@ export function formatMs(ms: number): string {
 }
 
 /** ponytail: unified duration - keep 3 presentations via style param. */
-export type DurationStyle = "bash" | "btw" | "ms"; // bash=ms/<10s 1dp/>10s int; btw=ms/s/m+s; ms=always s 1dp
+export type DurationStyle = "bash" | "btw" | "ms"; // bash/btw=ms, <10s 1dp, s, m+s, h+m; ms=always s 1dp
 export function formatDuration(ms: number, style: DurationStyle = "ms"): string {
 	const n = Math.max(0, Math.floor(ms));
-	if (style === "bash") {
-		if (n < 1_000) return `${n}ms`;
-		if (n < 10_000) return `${(n / 1_000).toFixed(1)}s`;
-		return `${Math.round(n / 1_000)}s`;
-	}
-	if (style === "btw") {
-		if (n < 1_000) return `${n}ms`;
-		if (n < 60_000) return `${(n / 1_000).toFixed(n < 10_000 ? 1 : 0)}s`;
-		return `${Math.floor(n / 60_000)}m ${Math.round((n % 60_000) / 1_000)}s`;
-	}
-	return formatMs(n);
+	if (style === "ms") return formatMs(n);
+	if (n < 1_000) return `${n}ms`;
+	if (n < 10_000) return `${(n / 1_000).toFixed(1)}s`;
+	// Round once, then split, so no part can reach 60.
+	const s = Math.round(n / 1_000);
+	if (s < 60) return `${s}s`;
+	if (s < 3_600) return `${Math.floor(s / 60)}m ${s % 60}s`;
+	return `${Math.floor(s / 3_600)}h ${Math.floor((s % 3_600) / 60)}m`;
 }
 
 /**
@@ -154,8 +152,10 @@ export const TOOL_DISPLAY: Record<string, string> = {
 export function truncateLine(text: string, len = 32): string {
 	const lines = text.split("\n").filter((l) => l.trim());
 	const line = (lines.at(-1) ?? "").trim();
-	if (line.length <= len) return line;
-	return `\u2026${line.slice(-len)}`;
+	// Count code points, so the cut never splits a surrogate pair.
+	const chars = Array.from(line);
+	if (chars.length <= len) return line;
+	return `\u2026${chars.slice(-len).join("")}`;
 }
 
 /**

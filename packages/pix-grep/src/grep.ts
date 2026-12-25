@@ -111,7 +111,7 @@ export function registerGrepTool(
 	createGrepTool: ToolFactory<GrepToolInput>,
 	ctx: ToolContext,
 ): void {
-	const { cwd, sp, TextComponent, fffState, cursorStore } = ctx;
+	const { cwd, sp, TextComponent, fffState } = ctx;
 	const origGrep = createGrepTool(cwd);
 
 	pi.registerTool({
@@ -175,14 +175,10 @@ export function registerGrepTool(
 								notices.push(`${effectiveLimit} limit reached`);
 							if (grep.regexFallbackError)
 								notices.push(`Regex failed: ${grep.regexFallbackError}, used literal match`);
-							// SWE-agent ablation: paging through matches one window at a time cost
-							// 6 points on SWE-bench Lite; agents page exhaustively. Lead with a
-							// narrower query, keep the cursor as the fallback.
+							// No paging: SWE-agent ablation found window-by-window paging cost
+							// 6 points on SWE-bench Lite. Ask for a narrower query instead.
 							if (grep.nextCursor) {
-								const cursorId = cursorStore.store(grep.nextCursor);
-								notices.push(
-									`More results available. Narrow the pattern, path or glob first; cursor="${cursorId}" continues only if you need every match`,
-								);
+								notices.push("More results available. Narrow the pattern, path or glob");
 							}
 
 							const textContent = appendNotices(

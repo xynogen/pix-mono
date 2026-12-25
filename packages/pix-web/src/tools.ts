@@ -1,6 +1,7 @@
 import { StringEnum } from "@xynogen/pix-data/ai";
 import { renderCall } from "@xynogen/pix-pretty/render-row";
 import { defineTool } from "@xynogen/pix-runtime/host";
+import { truncateOutput } from "@xynogen/pix-runtime/output";
 import { makeFailureResult, runToolExecution } from "@xynogen/pix-runtime/tool-execution";
 import { Type } from "typebox";
 import { fetchConfig } from "./config.ts";
@@ -50,7 +51,10 @@ export function fetchTool() {
 				}),
 			),
 			max_characters: Type.Optional(
-				Type.Number({ description: "Max characters (default 1000, 0 = unlimited)", default: 1000 }),
+				Type.Number({
+					description: "Max characters (default 1000, 0 = up to 2000 lines / 50KB)",
+					default: 1000,
+				}),
 			),
 		}),
 		async execute(_id, raw, signal, onUpdate) {
@@ -84,20 +88,26 @@ export function fetchTool() {
 						configuredProvider(),
 					);
 					const page = result.data;
-					const body = [page.title ? `# ${page.title}` : "", `URL: ${page.url}`, "", page.content]
+					const header = [page.title ? `# ${page.title}` : "", `URL: ${page.url}`, ""]
 						.filter((line, index) => line || index === 2)
 						.join("\n");
-					const text =
-						maxCharacters > 0 && body.length > maxCharacters
-							? `${body.slice(0, maxCharacters)}\n\n[truncated]`
-							: body;
+					const body = `${header}\n${page.content}`;
+					// Pi's limits apply to the page alone: they keep whole lines, so a header
+					// in front would drop a one-line page entirely.
+					const output = truncateOutput(page.content);
+					const bounded = `${header}\n${output.text}`;
+					const overBudget = maxCharacters > 0 && bounded.length > maxCharacters;
+					const truncated = overBudget || output.truncated;
+					const shown = overBudget ? bounded.slice(0, maxCharacters) : bounded;
+					const text = truncated ? `${shown}\n\n[truncated]` : shown;
+					const cutMeta = truncated ? " · truncated" : "";
 					const fallbackMeta = result.errors.length > 0 ? ` · ${result.errors.length} failed` : "";
 					return {
-						content: [{ type: "text", text: text.slice(0, 20_000) }],
+						content: [{ type: "text", text }],
 						details: {
 							outcome: "success",
 							target: params.url,
-							meta: `${body.length} chars · ${result.provider}${fallbackMeta}`,
+							meta: `${body.length} chars · ${result.provider}${cutMeta}${fallbackMeta}`,
 						},
 					};
 				},

@@ -111,6 +111,22 @@ describe("case handling matches the ripgrep fallback", () => {
 	});
 });
 
+describe("more-results notice", () => {
+	it("asks for a narrower search and names no parameter the schema lacks", async () => {
+		const finder = {
+			isDestroyed: false,
+			grep: () => ({ ok: true, value: { items: [], totalMatched: 0, nextCursor: {} } }),
+		};
+		const { pi, tool } = capturePi();
+		registerGrepTool(pi, noopFactory, { ...makeToolContext(), fffState: { finder } } as never);
+		const execute = tool.execute as (...args: unknown[]) => Promise<ToolResultLike>;
+		const result = await execute("t", { pattern: "x" }, undefined, undefined, {});
+		const { text } = result.details as { text: string };
+		expect(text).toContain("Narrow the pattern");
+		expect(text).not.toContain("cursor");
+	});
+});
+
 describe("registerGrepTool", () => {
 	it("registers a tool named 'grep'", () => {
 		const { pi, names } = capturePi();

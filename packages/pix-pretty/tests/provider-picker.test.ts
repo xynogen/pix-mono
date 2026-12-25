@@ -184,6 +184,24 @@ describe("settings overview modal", () => {
 		expect(await result).toBeNull();
 	});
 
+	test("the choice filter takes typed emoji and backspace removes it whole", () => {
+		const h = harness();
+		void showSettingsPicker(h.ui, {
+			title: "Voice",
+			rows: () => [
+				{ key: "k", section: "S", label: "mood", value: "a", choices: [{ value: "a" }] },
+			],
+			onAction: () => undefined,
+		});
+		h.press("\r");
+		h.press("x");
+		h.press("👍");
+		expect(h.frame()).toContain("x👍");
+		h.press("\x7f");
+		expect(h.frame()).not.toMatch(/\p{Surrogate}|👍/u);
+		expect(h.frame()).toContain("filter:");
+	});
+
 	test("space acts like enter, and ←→ step through choices (standard /pix keys)", async () => {
 		let play = false;
 		let language = "auto";

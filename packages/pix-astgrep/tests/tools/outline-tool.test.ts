@@ -12,6 +12,8 @@ function node(kind: string, text: string, line: number, children: SgNode[] = [])
 		text: () => text,
 		range: () => ({ start: { line, column: 0, index: 0 }, end: { line, column: 0, index: 0 } }),
 		children: () => children,
+		isNamed: () => true,
+		field: (_name: string): SgNode | null => null,
 	} as SgNode;
 }
 

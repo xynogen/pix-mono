@@ -1,5 +1,4 @@
 import { join } from "node:path";
-import type { GrepCursor } from "@ff-labs/fff-node";
 import { cacheDir } from "@xynogen/pix-runtime/paths";
 
 import type { FffBackedFinder, OptionalFffModule } from "./types.ts";
@@ -59,40 +58,4 @@ export function fffDestroy(): void {
 		fffState.finder = null;
 	}
 	fffState.partialIndex = false;
-}
-
-// ---------------------------------------------------------------------------
-// FFF helpers (CursorStore)
-// ---------------------------------------------------------------------------
-
-/**
- * Store for FFF grep pagination cursors.
- * Evicts oldest entry when exceeding maxSize.
- */
-export class CursorStore {
-	private cursors = new Map<string, GrepCursor>();
-	private counter = 0;
-	private maxSize: number;
-
-	constructor(maxSize = 200) {
-		this.maxSize = maxSize;
-	}
-
-	store(cursor: GrepCursor): string {
-		const id = `fff_c${++this.counter}`;
-		this.cursors.set(id, cursor);
-		if (this.cursors.size > this.maxSize) {
-			const first = this.cursors.keys().next().value;
-			if (first) this.cursors.delete(first);
-		}
-		return id;
-	}
-
-	get(id: string): GrepCursor | undefined {
-		return this.cursors.get(id);
-	}
-
-	get size(): number {
-		return this.cursors.size;
-	}
 }

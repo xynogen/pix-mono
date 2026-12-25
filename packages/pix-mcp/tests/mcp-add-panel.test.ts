@@ -362,3 +362,16 @@ describe("MCP add panel Pi fields", () => {
 		}
 	});
 });
+
+describe("MCP add form backspace", () => {
+	it("removes a whole emoji, not half of it", () => {
+		const p = panel();
+		openRemoteUrlField(p);
+		p.handleInput("a");
+		p.handleInput("👍🏽");
+		expect(p.render(80).join("\n")).toContain("👍🏽");
+		p.handleInput("\x7f");
+		expect(p.render(80).join("\n")).not.toMatch(/\p{Surrogate}|👍/u);
+		p.dispose();
+	});
+});

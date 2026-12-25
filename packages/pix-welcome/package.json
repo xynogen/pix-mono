@@ -47,6 +47,6 @@
 	},
 	"dependencies": {
 		"@xynogen/pix-pretty": "^3.0.2",
-		"@xynogen/pix-runtime": "^0.22.4"
+		"@xynogen/pix-runtime": "^0.26.1"
 	}
 }

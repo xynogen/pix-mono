@@ -6,6 +6,7 @@
  * after a lazy load; writes are serialized and atomic.
  */
 
+import pkg from "../package.json" with { type: "json" };
 import { DiagnosticSink } from "./diagnostics.ts";
 import {
 	type ConfigChange,
@@ -30,6 +31,7 @@ import { SectionRegistry } from "./registry.ts";
 import {
 	CONFIG_FORMAT_VERSION,
 	type ConfigDiagnostic,
+	type ConfigSection,
 	clone,
 	type DeepPartial,
 	deepMerge,
@@ -98,6 +100,7 @@ class RuntimeImpl implements PixRuntime {
 	private readonly agentDir: string;
 	private initPromise: Promise<ConfigSnapshot> | null = null;
 	private readOnly = false;
+	private sectionsVersion: string = pkg.version;
 
 	constructor(adapters: RuntimeAdapters = {}) {
 		this.agentDir = adapters.agentDir ?? agentDir();
@@ -113,10 +116,18 @@ class RuntimeImpl implements PixRuntime {
 		return this.current !== null;
 	}
 
-	/** Adopt newer section definitions; drop the snapshot so the next read re-resolves them. */
-	adoptSections(handles: readonly SectionHandle<string, unknown>[]): void {
+	/**
+	 * Adopt another copy's section definitions; drop the snapshot so the next read re-resolves
+	 * them. An older copy (copies before this check pass no version) may only add missing keys.
+	 */
+	adoptSections(handles: readonly SectionHandle<string, unknown>[], version = "0.0.0"): void {
+		const older = version.localeCompare(this.sectionsVersion, undefined, { numeric: true }) < 0;
+		if (!older) this.sectionsVersion = version;
 		let changed = false;
-		for (const handle of handles) changed = this.registry.adopt(handle) || changed;
+		for (const handle of handles) {
+			if (older && this.registry.get(handle.key)) continue;
+			changed = this.registry.adopt(handle) || changed;
+		}
 		if (changed) this.current = null;
 	}
 
@@ -288,17 +299,21 @@ class RuntimeImpl implements PixRuntime {
 		return this.initPromise;
 	}
 
-	/** Serialize the current resolved values into a sparse raw document. */
-	private buildRawFromValues(values: Map<string, unknown>, base: RawDocument): RawDocument {
+	/**
+	 * Replace one section in the raw document. Other sections stay as they are on disk:
+	 * this copy's schema may not know all of their keys.
+	 */
+	private patchRaw(
+		base: RawDocument,
+		section: ConfigSection<unknown>,
+		value: unknown,
+	): RawDocument {
 		const doc: RawDocument = { ...base, $version: CONFIG_FORMAT_VERSION };
-		for (const section of this.registry.all()) {
-			const value = values.get(section.key);
-			const serialized = section.serialize
-				? section.serialize(value, section.defaults)
-				: this.defaultStrip(value, section.defaults);
-			if (serialized === undefined) delete doc[section.key];
-			else doc[section.key] = serialized;
-		}
+		const serialized = section.serialize
+			? section.serialize(value, section.defaults)
+			: this.defaultStrip(value, section.defaults);
+		if (serialized === undefined) delete doc[section.key];
+		else doc[section.key] = serialized;
 		return doc;
 	}
 
@@ -396,24 +411,25 @@ class RuntimeImpl implements PixRuntime {
 				// lacks this section (e.g. an old npm copy handling a new handle). The
 				// functional updater would otherwise crash the whole process on
 				// `undefined`. Fall back to the handle's own parse of the raw doc.
+				// The registry's schema is the newest one; the caller's handle may be older.
+				const schema = (this.registry.get(section.key) ??
+					section.__section) as ConfigSection<unknown>;
 				const currentValue = (
-					next.has(section.key)
-						? next.get(section.key)
-						: section.__section.parse(base[section.key], ctx)
+					next.has(section.key) ? next.get(section.key) : schema.parse(base[section.key], ctx)
 				) as Readonly<T>;
 				const mergedValue =
 					typeof updater === "function"
 						? (updater as (c: Readonly<T>) => T)(currentValue)
 						: deepMerge(currentValue as T, updater);
 
-				// Re-validate through the section's own parse so a bad patch (NaN,
+				// Re-validate through the section's parse so a bad patch (NaN,
 				// Infinity, wrong type) can never enter the live snapshot.
-				const nextValue = section.__section.parse(mergedValue, ctx) as T;
+				const nextValue = schema.parse(mergedValue, ctx) as T;
 
 				if (JSON.stringify(currentValue) === JSON.stringify(nextValue)) return undefined;
 				next.set(section.key, nextValue);
 				values = next;
-				return serializeRawDocument(this.buildRawFromValues(next, base));
+				return serializeRawDocument(this.patchRaw(base, schema, nextValue));
 			});
 		} catch (err) {
 			if (err instanceof ConfigParseError) this.parseFailed(err, section.key);
@@ -502,13 +518,13 @@ export function pixRuntime(): PixRuntime {
 
 // A reload re-evaluates this module but keeps the singleton: hand it this copy's schemas,
 // or new keys (e.g. a new footer flag) are dropped on every read and write.
-// ponytail: last-evaluated copy wins. Version-skewed copies loading after a newer one
-// would hand back older schemas; compare a schema version here if that ever happens.
+// ponytail: a singleton created by a copy without the version check still takes any schema;
+// scripts/deps.test.ts keeps workspace ranges on one version.
 (
 	(globalThis as Global)[SINGLETON_KEY] as
-		| { adoptSections?: (h: readonly SectionHandle<string, unknown>[]) => void }
+		| { adoptSections?: (h: readonly SectionHandle<string, unknown>[], version: string) => void }
 		| undefined
-)?.adoptSections?.(builtinSections);
+)?.adoptSections?.(builtinSections, pkg.version);
 
 /** Test/entry hook: create an isolated runtime with injected adapters. */
 export function createRuntime(adapters: RuntimeAdapters = {}): PixRuntime {

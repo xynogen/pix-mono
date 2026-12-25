@@ -271,6 +271,18 @@ describe("persistence", () => {
 		expect(existsSync(lock)).toBe(false);
 	});
 
+	it("does not remove a lock that another holder took over", () => {
+		const { agentDir } = fresh();
+		const lock = join(agentDir, "pix.json.lock");
+		const other = JSON.stringify({ pid: process.pid, host: hostname(), token: "other" });
+		new FileStorage(agentDir).transact(() => {
+			// This holder stalled past the stale limit and another process locked.
+			writeFileSync(lock, other);
+			return undefined;
+		});
+		expect(readFileSync(lock, "utf8")).toBe(other);
+	});
+
 	it("waits for a fresh lock held by a live process instead of taking it", async () => {
 		const { runtime, agentDir } = fresh();
 		const lock = join(agentDir, "pix.json.lock");
@@ -544,10 +556,10 @@ describe("events and lifecycle", () => {
 			storage: new FileStorage(agentDir),
 			registry: new SectionRegistry([oldPretty]),
 		}) as ReturnType<typeof createRuntime> & {
-			adoptSections(h: readonly (typeof prettySection)[]): void;
+			adoptSections(h: readonly (typeof prettySection)[], version: string): void;
 		};
 		expect(runtime.get(prettySection).footer).toBeUndefined();
-		runtime.adoptSections([prettySection]);
+		runtime.adoptSections([prettySection], "999.0.0");
 		await runtime.update(prettySection, { footer: { clock: false } });
 		expect(runtime.get(prettySection).footer.clock).toBe(false);
 		expect(JSON.parse(readFileSync(join(agentDir, "pix.json"), "utf8")).pretty.footer).toEqual({
@@ -574,5 +586,33 @@ describe("events and lifecycle", () => {
 		expect(runtime.get(extensionsSection).disabled).toEqual([]);
 		runtime.adoptSections([extensionsSection]);
 		expect(runtime.get(extensionsSection).disabled).toEqual(["@xynogen/pix-welcome"]);
+	});
+
+	it("an older runtime copy never replaces newer section definitions", async () => {
+		// Regression: a 0.22 copy loading after 0.26 handed back its schema without `ste`.
+		const { runtime, agentDir } = fresh();
+		const oldOptimizer = defineSection({
+			key: "optimizer",
+			defaults: { ponytail: "off" },
+			parse: () => ({ ponytail: "off" }),
+		});
+		const adopter = runtime as typeof runtime & {
+			adoptSections(h: readonly (typeof oldOptimizer)[], version?: string): void;
+		};
+		await runtime.update(optimizerSection, { ste: "full" });
+		adopter.adoptSections([oldOptimizer]); // published copies pass no version
+		adopter.adoptSections([oldOptimizer], "0.9.0");
+		expect(runtime.get(optimizerSection).ste).toBe("full");
+		await runtime.update(collapseSection, { delaySec: 7 });
+		expect(readConfig(agentDir).optimizer).toEqual({ ste: "full" });
+	});
+
+	it("a write leaves every other section on disk as it was", async () => {
+		const { runtime, agentDir } = fresh();
+		const optimizer = { ste: "full", fromNewerPix: "keep" };
+		writeFileSync(join(agentDir, "pix.json"), JSON.stringify({ optimizer }));
+		await runtime.update(collapseSection, { delaySec: 7 });
+		expect(readConfig(agentDir).optimizer).toEqual(optimizer);
+		expect(readConfig(agentDir).collapse).toEqual({ delaySec: 7 });
 	});
 });

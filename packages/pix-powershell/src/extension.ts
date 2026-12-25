@@ -1,4 +1,4 @@
-import { CursorStore, fffState } from "@xynogen/pix-pretty/fff";
+import { fffState } from "@xynogen/pix-pretty/fff";
 import { Text } from "@xynogen/pix-pretty/tui";
 import type { ToolFactory } from "@xynogen/pix-pretty/types";
 import { linkedShortPath, viewportTextConstructor } from "@xynogen/pix-pretty/utils";
@@ -51,7 +51,6 @@ export function createPixPowerShellExtension(options: PixPowerShellOptions = {})
 				sp: (p: string) => linkedShortPath(cwd, home, p),
 				TextComponent: viewportTextConstructor(Text),
 				fffState,
-				cursorStore: new CursorStore(),
 			});
 		});
 	};

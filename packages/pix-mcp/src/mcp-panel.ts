@@ -170,7 +170,6 @@ class McpPanel {
 	private importNotice: string | null = null;
 	private authNotice: string | null = null;
 	private authInFlight: string | null = null;
-	private inactivityTimeout: ReturnType<typeof setTimeout> | null = null;
 	private visibleItems: VisibleItem[] = [];
 	private tui: { requestRender(): void; terminal?: { rows?: number } };
 	private popupTheme: McpPopupTheme;
@@ -182,8 +181,6 @@ class McpPanel {
 		render(width: number): readonly string[];
 		dispose(): void;
 	} | null = null;
-
-	private static readonly INACTIVITY_MS = 60_000;
 
 	constructor(
 		config: McpConfig,
@@ -267,22 +264,9 @@ class McpPanel {
 		}
 
 		this.rebuildVisibleItems();
-		this.resetInactivityTimeout();
-	}
-
-	private resetInactivityTimeout(): void {
-		if (this.inactivityTimeout) clearTimeout(this.inactivityTimeout);
-		this.inactivityTimeout = setTimeout(() => {
-			this.cleanup();
-			this.done({ cancelled: true, changes: new Map() });
-		}, McpPanel.INACTIVITY_MS);
 	}
 
 	private cleanup(): void {
-		if (this.inactivityTimeout) {
-			clearTimeout(this.inactivityTimeout);
-			this.inactivityTimeout = null;
-		}
 		if (this.addChild) {
 			this.addChild.dispose();
 			this.addChild = null;
@@ -387,7 +371,6 @@ class McpPanel {
 			this.addChild.handleInput(data);
 			return;
 		}
-		this.resetInactivityTimeout();
 		this.importNotice = null;
 		if (!this.authInFlight) this.authNotice = null;
 

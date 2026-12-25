@@ -84,6 +84,38 @@ describe("gate flow", () => {
 		expect(result?.reason).toContain("ssh_run");
 	});
 
+	test("A7: a regex escape or echoed tool name is not blocked", async () => {
+		for (const command of [
+			String.raw`grep -nE 'process\.env' src`,
+			String.raw`grep -n "process\.env" src`,
+			"echo sudo ls",
+			"echo ssh host",
+		]) {
+			const tools = ["ssh_run", "sudo_run", "read_env"];
+			expect(await run("bash", { command }, { tools })).toEqual({ result: undefined, dialogs: 0 });
+		}
+	});
+
+	test("escaped or Windows-shell secret paths are still blocked", async () => {
+		for (const command of [
+			"cat .env",
+			String.raw`cat \.env`,
+			String.raw`cat config/\.env`,
+			String.raw`timeout 5 pwsh -c 'gc C:\app\.env'`,
+			"echo x > .env",
+			String.raw`F=\.env; cat "$F"`,
+		]) {
+			const { result } = await run("bash", { command }, { tools: ["read_env"] });
+			expect(result?.reason).toContain("read_env");
+		}
+		const ps = await run(
+			"powershell",
+			{ command: String.raw`gc C:\app\.env` },
+			{ tools: ["read_env"] },
+		);
+		expect(ps.result?.reason).toContain("read_env");
+	});
+
 	test("plain ssh passes when ssh_run is not installed", async () => {
 		const { result, dialogs } = await run("bash", { command: "ssh host uptime" });
 		expect([result, dialogs]).toEqual([undefined, 0]);

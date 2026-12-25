@@ -358,6 +358,23 @@ describe("dependency hygiene", () => {
 		expect(violations).toEqual([]);
 	});
 
+	test("every @xynogen/ range accepts the workspace version", () => {
+		// A range that misses it installs a second copy. Two pix-runtime copies share one global
+		// config, so an old schema can then act on new settings.
+		const versions = new Map(pkgs.map(({ name, pkg }) => [name, pkg.version]));
+		const violations = pkgs.flatMap(({ name, pkg }) =>
+			DEP_FIELDS.flatMap((field) =>
+				Object.entries(pkg[field] ?? {})
+					.filter(([dep, range]) => {
+						const version = versions.get(dep);
+						return version !== undefined && !Bun.semver.satisfies(version, range);
+					})
+					.map(([dep, range]) => `${name} → ${dep}: ${range} excludes ${versions.get(dep)}`),
+			),
+		);
+		expect(violations).toEqual([]);
+	});
+
 	test("pix-core dependency pins match each package's actual version", () => {
 		const corePkg = pkgs.find((p) => p.name === "@xynogen/pix-core");
 		if (!corePkg) throw new Error("pix-core not found in packages/");

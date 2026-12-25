@@ -1,10 +1,4 @@
-import {
-	CursorStore,
-	fffDestroy,
-	fffEnsureFinder,
-	fffState,
-	getPiPrettyFffDir,
-} from "@xynogen/pix-pretty/fff";
+import { fffDestroy, fffEnsureFinder, fffState, getPiPrettyFffDir } from "@xynogen/pix-pretty/fff";
 import { showTransientMessage } from "@xynogen/pix-pretty/transient-error";
 import { Text } from "@xynogen/pix-pretty/tui";
 import type { OptionalFffModule } from "@xynogen/pix-pretty/types";
@@ -28,7 +22,6 @@ export default function pixGrepExtension(pi: ExtensionAPI): void {
 
 		const cwd = process.cwd();
 		const home = homeDir();
-		const cursorStore = new CursorStore();
 
 		// ── FFF init ────────────────────────────────────────────────────────
 		// pix-grep owns the FFF session lifecycle. pix-find shares the same
@@ -74,7 +67,6 @@ export default function pixGrepExtension(pi: ExtensionAPI): void {
 			sp: (p: string) => linkedShortPath(cwd, home, p),
 			TextComponent: viewportTextConstructor(Text),
 			fffState,
-			cursorStore,
 		});
 	});
 }

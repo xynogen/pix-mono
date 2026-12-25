@@ -50,6 +50,15 @@ describe("widget formatters", () => {
 		expect(formatDuration(2_100, "ms")).toBe(formatMs(2_100));
 	});
 
+	test("rounding never overflows a unit, and truncation keeps emoji whole", () => {
+		expect(formatDuration(119_900, "btw")).toBe("2m 0s");
+		expect(formatDuration(59_999, "btw")).toBe("1m 0s");
+		expect(formatDuration(3_600_000, "bash")).toBe("1h 0m");
+		expect(stripAnsi(formatTokens(999_999))).toContain("1.0M token");
+		expect(fmtTokenCount(999_999)).toBe("1.00M");
+		expect(truncateLine("ab👍cd", 3)).toBe("\u2026👍cd");
+	});
+
 	test("formatSpeed returns empty when there is no work", () => {
 		expect(formatSpeed(0, 1_000)).toBe("");
 		expect(formatSpeed(100, 0)).toBe("");

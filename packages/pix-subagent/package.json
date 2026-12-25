@@ -46,7 +46,7 @@
 	"dependencies": {
 		"@xynogen/pix-data": "^0.6.1",
 		"@xynogen/pix-pretty": "^3.5.1",
-		"@xynogen/pix-runtime": "^0.22.2"
+		"@xynogen/pix-runtime": "^0.26.1"
 	},
 	"peerDependencies": {
 		"typebox": "*",

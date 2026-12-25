@@ -6,6 +6,7 @@
 // Engine note: pi-diff used Shiki's codeToANSI. pretty uses cli-highlight,
 // shared with other pix-pretty renderers, and paints foreground tokens only.
 
+import { sliceByColumn, visibleWidth } from "@earendil-works/pi-tui";
 import { config } from "@xynogen/pix-runtime/config";
 import { prettySection } from "@xynogen/pix-runtime/sections";
 import * as Diff from "diff";
@@ -41,10 +42,6 @@ const FG_STRIPE = "\x1b[38;2;40;40;40m"; // diagonal stripes on filler cells
 
 const BORDER_BAR = "▌";
 const DIVIDER = `${FG_RULE}│${RST}`;
-
-const ESC_RE = "\u001b";
-const ANSI_RE = new RegExp(`${ESC_RE}\\[[0-9;]*m`, "g");
-const ANSI_CAPTURE_RE = new RegExp(`${ESC_RE}\\[([^m]*)m`, "g");
 
 // ---------------------------------------------------------------------------
 // Terminal bounds + thresholds
@@ -177,10 +174,6 @@ function adaptiveWrapRows(tw?: number): number {
 	return MAX_WRAP_ROWS_NARROW;
 }
 
-function strip(s: string): string {
-	return s.replace(ANSI_RE, "");
-}
-
 function tabs(s: string): string {
 	return s.replace(/\t/g, "  ");
 }
@@ -198,118 +191,45 @@ function inBodyColumn(rows: readonly string[]): string[] {
 	return rows.map((row) => BODY_PAD + row);
 }
 
-/** Pad/truncate `s` to exactly `w` visible chars. ANSI-aware. */
+/** Pad/truncate `s` to exactly `w` terminal columns. ANSI-aware. */
 function fit(s: string, w: number): string {
 	if (w <= 0) return "";
-	const plain = strip(s);
-	if (plain.length <= w) return s + " ".repeat(w - plain.length);
+	const width = visibleWidth(s);
+	if (width <= w) return s + " ".repeat(w - width);
 	const showW = w > 2 ? w - 1 : w;
-	let vis = 0;
-	let i = 0;
-	while (i < s.length && vis < showW) {
-		if (s[i] === "\x1b") {
-			const e = s.indexOf("m", i);
-			if (e !== -1) {
-				i = e + 1;
-				continue;
-			}
-		}
-		vis++;
-		i++;
-	}
-	return w > 2 ? `${s.slice(0, i)}${RST}${FG_DIM}›${RST}` : `${s.slice(0, i)}${RST}`;
+	// strict slice drops a wide char that straddles the edge, so pad the gap
+	const head = sliceByColumn(s, 0, showW, true);
+	const pad = " ".repeat(showW - visibleWidth(head));
+	return w > 2 ? `${head}${pad}${RST}${FG_DIM}›${RST}` : `${head}${pad}${RST}`;
 }
 
-/** Extract last active fg + bg ANSI codes from a string (for wrap continuations). */
-function ansiState(s: string): string {
-	let fg = "";
-	let bg = "";
-	for (const match of s.matchAll(ANSI_CAPTURE_RE)) {
-		const p = match[1] ?? "";
-		const seq = match[0] ?? "";
-		if (p === "0") {
-			fg = "";
-			bg = "";
-		} else if (p === "39") {
-			fg = "";
-		} else if (p.startsWith("38;")) {
-			fg = seq;
-		} else if (p.startsWith("48;")) {
-			bg = seq;
-		}
-	}
-	return bg + fg;
-}
-
-/** Wrap ANSI-encoded string into rows of `w` visible chars. */
+/** Wrap ANSI-encoded string into rows of `w` terminal columns. `sliceByColumn`
+ *  replays the styles that are active before each slice. */
 function wrapAnsi(s: string, w: number, maxRows = adaptiveWrapRows(), fillBg = ""): string[] {
 	if (w <= 0) return [""];
-	const plain = strip(s);
-	if (plain.length <= w) {
-		const pad = w - plain.length;
+	const total = visibleWidth(s);
+	if (total <= w) {
+		const pad = w - total;
 		return pad > 0 ? [s + fillBg + " ".repeat(pad) + (fillBg ? RST : "")] : [s];
 	}
 
 	const rows: string[] = [];
-	let row = "";
-	let vis = 0;
-	let i = 0;
-	let onLastRow = false;
-	let effW = w;
-
-	while (i < s.length) {
-		if (!onLastRow && rows.length >= maxRows - 1) {
-			onLastRow = true;
-			effW = w > 2 ? w - 1 : w;
+	let col = 0;
+	for (;;) {
+		const last = rows.length >= maxRows - 1;
+		const cut = last && total - col > w && w > 2;
+		const showW = cut ? w - 1 : w;
+		const chunk = sliceByColumn(s, col, showW, true);
+		const used = visibleWidth(chunk);
+		col += used;
+		if (cut) {
+			rows.push(`${chunk}${" ".repeat(showW - used)}${RST}${FG_DIM}›${RST}`);
+			return rows;
 		}
-
-		if (s[i] === "\x1b") {
-			const end = s.indexOf("m", i);
-			if (end !== -1) {
-				row += s.slice(i, end + 1);
-				i = end + 1;
-				continue;
-			}
-		}
-
-		if (vis >= effW) {
-			if (onLastRow) {
-				let hasMore = false;
-				for (let j = i; j < s.length; j++) {
-					if (s[j] === "\x1b") {
-						const e2 = s.indexOf("m", j);
-						if (e2 !== -1) {
-							j = e2;
-							continue;
-						}
-					}
-					hasMore = true;
-					break;
-				}
-				if (hasMore && w > 2) row += `${RST}${FG_DIM}›${RST}`;
-				else row += fillBg + " ".repeat(Math.max(0, w - vis)) + RST;
-				rows.push(row);
-				return rows;
-			}
-			const state = ansiState(row);
-			rows.push(row + RST);
-			row = state + fillBg;
-			vis = 0;
-			if (rows.length >= maxRows - 1) {
-				onLastRow = true;
-				effW = w > 2 ? w - 1 : w;
-			}
-		}
-
-		row += s[i];
-		vis++;
-		i++;
+		rows.push(chunk + fillBg + " ".repeat(w - used) + RST);
+		// used === 0: a wide char in a 1-column cell can never advance
+		if (last || col >= total || used === 0) return rows;
 	}
-
-	if (row.length > 0 || rows.length === 0) {
-		rows.push(row + fillBg + " ".repeat(Math.max(0, w - vis)) + RST);
-	}
-	return rows;
 }
 
 /** Dense diagonal stripe fill for empty filler cells. */
@@ -513,7 +433,7 @@ function shouldUseSplit(diff: ParsedDiff, tw: number, maxRows = MAX_PREVIEW_LINE
 	for (const l of vis) {
 		if (l.type === "sep") continue;
 		contentLines++;
-		if (tabs(l.content).length > cw) wrapCandidates++;
+		if (visibleWidth(tabs(l.content)) > cw) wrapCandidates++;
 	}
 	if (contentLines === 0) return true;
 

@@ -8,7 +8,7 @@ const runBinary = mock(async (_name: string, _args: string[]) => ({
 }));
 mock.module("@xynogen/pix-runtime/exec", () => ({ ...exec, runBinary }));
 
-const { probeKeyAuth, probePasswordAuth } = await import("../src/lib.ts");
+const { probeKeyAuth, probePasswordAuth, runSsh, SUDO_STARTED } = await import("../src/lib.ts");
 
 test("login probes work with Windows shells and only retry on auth rejection", async () => {
 	const host = { host: "node.invalid", user: "user" };
@@ -37,4 +37,19 @@ test("login probes work with Windows shells and only retry on auth rejection", a
 
 	runBinary.mockResolvedValue({ code: 5, stdout: "", stderr: "" });
 	await expect(probePasswordAuth(host, "none", "test-password")).resolves.toBe(false);
+});
+
+test("remote sudo rejection is read from sudo's stderr, never the command's", async () => {
+	const run = (stderr: string) => {
+		runBinary.mockResolvedValue({ code: 1, stdout: "", stderr });
+		return runSsh({ host: "node.invalid" }, "true", { controlPath: "none", sudo: true });
+	};
+	await expect(run(`${SUDO_STARTED}\npam: authentication failure\n`)).resolves.toEqual({
+		code: 1,
+		stdout: "",
+		stderr: "pam: authentication failure\n",
+	});
+	await expect(run("sudo: 1 incorrect password attempt\n")).resolves.toMatchObject({
+		sudoRejected: true,
+	});
 });
