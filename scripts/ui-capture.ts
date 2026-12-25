@@ -227,7 +227,7 @@ export function captureRows(
 	if (!Number.isInteger(width) || width < 1)
 		throw new Error("Capture width must be a positive integer");
 	let rows: string[];
-	// ponytail: these adapters cover installed 1.9.0 shell geometry only. Use a public host adapter for full-host coverage.
+	// ponytail: these adapters cover installed 1.11.0 shell geometry only. Use a public host adapter for full-host coverage.
 	if (surface === "host-box") {
 		const box = new Box(1, 1);
 		box.addChild({ render: (childWidth) => component.render(childWidth), invalidate() {} });
@@ -276,9 +276,9 @@ function anchorRight(row: string, width: number): string {
 export async function withUiFixture(
 	options: { icons?: "unicode" | "ascii"; hostTheme?: boolean } = {},
 ) {
-	// ponytail: checked structural adapter for host 1.9.0 only. Recheck host reads before supporting another version.
+	// ponytail: checked structural adapter for host 1.11.0 only. Recheck host reads before supporting another version.
 	const host = options.hostTheme ? await import("@earendil-works/pi-coding-agent") : undefined;
-	if (host && host.VERSION !== "1.9.0")
+	if (host && host.VERSION !== "1.11.0")
 		throw new Error(`Unsupported capture host version: ${host.VERSION}`);
 	const hostThemes = host
 		? [
