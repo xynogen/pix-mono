@@ -225,6 +225,7 @@ describe("toModelConfig", () => {
 		const config = toModelConfig({ id: "ag/gemini-3.8-flash", contextWindow: 1_000_000 });
 		expect(config.type).toBeUndefined();
 		expect((config as any).compat).toBeDefined();
+		expect(config.compat?.supportsUsageInStreaming).toBe(true);
 		expect(config.contextWindow).toBe(1_000_000);
 	});
 });
