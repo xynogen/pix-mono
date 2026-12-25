@@ -21,6 +21,7 @@
 	"exports": {
 		".": "./src/index.ts",
 		"./abort": "./src/abort.ts",
+		"./ansi": "./src/ansi.ts",
 		"./action-tool": "./src/action-tool.ts",
 		"./ast": "./src/ast/index.ts",
 		"./atomic-write": "./src/atomic-write.ts",

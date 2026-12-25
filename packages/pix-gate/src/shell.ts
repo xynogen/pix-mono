@@ -8,6 +8,21 @@ import { parseWithGrammar, type SgNode } from "@xynogen/pix-runtime/ast";
 const SHELL = /^(?:.*\/)?(?:sh|bash|zsh|dash|ksh)$/;
 const INTERPRETER = /^(?:.*\/)?(?:sh|bash|zsh|dash|ksh|eval|source|\.)$/;
 const MAX_NESTING = 4;
+/** Commands that only print or search their arguments, so `echo sudo ls` runs no sudo. */
+export const DATA_COMMANDS = /^(?:echo|printf|grep|egrep|fgrep|rg|man|which|whereis)$/;
+// A word naming something that runs its input as shell source.
+const STDIN_SHELL = /^(?:(?:.*\/)?(?:sh|bash|zsh|dash|ksh|fish|su|ssh)|\$\{?(?:SHELL|BASH)\}?)$/;
+const STDIN_RUNNER = /^(?:eval|source|\.|at|batch|xargs|parallel|[$`].*)$/;
+// Where the output of `echo` / `printf` can reach something other than the terminal.
+const CAPTURES = [
+	"pipeline",
+	"process_substitution",
+	"command_substitution",
+	"redirected_statement",
+	"function_definition",
+];
+const unescapeLines = (text: string): string =>
+	text.replace(/\\([nt\\'])/g, (_, c: string) => (c === "n" ? "\n" : c === "t" ? "\t" : c));
 // Literal text may contain shell punctuation; keep it from looking like a command boundary.
 const literal = (text: string): string => text.replace(/[;&|\n()`<>]/g, " ");
 
@@ -41,7 +56,7 @@ function source(node: SgNode): string {
 		case "raw_string":
 			return node.text().slice(1, -1);
 		case "ansi_c_string":
-			return node.text().slice(2, -1);
+			return unescapeLines(node.text().slice(2, -1));
 		case "string":
 			return node
 				.children()
@@ -91,6 +106,40 @@ function shellPayloads(parts: SgNode[]): string[] {
 	return payloads;
 }
 
+/** True when a command may run text it is fed (stdin, a substitution, a generated file). */
+function runsInput(words: string[]): boolean {
+	const [first = "", ...rest] = words;
+	const name = first === "builtin" || first === "command" ? (rest[0] ?? "") : first;
+	const base = name.replace(/^.*\//, "");
+	if (DATA_COMMANDS.test(base)) return false;
+	if (STDIN_RUNNER.test(name) || words.some((w) => STDIN_SHELL.test(w))) return true;
+	// `sudo -s` / `sudo -i` start a shell that reads stdin.
+	return (
+		/^(?:sudo|doas)$/.test(base) && rest.some((w) => /^(?:-[a-z]*[si]|--shell|--login)/.test(w))
+	);
+}
+
+/** Text that here-strings and captured `echo` / `printf` output can hand to a shell. */
+function fedSources(root: SgNode): string[] {
+	const fed = root
+		.findAll({ rule: { kind: "herestring_redirect" } })
+		.flatMap((redirect) => redirect.children().slice(1).map(source));
+	const captured = CAPTURES.flatMap((kind) => root.findAll({ rule: { kind } })).flatMap((node) =>
+		node.findAll({ rule: { kind: "command" } }),
+	);
+	for (const node of captured) {
+		const [name, ...args] = commandParts(node).filter(
+			(part) => !String(part.kind()).endsWith("_redirect"),
+		);
+		if (!name || !/^(?:.*\/)?(?:echo|printf)$/.test(word(name))) continue;
+		const texts = args.map((arg) => unescapeLines(source(arg)));
+		// Each argument alone (`printf '%s\n' 'a' 'b'`) and all together (`echo sudo ls`).
+		const first = texts.findIndex((text) => !text.startsWith("-"));
+		if (first >= 0) fed.push(...texts, texts.slice(first).join(" "));
+	}
+	return fed;
+}
+
 export interface BashUnits {
 	/** Command, pipeline and redirect text for the gate rules. */
 	units: string[];
@@ -129,8 +178,18 @@ async function commandUnits(command: string, depth: number): Promise<BashUnits |
 	}
 	if (root.findAll({ rule: { kind: "function_definition" } }).length > 0) units.push(root.text());
 	// A heredoc can feed a shell through a pipeline, so any shell in the command checks every body.
-	if (interpreter) {
-		nested.push(...root.findAll({ rule: { kind: "heredoc_body" } }).map((body) => body.text()));
+	const bodies = root.findAll({ rule: { kind: "heredoc_body" } }).map((body) => body.text());
+	if (interpreter) nested.push(...bodies);
+	if (commands.some(runsInput)) {
+		const fed = [...fedSources(root), ...(interpreter ? [] : bodies)];
+		for (const text of new Set(fed)) {
+			const inner = depth < MAX_NESTING ? await commandUnits(text, depth + 1) : undefined;
+			// Fed text is often not shell. Check it line by line instead of failing the whole
+			// parse, which would drop the facts already found in the outer command.
+			const lines = inner ? [] : text.split("\n");
+			units.push(...(inner?.units ?? lines));
+			commands.push(...(inner?.commands ?? lines.map((line) => line.trim().split(/\s+/))));
+		}
 	}
 	for (const source of nested) {
 		if (depth >= MAX_NESTING) return undefined;

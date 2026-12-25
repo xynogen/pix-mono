@@ -1,11 +1,7 @@
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
+import { plainLine } from "@xynogen/pix-pretty/sanitize";
 import { fadeLine, fadeText } from "@xynogen/pix-pretty/text";
-import {
-	mixColors,
-	stripTerminalSequences,
-	type Theme,
-	visibleWidth,
-} from "@xynogen/pix-pretty/tui";
+import { mixColors, type Theme, visibleWidth } from "@xynogen/pix-pretty/tui";
 import { humanUptime, type ProcMeta, procLabel, statusWord } from "./format.ts";
 
 export function processRow(m: ProcMeta, now: number, width: number, theme: Theme): string {
@@ -43,11 +39,7 @@ export function processRow(m: ProcMeta, now: number, width: number, theme: Theme
 		...(m.logError ? [theme.fg("error", "log error")] : []),
 		...(m.capped ? [theme.fg("warning", "capped")] : []),
 	].join(separator);
-	const clean = (text: string) =>
-		stripTerminalSequences(procLabel({ command: text.replace(/\s+/g, " ") })).replace(
-			/[\x00-\x1f\x7f-\x9f]/g,
-			" ",
-		);
+	const clean = (text: string) => plainLine(procLabel({ command: text.replace(/\s+/g, " ") }));
 	const accent = (t: string, f: number) =>
 		f === 0
 			? theme.fg("accent", t)
@@ -58,8 +50,7 @@ export function processRow(m: ProcMeta, now: number, width: number, theme: Theme
 	const metadata = badge;
 	const metadataWidth = visibleWidth(metadata);
 	const available = width - metadataWidth - 1;
-	const label = stripTerminalSequences(procLabel({ command: m.command }))
-		.replace(/[\x00-\x1f\x7f-\x9f]/g, " ")
+	const label = plainLine(procLabel({ command: m.command }))
 		.replace(/\s+/g, " ")
 		.trim();
 	const prefixWidth = visibleWidth(prefix);

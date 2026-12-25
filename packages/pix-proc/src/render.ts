@@ -8,8 +8,9 @@ import {
 	renderRow,
 	renderTitle,
 } from "@xynogen/pix-pretty/render-row";
+import { plainLine } from "@xynogen/pix-pretty/sanitize";
 import { pluralize } from "@xynogen/pix-pretty/text";
-import { stripTerminalSequences, Text, type Theme } from "@xynogen/pix-pretty/tui";
+import { Text, type Theme } from "@xynogen/pix-pretty/tui";
 import type { RenderContextLike, ToolResultLike } from "@xynogen/pix-pretty/types";
 import { type CollapseState, tickCollapse } from "@xynogen/pix-runtime/collapse";
 import type { ProcResultDetails } from "./actions.ts";
@@ -18,10 +19,7 @@ import { processRow } from "./widget.ts";
 // proc never reuses lastComponent; Pi's Component lacks setText, so drop it from the context type.
 type ProcRenderContext = Omit<RenderContextLike, "lastComponent">;
 
-const clean = (value: string) =>
-	stripTerminalSequences(value)
-		.replace(/[\x00-\x1f\x7f-\x9f]/g, " ")
-		.trim();
+const clean = (value: string) => plainLine(value).trim();
 
 export function renderProcCall(
 	args: { action?: string; command?: string; handle?: string },

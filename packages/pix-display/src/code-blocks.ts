@@ -1,4 +1,5 @@
 import { RST } from "@xynogen/pix-pretty/ansi";
+import { stripEscapes } from "@xynogen/pix-pretty/sanitize";
 import {
 	AssistantMessageComponent,
 	type Theme,
@@ -20,7 +21,6 @@ import {
 const OPENING_FENCE_RE = /^```([^`]*)$/;
 const CLOSING_FENCE_RE = /^```\s*$/;
 const DEFAULT_LABEL = "code";
-const ANSI_RE = /\x1b\[[0-?]*[ -/]*[@-~]/g;
 const BACKGROUND_ANSI_RE = /\x1b\[(?:4[0-9]|48)(?:;[^m]*)?m/g;
 const OSC_RE = /\x1b\][^\x07]*(?:\x07|\x1b\\)/g;
 
@@ -43,16 +43,12 @@ export function themeAfterSessionStart<T extends CodeFrameTheme>(
 	return mode === "tui" ? theme : current;
 }
 
-function plainText(line: string): string {
-	return line.replace(OSC_RE, "").replace(ANSI_RE, "");
-}
-
 function oscSequences(line: string): string {
 	return line.match(OSC_RE)?.join("") ?? "";
 }
 
 function leadingSpaces(line: string): number {
-	return plainText(line).match(/^ */)?.[0].length ?? 0;
+	return stripEscapes(line).match(/^ */)?.[0].length ?? 0;
 }
 
 function stripLayoutWhitespace(line: string, count: number): string {
@@ -71,7 +67,7 @@ function stripLayoutWhitespace(line: string, count: number): string {
 }
 
 function fenceLabel(line: string): string | undefined {
-	const match = plainText(line).trim().match(OPENING_FENCE_RE);
+	const match = stripEscapes(line).trim().match(OPENING_FENCE_RE);
 	if (!match) return undefined;
 	const info = (match[1] ?? "").trim();
 	return info.split(/\s+/, 1)[0] || DEFAULT_LABEL;
@@ -127,7 +123,7 @@ export function renderCodeFences(
 		if (!language) continue;
 
 		let end = start + 1;
-		while (end < out.length && !CLOSING_FENCE_RE.test(plainText(out[end] ?? "").trim())) {
+		while (end < out.length && !CLOSING_FENCE_RE.test(stripEscapes(out[end] ?? "").trim())) {
 			end++;
 		}
 		if (end >= out.length) continue;
@@ -137,12 +133,12 @@ export function renderCodeFences(
 		const numberWidth = Math.max(3, String(body.length).length);
 		const codeWidth = Math.max(1, width - gutterWidth(numberWidth));
 		const bodyIndents = body
-			.map((line) => plainText(line))
+			.map((line) => stripEscapes(line))
 			.filter((line) => line.trim().length > 0)
 			.map((line) => leadingSpaces(line));
 		const bodyIndent = bodyIndents.length > 0 ? Math.min(...bodyIndents) : 0;
 		const source = body
-			.map((line) => plainText(stripLayoutWhitespace(line, bodyIndent)))
+			.map((line) => stripEscapes(stripLayoutWhitespace(line, bodyIndent)))
 			.join("\n");
 		const isFoldedBlock = isFolded(source);
 		const top = topRule(frameWidth, language, theme, body.length, isFoldedBlock);

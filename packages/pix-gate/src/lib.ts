@@ -6,7 +6,7 @@ import { getUnattendedMode } from "@xynogen/pix-runtime";
 import { config } from "@xynogen/pix-runtime/config";
 import type { EventBus } from "@xynogen/pix-runtime/host";
 import { type GateRuleConfig, gateSection } from "@xynogen/pix-runtime/sections";
-import { bashCommandUnits } from "./shell.ts";
+import { bashCommandUnits, DATA_COMMANDS } from "./shell.ts";
 
 export type Severity = "critical" | "dangerous" | "risky";
 
@@ -367,8 +367,6 @@ export interface BashCommandCheck {
 	ssh?: boolean;
 }
 
-// Commands that only print or search their arguments, so `echo sudo ls` runs no sudo.
-const DATA_COMMANDS = /^(?:echo|printf|grep|egrep|fgrep|rg|man|which|whereis)$/;
 const SHELL_WORD = /^(?:.*\/)?(?:sh|bash|zsh|dash|ksh|fish)$/;
 
 // Any other command may be a wrapper (`timeout`, `xargs`, `find -exec`), so every word counts.

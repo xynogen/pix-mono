@@ -16,6 +16,7 @@ import {
 	visibleWidth,
 	wrapTextWithAnsi,
 } from "@earendil-works/pi-tui";
+import { reopenAfterResets } from "./ansi.ts";
 import { type BinariesTab, createBinariesTab } from "./binaries-tab.ts";
 import { icon } from "./icon-catalog.ts";
 import { ListFilter } from "./list-filter.ts";
@@ -1106,17 +1107,10 @@ function frameRows(
 	})();
 	const SENTINEL = "\x00";
 	const bgOpen = bg(SENTINEL).split(SENTINEL)[0] ?? "";
-	const reassert = (s: string): string => {
-		if (!bgOpen) return s;
-		return s.replace(/\x1b\[([0-9;]*)m/g, (seq, p: string) => {
-			if (p === "0" || p.split(";").includes("49")) return `${seq}${bgOpen}`;
-			return seq;
-		});
-	};
 	const row = (content: string): string => {
 		const fitted = truncateToWidth(content, inner, "…");
 		const padded = fitted + " ".repeat(Math.max(0, inner - visibleWidth(fitted)));
-		return bg(`${opts.color("│")} ${reassert(padded)} ${opts.color("│")}`);
+		return bg(`${opts.color("│")} ${reopenAfterResets(padded, bgOpen)} ${opts.color("│")}`);
 	};
 	return [bg(topBorder), ...lines.map(row), bg(opts.color(`╰${dashes}╯`))];
 }

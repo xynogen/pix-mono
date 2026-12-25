@@ -1,24 +1,16 @@
 import { isAbsolute, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { getCapabilities, hyperlink, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
-import { ANSI_CAPTURE_RE, BG_BASE, FG_LNUM, FG_RULE, RST } from "./ansi.ts";
+import { BG_BASE, FG_LNUM, FG_RULE, RST, reopenAfterResets } from "./ansi.ts";
 import { MAX_PREVIEW_LINES } from "./config.ts";
 import type { TextComponentCtor, TextComponentLike } from "./types.ts";
-
-function preserveToolBackground(ansi: string, bg: string): string {
-	return ansi.replace(ANSI_CAPTURE_RE, (seq, params: string) => {
-		const codes = params.split(";");
-		return params === "0" || codes.includes("49") ? `${seq}${bg}` : seq;
-	});
-}
 
 export function fillToolBackground(text: string, bg = BG_BASE, width?: number): string {
 	const resolvedWidth = width ?? terminalWidth();
 	return text
 		.split("\n")
 		.map((line) => {
-			const normalized = preserveToolBackground(line, bg);
-			const fitted = preserveToolBackground(truncateToWidth(normalized, resolvedWidth, ""), bg);
+			const fitted = reopenAfterResets(truncateToWidth(line, resolvedWidth, ""), bg);
 			const padding = Math.max(0, resolvedWidth - visibleWidth(fitted));
 			return `${bg}${fitted}${" ".repeat(padding)}${RST}`;
 		})

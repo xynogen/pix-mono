@@ -1,10 +1,5 @@
-import {
-	mixColors,
-	sliceByColumn,
-	stripTerminalSequences,
-	truncateToWidth,
-	visibleWidth,
-} from "@earendil-works/pi-tui";
+import { mixColors, sliceByColumn, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
+import { plainLine, stripEscapes } from "./sanitize.ts";
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
@@ -27,7 +22,7 @@ export function fadeText(
 ): string {
 	if (!Number.isFinite(width) || width < 1) return "";
 	const columns = Math.floor(width);
-	const plain = stripTerminalSequences(text).replace(/[\x00-\x1f\x7f-\x9f]/g, " ");
+	const plain = plainLine(text);
 	if (visibleWidth(plain) <= columns) return paint(plain, 0);
 	const clipped = sliceByColumn(plain, 0, columns, true);
 	const end = visibleWidth(clipped);
@@ -67,7 +62,7 @@ export function fadeLine(
 	if (visibleWidth(line) <= columns) return line;
 	const head = truncateToWidth(line, Math.max(0, columns - fadeColumns), "");
 	const headWidth = visibleWidth(head);
-	const rest = sliceByColumn(stripTerminalSequences(line), headWidth, columns - headWidth + 1);
+	const rest = sliceByColumn(stripEscapes(line), headWidth, columns - headWidth + 1);
 	return head + fadeText(rest, columns - headWidth, paint, fadeColumns);
 }
 
@@ -145,7 +140,7 @@ export function fadeRowsOf<T extends readonly string[]>(
 	const shown = lines.slice(0, maxLines);
 	// Walk up from the bottom: the last text row is faintest, blank rows are skipped.
 	for (let i = shown.length - 1, step = rows; i >= 0 && step > 0; i--) {
-		const plain = stripTerminalSequences(shown[i] ?? "");
+		const plain = stripEscapes(shown[i] ?? "");
 		const text = plain.trimStart();
 		if (!text) continue;
 		// Keep leading padding uncolored; stop at 0.85 so the last row stays faintly readable.

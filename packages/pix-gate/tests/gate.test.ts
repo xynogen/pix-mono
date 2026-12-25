@@ -14,6 +14,7 @@ import {
 	isSshCommand,
 	isSudoCommand,
 	type Severity,
+	shellPaths,
 	unattendedGateDecision,
 } from "../src/lib.ts";
 
@@ -262,6 +263,70 @@ describe("classifyBash sudo/ssh", () => {
 			]) {
 				expect((await classifyBash(command, rules))[tool]).toBe(true);
 			}
+		}
+	});
+});
+
+describe("classifyBash shell-fed text", () => {
+	const { rules } = buildRules({});
+
+	test("sudo and ssh fed to a shell are calls", async () => {
+		for (const tool of ["sudo", "ssh"] as const) {
+			for (const command of [
+				`sh <<< '${tool} host'`,
+				`<<< "${tool} host" bash`,
+				`bash <<< $'ls\\n${tool} host'`,
+				`cat <<< '${tool} host' | sh`,
+				`$SHELL <<EOF\n${tool} host\nEOF`,
+				`su <<'EOF'\n${tool} host\nEOF`,
+				`bash <(echo '${tool} host')`,
+				`bash < <(echo '${tool} host')`,
+				`echo '${tool} host' | sh`,
+				`printf 'ls\\n${tool} host\\n' | bash`,
+				`eval "$(echo '${tool} host')"`,
+				`echo '${tool} host' > >(sh)`,
+			]) {
+				expect([command, (await classifyBash(command, rules))[tool]]).toEqual([command, true]);
+			}
+		}
+	});
+
+	test("destructive rules and secret paths reach fed text", async () => {
+		for (const command of [
+			"sh <<< 'rm -rf /'",
+			"echo 'rm -rf /' | bash",
+			"source <(printf '%s\\n' ls 'rm -rf /')",
+			"$SHELL <<EOF\nrm -rf /\nEOF",
+			// Unparseable fed text is still checked line by line.
+			`sh <<< $'rm -rf /\\n"'`,
+		]) {
+			const result = await classifyBash(command, rules);
+			expect([command, result.parsed, result.circuitBreaker]).toEqual([command, true, true]);
+		}
+		const command = "bash <<< 'cat \\.env'";
+		const { units = [] } = await classifyBash(command, rules);
+		expect(shellPaths(command, units, false).paths).toContain(".env");
+	});
+
+	test("unparseable fed text keeps the outer command's facts", async () => {
+		const result = await classifyBash(`sudo ls; echo "don't" | sh`, rules);
+		expect(result).toMatchObject({ parsed: true, sudo: true });
+	});
+
+	test("text that no shell reads stays data", async () => {
+		for (const command of [
+			"cat <<< 'sudo'",
+			"grep x <<EOF\nsudo\nEOF",
+			"grep ssh <<< 'sudo ls'",
+			"cat <(echo 'sudo ls')",
+			"echo 'sudo ls' | grep sudo",
+			"echo 'sudo ls' && bash x.sh",
+		]) {
+			expect(await classifyBash(command, rules)).toMatchObject({
+				rule: undefined,
+				sudo: false,
+				ssh: false,
+			});
 		}
 	});
 });

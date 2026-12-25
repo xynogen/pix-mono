@@ -30,6 +30,7 @@
 		"./file-view": "./src/file-view.ts",
 		"./render-row": "./src/render-row.ts",
 		"./text": "./src/text.ts",
+		"./sanitize": "./src/sanitize.ts",
 		"./widget-format": "./src/widget-format.ts",
 		"./resize": "./src/resize.ts",
 		"./context": "./src/tools/context.ts",

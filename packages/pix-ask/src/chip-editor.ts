@@ -24,6 +24,7 @@
 
 import { BOLD, FG_BLUE, FG_DIM, FG_GREEN, RST } from "@xynogen/pix-pretty/ansi";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
+import { stripEscapes } from "@xynogen/pix-pretty/sanitize";
 import {
 	Editor,
 	type EditorTheme,
@@ -60,8 +61,6 @@ const PATH_RE = /(^|[^\w/])((?:~|[a-zA-Z]:[/\\]|\/|\\\\)[^\s,;'"(){}[\]]+)/g;
 
 // Pi's marker grammar — must match exactly for atomic segmentation.
 const MARKER_RE = /\[paste #(\d+)( (\+(\d+) lines|(\d+) chars))?\]/g;
-// Cursor inversion codes the Editor embeds when the cursor intersects a marker.
-const CURSOR_RE = /\x1b\[[0-9;]*m/g;
 // A `[…]` span that starts with `paste #` and may carry interleaved cursor SGR.
 const MARKER_SPAN_RE =
 	/(?:\x1b\[[0-9;]*m)*\[(?:\x1b\[[0-9;]*m)*paste #(?:[^\]]|\x1b\[[0-9;]*m)*\]/g;
@@ -151,7 +150,8 @@ export function replaceImagePaths(
  */
 export function restyleMarkers(line: string, imageIds: Set<number>): string {
 	return line.replace(MARKER_SPAN_RE, (span) => {
-		const clean = span.includes("\x1b") ? span.replace(CURSOR_RE, "") : span;
+		// The Editor embeds cursor codes when the cursor intersects a marker.
+		const clean = stripEscapes(span);
 		MARKER_RE.lastIndex = 0;
 		const m = MARKER_RE.exec(clean);
 		if (!m?.[1]) return span;

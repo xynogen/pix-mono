@@ -26,6 +26,7 @@ import {
 } from "./render-row.ts";
 import { renderBashOutput } from "./renderers.ts";
 import { getTextContent, isTextContent, setResultDetails } from "./result.ts";
+import { keepSgr } from "./sanitize.ts";
 import type { ToolContext } from "./tools/context.ts";
 import type {
 	BashParams,
@@ -49,15 +50,6 @@ export interface ShellToolOptions {
 
 const EXIT_CODE_RE = /(?:exit code|exited with(?: code)?|exit status)[:\s]*(\d+)/i;
 
-/** Drop cursor/erase CSI + OSC sequences (keep SGR colors) so progress-bar
- *  control codes don't leak into the TUI as literal escape junk. */
-function stripNonSgrCsi(text: string): string {
-	return text
-		.replace(/\x1b\][\s\S]*?(?:\x07|\x1b\\)/g, "") // OSC …BEL/ST
-		.replace(/\x1b\[[?][0-9;]*[A-Za-z]/g, "") // private-mode CSI (?25l etc.)
-		.replace(/\x1b\[[0-9;]*[A-HJKSTfhl]/g, ""); // cursor move / erase CSI
-}
-
 /**
  * Progress bars rewrite one line with CR (and often ESC[K). Treat each CR as
  * "overwrite this line", not a newline — otherwise every tick dumps a new row
@@ -67,14 +59,13 @@ function stripNonSgrCsi(text: string): string {
  * miss CR-only progress streams entirely.
  */
 export function collapseProgressFrames(text: string): string {
-	return text
+	const frames = text
 		.replace(/\r\n/g, "\n")
 		.split("\n")
-		.map((line) => {
-			const cr = line.lastIndexOf("\r");
-			return stripNonSgrCsi(cr >= 0 ? line.slice(cr + 1) : line);
-		})
+		.map((line) => line.slice(line.lastIndexOf("\r") + 1))
 		.join("\n");
+	// Whole text, so a multi-line DCS/OSC payload goes too.
+	return keepSgr(frames);
 }
 
 /** Canonical shell output normalization: collapse CR progress frames, then

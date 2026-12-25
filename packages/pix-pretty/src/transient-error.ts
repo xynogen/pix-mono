@@ -1,8 +1,8 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
-import { stripTerminalSequences } from "@earendil-works/pi-tui";
 import { rule } from "./frame.ts";
 import { icon } from "./icon-catalog.ts";
 import { widgetActivityRow, widgetTitle } from "./render-row.ts";
+import { plainLine } from "./sanitize.ts";
 
 export const TRANSIENT_ERROR_TTL_MS = 30_000;
 const WIDGET_KEY = "pix-transient-error";
@@ -52,10 +52,7 @@ export function showTransientMessage(
 	ui.setWidget(
 		WIDGET_KEY,
 		(_tui, theme) => {
-			const detail = stripTerminalSequences(message)
-				.replace(/[\x00-\x1f\x7f-\x9f]/g, " ")
-				.replace(/\s+/g, " ")
-				.trim();
+			const detail = plainLine(message).replace(/\s+/g, " ").trim();
 			const fadeTheme = {
 				fg: theme.fg.bind(theme),
 				style: theme.style?.bind(theme),

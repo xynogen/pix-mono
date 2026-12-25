@@ -16,6 +16,15 @@ describe("sanitizeRowContent", () => {
 	});
 });
 
+describe("leaking sequences", () => {
+	const leaks = "a\x1b_Gpayload\x1b\\\x1bPx\x1b\\\x1b(B\x1b7\x1b[2Jb";
+
+	it("leaves no payload or non-SGR sequence behind", () => {
+		expect(sanitizeDisplayText(leaks)).toBe("ab");
+		expect(sanitizeRowContent(leaks)).toBe("ab");
+	});
+});
+
 describe("printableChar", () => {
 	it("reads legacy and Kitty CSI-u printable keys, rejects control keys", () => {
 		expect(printableChar("a")).toBe("a");

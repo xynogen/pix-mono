@@ -14,13 +14,9 @@ import { basename, resolve } from "node:path";
 import { rule } from "@xynogen/pix-pretty/frame";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import { dotJoin, widgetTitle } from "@xynogen/pix-pretty/render-row";
+import { plainLine } from "@xynogen/pix-pretty/sanitize";
 import { fadeLine } from "@xynogen/pix-pretty/text";
-import {
-	mixColors,
-	stripTerminalSequences,
-	type Theme,
-	visibleWidth,
-} from "@xynogen/pix-pretty/tui";
+import { mixColors, type Theme, visibleWidth } from "@xynogen/pix-pretty/tui";
 import { writeFileAtomicSync } from "@xynogen/pix-runtime/atomic-write";
 import { config } from "@xynogen/pix-runtime/config";
 import { readFileSync, realpathSync, statSync } from "@xynogen/pix-runtime/fs";
@@ -99,11 +95,7 @@ export function renderWidget(
 			? theme.fg("warning", `stale · ${formatAge(age)}`)
 			: theme.fg("muted", formatAge(age));
 
-	const files = checkedFiles
-		.slice(0, MAX_RECENT)
-		.map((snap) =>
-			stripTerminalSequences(basename(snap.filePath)).replace(/[\x00-\x1f\x7f-\x9f]/g, " "),
-		);
+	const files = checkedFiles.slice(0, MAX_RECENT).map((snap) => plainLine(basename(snap.filePath)));
 	const more = checkedFiles.length > files.length ? ` +${checkedFiles.length - files.length}` : "";
 	const paintFade = (text: string, fade: number) =>
 		fade === 0

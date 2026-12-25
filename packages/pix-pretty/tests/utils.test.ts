@@ -298,3 +298,11 @@ describe("linkedShortPath", () => {
 		expect(linkedShortPath(cwd, "", join(cwd, "a.ts"))).toBe("a.ts");
 	});
 });
+
+describe("fillToolBackground resets", () => {
+	it("re-opens the background after every reset form only", () => {
+		const bg = "\x1b[48;5;1m";
+		const out = fillToolBackground("\x1b[mA\x1b[0;1mB\x1b[38;5;49mC", bg, 6);
+		expect(out).toStartWith(`${bg}\x1b[m${bg}A\x1b[0;1m${bg}B\x1b[38;5;49mC`);
+	});
+});
