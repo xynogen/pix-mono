@@ -239,7 +239,7 @@ export async function maybeStartUiSession(
 										text: `User sent prompt from ${request.serverName} UI: "${prompt}"`,
 									},
 								],
-								display: `💬 UI Prompt: ${prompt}`,
+								display: `UI Prompt: ${prompt}`,
 								details: { server: request.serverName, tool: request.toolName, prompt },
 							},
 							{ triggerTurn: true },
@@ -260,7 +260,7 @@ export async function maybeStartUiSession(
 										text: `User triggered intent from ${request.serverName} UI: ${intent}${paramsStr}`,
 									},
 								],
-								display: `🎯 UI Intent: ${intent}`,
+								display: `UI Intent: ${intent}`,
 								details: {
 									server: request.serverName,
 									tool: request.toolName,

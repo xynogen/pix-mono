@@ -11,7 +11,6 @@
  * - No blanket approval: pix-gate checks audited filesystem paths at runtime.
  */
 
-import { resolveBaseBackground } from "@xynogen/pix-pretty/ansi";
 import { collapsedCommandRow } from "@xynogen/pix-pretty/command-preview";
 import { MAX_PREVIEW_LINES } from "@xynogen/pix-pretty/config";
 import {
@@ -21,6 +20,7 @@ import {
 	moreText,
 	reuseText,
 } from "@xynogen/pix-pretty/frame";
+import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import {
 	dotJoin,
 	hideCollapsedToolCall,
@@ -284,7 +284,6 @@ function register(pi: ExtensionAPI): void {
 			theme: ThemeLike,
 			rc: RenderContextLike,
 		) => {
-			resolveBaseBackground(theme);
 			const text = reuseText(rc.lastComponent);
 			if (hideCollapsedToolCall(rc.state as CollapseState, rc.expanded, (v) => text.setText(v)))
 				return text;
@@ -315,7 +314,6 @@ function register(pi: ExtensionAPI): void {
 			theme: ThemeLike,
 			rc: RenderContextLike,
 		) => {
-			resolveBaseBackground(theme);
 			const text = reuseText(rc.lastComponent);
 			const d = result.details as PythonResultDetails | undefined;
 			const isPartial = (opt as { isPartial?: boolean } | undefined)?.isPartial === true;
@@ -389,7 +387,7 @@ function register(pi: ExtensionAPI): void {
 				...(hidden > 0 ? [bodyLine(moreText(hidden, "earlier line", theme), theme)] : []),
 				...body,
 				bodyLine(
-					`${theme.fg(ok ? "success" : "error", d.exitCode === null ? "⚡" : ok ? "✓" : "✗")} ${theme.fg("muted", status)}`,
+					`${theme.fg(ok ? "success" : "error", d.exitCode === null ? "⚡" : icon(ok ? "status.ok" : "status.error"))} ${theme.fg("muted", status)}`,
 					theme,
 				),
 			];

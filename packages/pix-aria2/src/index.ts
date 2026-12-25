@@ -13,6 +13,7 @@
  */
 
 import { bodyRows, frameToolResult, indented, moreText } from "@xynogen/pix-pretty/frame";
+import { createPoller } from "@xynogen/pix-pretty/live-widget";
 import { renderCall, renderDimPreview, renderRow } from "@xynogen/pix-pretty/render-row";
 import { makeActionResult } from "@xynogen/pix-pretty/result";
 import { pluralize } from "@xynogen/pix-pretty/text";
@@ -37,7 +38,7 @@ class DownloadManager {
 	private starting: Promise<DaemonHandle> | undefined;
 	private readonly gidByHandle = new Map<string, string>();
 	private readonly handleByGid = new Map<string, string>();
-	private pollTimer: ReturnType<typeof setInterval> | undefined;
+	private readonly poller = createPoller(() => void this.tick(), POLL_MS);
 	private ui: ExtensionContext["ui"] | undefined;
 	private readonly completed = new Map<string, { status: DlStatus; at: number }>();
 
@@ -87,8 +88,7 @@ class DownloadManager {
 
 	/** Poll active downloads and paint the widget while anything is running. */
 	startPolling(): void {
-		if (this.pollTimer) return;
-		this.pollTimer = setInterval(() => void this.tick(), POLL_MS);
+		this.poller.start();
 	}
 
 	private async tick(): Promise<void> {
@@ -122,10 +122,7 @@ class DownloadManager {
 		];
 		if (visible.length === 0) {
 			this.ui.setWidget(WIDGET_KEY, undefined);
-			if (this.pollTimer) {
-				clearInterval(this.pollTimer);
-				this.pollTimer = undefined;
-			}
+			this.poller.stop();
 			return;
 		}
 		this.ui.setWidget(
@@ -140,10 +137,7 @@ class DownloadManager {
 	}
 
 	async shutdown(): Promise<void> {
-		if (this.pollTimer) {
-			clearInterval(this.pollTimer);
-			this.pollTimer = undefined;
-		}
+		this.poller.stop();
 		this.ui?.setWidget(WIDGET_KEY, undefined);
 		this.completed.clear();
 		await this.daemon?.shutdown();

@@ -6,12 +6,19 @@ import {
 	modalWidth,
 	terminalModalHeight,
 } from "@xynogen/pix-pretty/modal-frame";
-import { matchesKey, visibleWidth } from "@xynogen/pix-pretty/tui";
+import { fuzzyFilter, matchesKey, visibleWidth, wrapTextWithAnsi } from "@xynogen/pix-pretty/tui";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import { ListFilter } from "@xynogen/pix-runtime/list-filter";
 import type { CachedTool, MetadataCache, ServerCacheEntry } from "./metadata-cache.ts";
-import { createPanelKeys, type PanelKeybindings, type PanelKeys } from "./panel-keys.ts";
+import { createPanelKeys, type PanelKeybindings, type PanelKeys, pagerKeys } from "./panel-keys.ts";
 import { printableChar, sanitizeDisplayText, sanitizeRowContent } from "./panel-text.ts";
+import {
+	createPanelTheme,
+	FALLBACK_POPUP_THEME,
+	fg,
+	type McpPopupTheme,
+	type PanelTheme,
+} from "./panel-theme.ts";
 import { resourceNameToToolName } from "./resource-tools.ts";
 import type {
 	McpConfig,
@@ -22,100 +29,16 @@ import type {
 } from "./types.ts";
 import { isDirectTool, isToolHidden } from "./types.ts";
 
-export interface McpPopupTheme {
-	fg(color: string, text: string): string;
-	bg(color: string, text: string): string;
-	bold?(text: string): string;
-}
-
-interface PanelTheme {
-	border: (text: string) => string;
-	title: (text: string) => string;
-	selected: (text: string) => string;
-	direct: (text: string) => string;
-	needsAuth: (text: string) => string;
-	placeholder: (text: string) => string;
-	description: (text: string) => string;
-	hint: (text: string) => string;
-	confirm: (text: string) => string;
-	cancel: (text: string) => string;
-}
-
-// Only direct callers (tests) land here: ctx.ui.custom always passes the host theme.
-// Plain text, so no palette of our own drifts from the theme.
-const FALLBACK_POPUP_THEME: McpPopupTheme = {
-	fg: (_color, text) => text,
-	bg: (_color, text) => text,
-	bold: (text) => text,
-};
-
-function createTheme(theme: McpPopupTheme): PanelTheme {
-	return {
-		border: (text) => theme.fg("accent", text),
-		title: (text) => theme.fg("accent", theme.bold?.(text) ?? text),
-		selected: (text) => theme.fg("accent", text),
-		direct: (text) => theme.fg("success", text),
-		needsAuth: (text) => theme.fg("warning", text),
-		placeholder: (text) => theme.fg("muted", text),
-		description: (text) => theme.fg("dim", text),
-		hint: (text) => theme.fg("muted", text),
-		confirm: (text) => theme.fg("success", text),
-		cancel: (text) => theme.fg("error", text),
-	};
-}
-
-function fg(style: (text: string) => string, text: string): string {
-	return style(text);
-}
-
-function fuzzyScore(query: string, text: string): number {
-	const lq = query.toLowerCase();
-	const lt = text.toLowerCase();
-	if (lt.includes(lq)) return 100 + (lq.length / lt.length) * 50;
-	let score = 0;
-	let qi = 0;
-	let consecutive = 0;
-	for (let i = 0; i < lt.length && qi < lq.length; i++) {
-		if (lt[i] === lq[qi]) {
-			score += 10 + consecutive;
-			consecutive += 5;
-			qi++;
-		} else {
-			consecutive = 0;
-		}
-	}
-	return qi === lq.length ? score : 0;
+function fuzzyMatches(query: string, text: string): boolean {
+	return fuzzyFilter([text], query, (s) => s).length > 0;
 }
 
 // Word-wrap plain (ANSI-free) text with a hanging indent: the first line fits
-// `firstW` cells, every following line fits `restW`. Long words hard-break.
+// `firstW` cells, every following line fits `restW`.
 function wrapHanging(text: string, firstW: number, restW: number): string[] {
-	const words = text.split(/\s+/).filter(Boolean);
-	if (words.length === 0) return [""];
-	const lines: string[] = [];
-	let cur = "";
-	const width = () => (lines.length === 0 ? firstW : restW);
-	for (let word of words) {
-		while (word.length > width() - (cur ? cur.length + 1 : 0) && word.length > width()) {
-			// Word alone exceeds the line: hard-break it.
-			if (cur) {
-				lines.push(cur);
-				cur = "";
-			}
-			const take = width();
-			lines.push(word.slice(0, take));
-			word = word.slice(take);
-		}
-		const next = cur ? `${cur} ${word}` : word;
-		if (next.length > width()) {
-			lines.push(cur);
-			cur = word;
-		} else {
-			cur = next;
-		}
-	}
-	if (cur) lines.push(cur);
-	return lines;
+	const [first = "", ...overflow] = wrapTextWithAnsi(text, firstW);
+	if (overflow.length === 0) return [first];
+	return [first, ...wrapTextWithAnsi(text.slice(first.length).trim(), restW)];
 }
 
 function estimateTokens(tool: CachedTool): number {
@@ -176,11 +99,6 @@ class McpPanel {
 	private t: PanelTheme;
 	private keys: PanelKeys;
 	private pager = new ModalPager();
-	private addChild: {
-		handleInput(data: string): void;
-		render(width: number): readonly string[];
-		dispose(): void;
-	} | null = null;
 
 	constructor(
 		config: McpConfig,
@@ -197,7 +115,7 @@ class McpPanel {
 	) {
 		this.tui = tui;
 		this.popupTheme = options.theme ?? FALLBACK_POPUP_THEME;
-		this.t = createTheme(this.popupTheme);
+		this.t = createPanelTheme(this.popupTheme);
 		this.noticeLines = options.noticeLines ?? [];
 		this.keys = createPanelKeys(options.keybindings);
 		this.prefix = config.settings?.toolPrefix ?? "server";
@@ -266,36 +184,29 @@ class McpPanel {
 		this.rebuildVisibleItems();
 	}
 
-	private cleanup(): void {
-		if (this.addChild) {
-			this.addChild.dispose();
-			this.addChild = null;
-		}
-	}
-
 	private rebuildVisibleItems(): void {
 		const query = this.search.query.trim();
 		const mode = this.descMode ? "desc" : "name";
 
 		this.visibleItems = [];
-		if (!query || fuzzyScore(query, "add server") > 0 || fuzzyScore(query, "+ add") > 0) {
+		if (!query || fuzzyMatches(query, "add server") || fuzzyMatches(query, "+ add")) {
 			this.visibleItems.push({ type: "add", serverIndex: -1 });
 		}
 		for (let si = 0; si < this.servers.length; si++) {
 			const server = this.servers[si];
 			if (!server) continue;
-			const serverMatches = mode === "name" && fuzzyScore(query, server.name) > 0;
+			const serverMatches = mode === "name" && fuzzyMatches(query, server.name);
 			const matchingTools: number[] = [];
 			if (server.expanded || query) {
 				for (let ti = 0; ti < server.tools.length; ti++) {
 					const tool = server.tools[ti];
 					if (!tool) continue;
 					if (query) {
-						const score =
+						const matched =
 							mode === "name"
-								? Math.max(fuzzyScore(query, tool.name), fuzzyScore(query, server.name) * 0.6)
-								: fuzzyScore(query, tool.description);
-						if (score === 0) continue;
+								? fuzzyMatches(query, tool.name) || fuzzyMatches(query, server.name)
+								: fuzzyMatches(query, tool.description);
+						if (!matched) continue;
 					}
 					matchingTools.push(ti);
 				}
@@ -340,7 +251,6 @@ class McpPanel {
 	}
 
 	private requestAdd(): void {
-		this.cleanup();
 		this.done({
 			cancelled: false,
 			changes: new Map<string, true | string[] | false>(),
@@ -349,7 +259,6 @@ class McpPanel {
 	}
 
 	private requestEdit(serverName: string): void {
-		this.cleanup();
 		this.done({
 			cancelled: false,
 			changes: new Map<string, true | string[] | false>(),
@@ -358,7 +267,6 @@ class McpPanel {
 	}
 
 	private requestDelete(serverName: string): void {
-		this.cleanup();
 		this.done({
 			cancelled: false,
 			changes: new Map<string, true | string[] | false>(),
@@ -367,10 +275,6 @@ class McpPanel {
 	}
 
 	handleInput(data: string): void {
-		if (this.addChild) {
-			this.addChild.handleInput(data);
-			return;
-		}
 		this.importNotice = null;
 		if (!this.authInFlight) this.authNotice = null;
 
@@ -381,24 +285,16 @@ class McpPanel {
 
 		// Global shortcuts — always work, even during desc search
 		if (matchesKey(data, "ctrl+c")) {
-			this.cleanup();
 			this.done({ cancelled: true, changes: new Map() });
 			return;
 		}
 
 		if (matchesKey(data, "ctrl+s")) {
-			this.cleanup();
 			this.done(this.buildResult());
 			return;
 		}
 
-		const pageKeys = {
-			matches: (input: string, action: string) =>
-				action === "tui.select.pageUp"
-					? this.keys.selectPageUp(input)
-					: this.keys.selectPageDown(input),
-		};
-		if (this.pager.handleInput(data, pageKeys, true)) {
+		if (this.pager.handleInput(data, pagerKeys(this.keys), true)) {
 			this.tui.requestRender();
 			return;
 		}
@@ -442,7 +338,6 @@ class McpPanel {
 				this.confirmingDiscard = true;
 				this.discardSelected = 1;
 			} else {
-				this.cleanup();
 				this.done({ cancelled: true, changes: new Map() });
 			}
 			return true;
@@ -638,7 +533,6 @@ class McpPanel {
 
 	private handleDiscardInput(data: string): void {
 		if (matchesKey(data, "ctrl+c")) {
-			this.cleanup();
 			this.done({ cancelled: true, changes: new Map() });
 			return;
 		}
@@ -648,7 +542,6 @@ class McpPanel {
 			return;
 		}
 		if (this.keys.selectConfirm(data)) {
-			this.cleanup();
 			if (this.discardSelected === 0) {
 				this.done({ cancelled: true, changes: new Map() });
 			} else {
@@ -657,7 +550,6 @@ class McpPanel {
 			return;
 		}
 		if (discardChar === "y") {
-			this.cleanup();
 			this.done({ cancelled: true, changes: new Map() });
 			return;
 		}
@@ -805,11 +697,11 @@ class McpPanel {
 			body.push(emptyRow());
 
 			if (this.importNotice) {
-				body.push(row(fg(t.needsAuth, italic(sanitizeDisplayText(this.importNotice)))));
+				body.push(row(fg(t.warning, italic(sanitizeDisplayText(this.importNotice)))));
 				body.push(emptyRow());
 			}
 			if (this.authNotice) {
-				body.push(row(fg(t.needsAuth, italic(sanitizeDisplayText(this.authNotice)))));
+				body.push(row(fg(t.warning, italic(sanitizeDisplayText(this.authNotice)))));
 				body.push(emptyRow());
 			}
 		}
@@ -817,11 +709,11 @@ class McpPanel {
 		if (this.confirmingDiscard) {
 			const discardBtn =
 				this.discardSelected === 0
-					? inverse(bold(fg(t.cancel, "  Discard  ")))
+					? inverse(bold(fg(t.error, "  Discard  ")))
 					: fg(t.hint, "  Discard  ");
 			const keepBtn =
 				this.discardSelected === 1
-					? inverse(bold(fg(t.confirm, "  Keep & Close  ")))
+					? inverse(bold(fg(t.success, "  Keep & Close  ")))
 					: fg(t.hint, "  Keep & Close  ");
 			footer.push(row(`Discard unsaved changes?  ${discardBtn}   ${keepBtn}`));
 		} else {
@@ -838,9 +730,7 @@ class McpPanel {
 				directCount > 0
 					? `${directCount} direct  ~${totalTokens.toLocaleString()} tokens`
 					: "no direct tools";
-			footer.push(
-				row(fg(t.description, stats + (this.dirty ? fg(t.needsAuth, "  (unsaved)") : ""))),
-			);
+			footer.push(row(fg(t.description, stats + (this.dirty ? fg(t.warning, "  (unsaved)") : ""))));
 		}
 
 		const searchGuides = this.search.guides().map(([key, action]) => guide(key, action));
@@ -905,9 +795,9 @@ class McpPanel {
 		const totalCount = server.tools.length;
 		let directIcon = mute(icon("status.pending"));
 		if (directCount === totalCount && totalCount > 0) {
-			directIcon = fg(t.direct, icon("status.active"));
+			directIcon = fg(t.success, icon("status.active"));
 		} else if (directCount > 0) {
-			directIcon = fg(t.needsAuth, icon("status.running"));
+			directIcon = fg(t.warning, icon("status.running"));
 		}
 
 		const serverName = sanitizeDisplayText(server.name);
@@ -951,8 +841,8 @@ class McpPanel {
 		if (server.connectionStatus === "needs-auth")
 			return `${separator}${fg(t.description, "needs auth")}`;
 		if (server.connectionStatus === "connecting")
-			return `${separator}${fg(t.needsAuth, "connecting")}`;
-		if (server.connectionStatus === "failed") return `${separator}${fg(t.cancel, "failed")}`;
+			return `${separator}${fg(t.warning, "connecting")}`;
+		if (server.connectionStatus === "failed") return `${separator}${fg(t.error, "failed")}`;
 		return "";
 	}
 
@@ -969,7 +859,7 @@ class McpPanel {
 		const bold = (s: string) => `\x1b[1m${s}\x1b[22m`;
 
 		const toggleIcon = tool.isDirect
-			? fg(t.direct, icon("status.active"))
+			? fg(t.success, icon("status.active"))
 			: fg(t.description, icon("status.pending"));
 		const cursor = isCursor ? fg(t.selected, "▸") : " ";
 		const toolName = sanitizeDisplayText(tool.name);
@@ -996,9 +886,7 @@ class McpPanel {
 
 	invalidate(): void {}
 
-	dispose(): void {
-		this.cleanup();
-	}
+	dispose(): void {}
 }
 
 export function createMcpPanel(

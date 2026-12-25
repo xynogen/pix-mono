@@ -1,9 +1,9 @@
 import { describe, expect, it } from "bun:test";
+import { PLAIN_TEXT_PREAMBLE } from "@xynogen/pix-runtime/user-shell";
 import {
 	createPixPowerShellOperations,
 	isWindowsPowerShell,
 	LEGACY_REWRITE_NOTE,
-	PLAIN_TEXT_PREAMBLE,
 	rewriteChainOperators,
 	type ShellOperations,
 } from "../src/operations";

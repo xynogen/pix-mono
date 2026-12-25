@@ -1,3 +1,4 @@
+import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import {
 	frameModal,
 	joinColumns,
@@ -451,7 +452,7 @@ export class AskQuestionnaire extends Container {
 			const item = items[i];
 			if (!item) continue;
 			const sel = i === this.selectedOptionIndex;
-			const ptr = sel ? t.fg("accent", "→") : " ";
+			const ptr = sel ? t.fg("accent", icon("cursor")) : " ";
 
 			// Visually separate the "Confirm" commit row from the choices above it.
 			if (item.kind === "next" && lines.length > 0) lines.push("");

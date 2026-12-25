@@ -15,6 +15,7 @@ import type {
 	ExtensionCommandContext,
 	ExtensionContext,
 } from "@xynogen/pix-runtime/host";
+import { shellQuote } from "@xynogen/pix-runtime/shell-quote";
 import { loadOptValue, saveOptValue } from "./persist.ts";
 import type { OptimizerHandle, OptimizerStatus } from "./status.ts";
 
@@ -144,7 +145,7 @@ interface RtkStatus {
 export function rtkCommandFor(tool: Pick<ResolvedTool, "path" | "source">): string {
 	if (tool.source !== "user") return "rtk";
 	const posix = tool.path.replaceAll("\\", "/");
-	return `'${posix.replaceAll("'", "'\\''")}'`;
+	return shellQuote(posix);
 }
 
 /** Locate rtk (binary.json → agent bin → PATH) without running anything. */

@@ -66,25 +66,6 @@ export function resolveLevel(arg: string): Level | null {
 	return resolveLevelGeneric(arg, LEVELS, LEVEL_NUMBERS, STOP_ALIASES);
 }
 
-/**
- * Help text shown when /caveman is run with no argument.
- */
-export function buildHelp(current: Level): string {
-	const statusLine = current === "off" ? "off" : `${STATUS_LABELS[current]} (${current})`;
-	return [
-		`Caveman mode: ${statusLine}`,
-		"",
-		"Usage: /caveman <level>",
-		"  1  lite   - concise replies with useful context",
-		"  2  full   - brief replies without repetition",
-		"  3  ultra  - shortest complete replies",
-		"  0  off    - disable (aliases: off, stop, quit)",
-		"",
-		"Other levels: micro",
-		"  config    - open settings dialog",
-	].join("\n");
-}
-
 // ── Pi extension ────────────────────────────────────────────────────────────
 
 export function caveman(pi: ExtensionAPI, status: OptimizerStatus): OptimizerHandle {

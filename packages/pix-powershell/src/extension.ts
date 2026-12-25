@@ -1,7 +1,5 @@
-import { fffState } from "@xynogen/pix-pretty/fff";
-import { Text } from "@xynogen/pix-pretty/tui";
+import { builtinToolContext } from "@xynogen/pix-pretty/context";
 import type { ToolFactory } from "@xynogen/pix-pretty/types";
-import { linkedShortPath, viewportTextConstructor } from "@xynogen/pix-pretty/utils";
 import {
 	type BashToolInput,
 	createLocalPowerShellOperations,
@@ -10,7 +8,6 @@ import {
 	getPowerShellConfig,
 } from "@xynogen/pix-runtime/host";
 import { once } from "@xynogen/pix-runtime/once";
-import { homeDir } from "@xynogen/pix-runtime/paths";
 import { currentPlatform } from "@xynogen/pix-runtime/platform";
 import { createPixPowerShellOperations } from "./operations.ts";
 import { registerPowerShellTool } from "./powershell.ts";
@@ -44,14 +41,7 @@ export function createPixPowerShellExtension(options: PixPowerShellOptions = {})
 		if (!createTool) return; // older Pi without a powershell tool
 
 		once(pi, "pix-powershell", () => {
-			const cwd = process.cwd();
-			const home = homeDir();
-			registerPowerShellTool(pi, createTool, {
-				cwd,
-				sp: (p: string) => linkedShortPath(cwd, home, p),
-				TextComponent: viewportTextConstructor(Text),
-				fffState,
-			});
+			registerPowerShellTool(pi, createTool, builtinToolContext());
 		});
 	};
 }

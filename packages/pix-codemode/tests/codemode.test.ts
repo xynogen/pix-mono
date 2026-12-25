@@ -4,68 +4,11 @@ import { visibleWidth } from "@earendil-works/pi-tui";
 import { capturePi, makeRenderCtx } from "@xynogen/pix-pretty/test-utils";
 import { collapseSection } from "@xynogen/pix-runtime/sections";
 import { roleTheme, semanticRow, withUiFixture } from "../../../scripts/ui-capture.ts";
-import { compactRenderers, compactRow, renderCall, renderResult } from "../src/codemode.ts";
+import { compactRow, renderCall, renderResult } from "../src/codemode.ts";
 import extension from "../src/extension.ts";
 
-test("compact rows share child formatting and preserve native expanded components", () => {
+test("compact rows fit the width and expand in full", () => {
 	const theme = roleTheme();
-	const nativeCall = { render: () => ["native call"], invalidate() {} };
-	const nativeResult = { render: () => ["native details"], invalidate() {} };
-	const seen: unknown[] = [];
-	const native = {
-		renderCall: (_args: unknown, _theme: unknown, ctx: any) => {
-			seen.push(ctx.lastComponent);
-			return nativeCall;
-		},
-		renderResult: (_result: unknown, _options: unknown, _theme: unknown, ctx: any) => {
-			seen.push(ctx.lastComponent);
-			return nativeResult;
-		},
-	};
-	const renderer = compactRenderers("read", native, () => 12);
-	const args = { path: "file.ts" };
-	const result = { content: [{ type: "text" as const, text: "full output" }], details: {} };
-	const ctx = { ...makeRenderCtx(), args, toolCallId: "read/1", isPartial: false };
-	for (const isError of [false, true]) {
-		const context = { ...ctx, isError };
-		const rows = renderer.renderResult!(
-			result,
-			{ expanded: false, isPartial: false },
-			theme as never,
-			context as never,
-		)
-			.render(80)
-			.map(semanticRow)
-			.join("\n")
-			.trimEnd();
-		expect(rows).toBe(
-			semanticRow(
-				compactRow(
-					{
-						name: "read",
-						args: JSON.stringify(args),
-						status: isError ? "error" : "ok",
-						durationMs: 12,
-					},
-					theme,
-				),
-			),
-		);
-		expect(renderer.renderCall!(args, theme as never, context as never).render(80)).toEqual([]);
-	}
-	const expanded = { ...ctx, expanded: true };
-	for (let i = 0; i < 2; i++) {
-		expect(renderer.renderCall!(args, theme as never, expanded as never)).toBe(nativeCall);
-		expect(
-			renderer.renderResult!(
-				result,
-				{ expanded: true, isPartial: false },
-				theme as never,
-				expanded as never,
-			),
-		).toBe(nativeResult);
-	}
-	expect(seen).toEqual([undefined, undefined, nativeCall, nativeResult]);
 	const longArgs = "x".repeat(300);
 	// Collapsed: args fill the row and fade out at the edge (no fixed cut, no ellipsis).
 	const row = compactRow(

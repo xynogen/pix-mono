@@ -9,7 +9,6 @@
 
 import { Box, Markdown } from "@earendil-works/pi-tui";
 import { type CollapseState, tickCollapse } from "@xynogen/pix-runtime/collapse";
-import { resolveBaseBackground } from "./ansi.ts";
 import { bodyLine, bodyText, frameToolResult, moreLines, reuseText } from "./frame.ts";
 import {
 	type CollapsedToolStatus,
@@ -62,7 +61,6 @@ export function toolCardRenderer<D = Record<string, unknown>, S extends RenderSt
 		theme: ThemeLike,
 		ctx: RenderContextLike<S>,
 	) => {
-		resolveBaseBackground(theme);
 		const text = reuseText(ctx.lastComponent, TextComponent);
 		const d = result.details ?? undefined;
 		const isPartial = options?.isPartial === true;
@@ -105,7 +103,6 @@ export function toolCallRenderer<A, S extends RenderState = RenderState>(
 	line: (args: A, theme: ThemeLike, ctx: RenderContextLike<S>) => string,
 ) {
 	return (args: A, theme: ThemeLike, ctx: RenderContextLike<S>) => {
-		resolveBaseBackground(theme);
 		const text = reuseText(ctx.lastComponent, TextComponent);
 		if (hideCollapsedToolCall(ctx.state as CollapseState, ctx.expanded, (v) => text.setText(v)))
 			return text;
@@ -187,7 +184,6 @@ export function bodyCardRenderer<D = Record<string, unknown>, S extends RenderSt
 		theme: ThemeLike,
 		ctx: RenderContextLike<S>,
 	) => {
-		resolveBaseBackground(theme);
 		const text = reuseText(ctx.lastComponent, TextComponent);
 		const isPartial = options?.isPartial === true;
 		const expanded = options?.expanded ?? ctx.expanded;

@@ -19,7 +19,6 @@ import {
 	parseSshConfig,
 	remoteCommand,
 	remoteTransferPath,
-	shellQuote,
 	transferApprovalDecision,
 	transferArgs,
 } from "../src/lib.ts";
@@ -240,7 +239,7 @@ describe("SCP transfer arguments", () => {
 	});
 });
 
-describe("remoteCommand + shellQuote", () => {
+describe("remoteCommand", () => {
 	it("returns the command unchanged without sudo", () => {
 		expect(remoteCommand("whoami", false)).toBe("whoami");
 	});
@@ -250,7 +249,6 @@ describe("remoteCommand + shellQuote", () => {
 		expect(out).toContain("'apt update'");
 	});
 	it("escapes embedded single quotes safely", () => {
-		expect(shellQuote("it's")).toBe(`'it'\\''s'`);
 		// The wrapped form has no unescaped quote that would break out of the string.
 		const wrapped = remoteCommand("echo 'hi'", true);
 		expect(wrapped).toContain(`'echo '\\''hi'\\'''`);

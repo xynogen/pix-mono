@@ -1,6 +1,5 @@
 /** ssh_run tool card: call header and result body. */
 
-import { resolveBaseBackground } from "@xynogen/pix-pretty/ansi";
 import { commandPreview } from "@xynogen/pix-pretty/command-preview";
 import { bodyText, frameToolResult, reuseText } from "@xynogen/pix-pretty/frame";
 import {
@@ -67,7 +66,6 @@ function renderHostInfo(info: SshInfoDetails, body: string, theme: ThemeLike): s
 }
 
 export function renderSshCall(args: SshParams, theme: ThemeLike, renderCtx: RenderContextLike) {
-	resolveBaseBackground(theme);
 	const text = reuseText(renderCtx.lastComponent);
 	if (
 		hideCollapsedToolCall(renderCtx.state as CollapseState, renderCtx.expanded, (value) =>
@@ -156,7 +154,6 @@ export function renderSshResult(
 	theme: ThemeLike,
 	renderCtx: RenderContextLike,
 ) {
-	resolveBaseBackground(theme);
 	const details = result.details as SshResultDetails | undefined;
 	const isPartial = (opt as { isPartial?: boolean } | undefined)?.isPartial === true;
 	if (details?._type !== "sshResult") {

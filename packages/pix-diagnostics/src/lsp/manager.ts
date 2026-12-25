@@ -126,11 +126,9 @@ export interface TransportLike {
 		signal?: AbortSignal,
 	): Promise<LspDiagnostic[] | undefined>;
 	request<T>(method: string, params: unknown, signal?: AbortSignal): Promise<T>;
-	isPullCapable(): boolean;
 	updateEwma(ms: number): void;
 	getEwma(): number;
 	state(): "starting" | "ready" | "failed" | "stopped";
-	stderrTail(): string;
 	stop(): Promise<void>;
 }
 

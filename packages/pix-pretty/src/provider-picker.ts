@@ -18,6 +18,7 @@ import {
 	visibleWidth,
 } from "@earendil-works/pi-tui";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
+import { icon } from "@xynogen/pix-runtime/icon-catalog";
 import { ListFilter } from "@xynogen/pix-runtime/list-filter";
 import { isSubTabKey, nextTab, renderSubTabBar, renderTabRule } from "@xynogen/pix-runtime/tab-bar";
 import {
@@ -118,7 +119,7 @@ export function renderProviderRows(
 	const lines: string[] = [];
 	let selected = { start: 0, end: 1 };
 	nodes.forEach((node, index) => {
-		const marker = index === state.cursor ? theme.fg("accent", "\u25B6") : " ";
+		const marker = index === state.cursor ? theme.fg("accent", icon("cursor")) : " ";
 		const start = lines.length;
 		if (node.kind === "model") {
 			const label = `${marker}     ${theme.fg("accent", "model")}:`;
@@ -231,7 +232,7 @@ function renderColumns(
 		const line = index % perColumn;
 		const active = index === selected;
 		const labelRole = active ? "accent" : row.dim ? "dim" : "text";
-		const cell = `${active ? theme.fg("accent", "→") : " "} ${theme.fg(labelRole, row.label.padEnd(labelWidth))}  ${theme.fg(row.tone ?? "success", row.value.padEnd(valueWidth))}`;
+		const cell = `${active ? theme.fg("accent", icon("cursor")) : " "} ${theme.fg(labelRole, row.label.padEnd(labelWidth))}  ${theme.fg(row.tone ?? "success", row.value.padEnd(valueWidth))}`;
 		lines[line] += (index >= perColumn ? " ".repeat(COLUMN_GAP) : "") + cell;
 		rowLines[index] = line;
 	});
@@ -264,7 +265,7 @@ export function renderSettingsRows(
 		const active = index === selected;
 		rowLines[index] = lines.length;
 		const labelRole = active ? "accent" : row.dim ? "dim" : "text";
-		const label = `${active ? theme.fg("accent", "→") : " "} ${theme.fg(labelRole, row.label.padEnd(labelWidth))}  `;
+		const label = `${active ? theme.fg("accent", icon("cursor")) : " "} ${theme.fg(labelRole, row.label.padEnd(labelWidth))}  `;
 		const editing = active ? field : undefined;
 		const valueWidth = Math.max(10, width - labelWidth - 4);
 		lines.push(
@@ -295,7 +296,7 @@ export function renderSettingsRows(
 				choice.value === CUSTOM_CHOICE
 					? theme.fg(on ? "accent" : "dim", "type a value…")
 					: `${theme.fg(on ? "accent" : "text", name)}${hint ? theme.fg("muted", hint) : ""}`;
-			lines.push(`${pad}${on ? theme.fg("accent", "▸") : " "} ${text}`);
+			lines.push(`${pad}${on ? theme.fg("accent", icon("cursor")) : " "} ${text}`);
 		});
 		if (list.choices.length === 0) lines.push(`${pad}  ${theme.fg("muted", "no match")}`);
 	});

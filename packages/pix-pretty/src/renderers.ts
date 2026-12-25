@@ -6,6 +6,7 @@ import { FG_DIM, FG_RULE, RST } from "./ansi.ts";
 import { MAX_PREVIEW_LINES } from "./config.ts";
 import { BODY_PAD, bodyLine, bodyWidth, type ExpandHintCtx, expandHint, rule } from "./frame.ts";
 import { hlBlock } from "./highlight.ts";
+import { icon } from "./icon-catalog.ts";
 import { dirIcon, fileColor, fileIcon } from "./icons.ts";
 import { lang } from "./lang.ts";
 import { type FadeTheme, fadeRowsOf, normalizeLineEndings, pluralize } from "./text.ts";
@@ -93,7 +94,7 @@ export function renderBashOutput(
 	theme?: FgTheme,
 ): { summary: string; body: string } {
 	const isOk = exitCode === 0;
-	const statusIcon = isOk ? "✓" : "✗";
+	const statusIcon = icon(isOk ? "ok" : "error");
 	const semantic = isOk ? "success" : "error";
 	const codeText = exitCode !== null ? `${statusIcon} exit ${exitCode}` : "⚡ killed";
 	const codeStr = theme ? theme.fg(exitCode !== null ? semantic : "warning", codeText) : codeText;

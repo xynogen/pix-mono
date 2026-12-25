@@ -219,9 +219,7 @@ describe("mcp-callback-server", () => {
 	});
 
 	it("keeps the existing callback server when strict rebind fails", async () => {
-		const { ensureCallbackServer, isCallbackServerRunning } = await import(
-			"../src/mcp-callback-server.ts"
-		);
+		const { ensureCallbackServer } = await import("../src/mcp-callback-server.ts");
 
 		await ensureCallbackServer();
 		expect(mocks.state.activePort).toBe(4338);
@@ -239,25 +237,8 @@ describe("mcp-callback-server", () => {
 
 		await expect(ensureCallbackServer({ strictPort: true })).rejects.toThrow(/already in use/);
 
-		expect(isCallbackServerRunning()).toBe(true);
 		expect(mocks.runtime.servers[0]?.close).not.toHaveBeenCalled();
 		expect(mocks.state.activePort).toBe(4338);
-	});
-
-	it("does not switch ports in strict mode while an authorization URL can reference the active port", async () => {
-		const { ensureCallbackServer, reserveCallbackServer, releaseCallbackServer } = await import(
-			"../src/mcp-callback-server.ts"
-		);
-
-		await ensureCallbackServer();
-		reserveCallbackServer("reserved-state");
-
-		await expect(ensureCallbackServer({ strictPort: true })).rejects.toThrow(
-			/cannot be switched while authorizations are pending/,
-		);
-		expect(mocks.runtime.servers).toHaveLength(1);
-
-		releaseCallbackServer("reserved-state");
 	});
 
 	it("reserves callback state inside ensureCallbackServer before releasing the startup lock", async () => {

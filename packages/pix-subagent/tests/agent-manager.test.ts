@@ -744,38 +744,6 @@ describe("AgentManager", () => {
 
 	// ── setMaxConcurrent ───────────────────────────────────────────────────
 
-	test("setMaxConcurrent drains queue when limit is raised", async () => {
-		const calls = installFakeRunAgent();
-		manager = new AgentManager(undefined, 1);
-
-		manager.spawn(pi, ctx, "general", "task 1", {
-			description: "first",
-			isBackground: true,
-		});
-		const id2 = manager.spawn(pi, ctx, "general", "task 2", {
-			description: "second",
-			isBackground: true,
-		});
-
-		expect(manager.getRecord(id2)?.status).toBe("queued");
-
-		// Raise limit → should immediately drain the queue
-		manager.setMaxConcurrent(2);
-		expect(manager.getRecord(id2)?.status).toBe("running");
-
-		// Clean up
-		calls[0]!.resolve();
-		calls[1]!.resolve();
-		await new Promise((r) => setTimeout(r, 10));
-	});
-
-	test("getMaxConcurrent returns the configured limit", () => {
-		manager = new AgentManager(undefined, 7);
-		expect(manager.getMaxConcurrent()).toBe(7);
-		manager.setMaxConcurrent(3);
-		expect(manager.getMaxConcurrent()).toBe(3);
-	});
-
 	// ── pendingSteers ─────────────────────────────────────────────────────
 
 	test("steers queued before session ready are flushed on session creation", async () => {
@@ -939,16 +907,6 @@ describe("AgentManager", () => {
 	/** Settle the record's promise so the .then/.catch finalizer has run. */
 	const settle = (id: string) => manager.getRecord(id)?.promise;
 
-	test("default cap is DEFAULT_MAX_RETAINED (4); setter floors at 1", () => {
-		manager = new AgentManager();
-		expect(manager.getMaxRetained()).toBe(DEFAULT_MAX_RETAINED);
-		expect(DEFAULT_MAX_RETAINED).toBe(4);
-		manager.setMaxRetained(0);
-		expect(manager.getMaxRetained()).toBe(1);
-		manager.setMaxRetained(2.9);
-		expect(manager.getMaxRetained()).toBe(2);
-	});
-
 	test("keeps exactly the last N finished, FIFO eviction", async () => {
 		const calls = installFakeRunAgent();
 		manager = new AgentManager(undefined, 10);
@@ -970,10 +928,24 @@ describe("AgentManager", () => {
 		]);
 	});
 
+	/** Spawn `count` agents and finish them in order. */
+	async function finish(
+		calls: ReturnType<typeof installFakeRunAgent>,
+		from: number,
+		count: number,
+	) {
+		const ids: string[] = [];
+		for (let i = from; i < from + count; i++) {
+			ids.push(spawnBg(i));
+			calls.at(-1)!.resolve();
+			await settle(ids.at(-1)!);
+		}
+		return ids;
+	}
+
 	test("eviction counts every terminal path: error, abort, abortAll", async () => {
 		const calls = installFakeRunAgent();
 		manager = new AgentManager(undefined, 10);
-		manager.setMaxRetained(2);
 		const [a, b, c, d] = [0, 1, 2, 3].map(spawnBg) as [string, string, string, string];
 
 		calls[0]!.resolve();
@@ -981,12 +953,12 @@ describe("AgentManager", () => {
 		calls[1]!.reject(new Error("boom"));
 		await settle(b); // error
 		manager.abort(c); // stopped (sync)
-		expect(manager.getRecord(a)).toBeUndefined(); // cap 2: a evicted after c
-		expect(manager.getRecord(b)?.status).toBe("error");
-		expect(manager.getRecord(c)?.status).toBe("stopped");
-
 		manager.abortAll(); // d stopped
-		expect(manager.getRecord(b)).toBeUndefined();
+		expect(manager.listAgents()).toHaveLength(4);
+
+		await finish(calls, 4, 1);
+		expect(manager.getRecord(a)).toBeUndefined();
+		expect(manager.getRecord(b)?.status).toBe("error");
 		expect(manager.getRecord(c)?.status).toBe("stopped");
 		expect(manager.getRecord(d)?.status).toBe("stopped");
 
@@ -999,34 +971,24 @@ describe("AgentManager", () => {
 	test("running and queued agents never count toward or fall out of the cap", async () => {
 		const calls = installFakeRunAgent();
 		manager = new AgentManager(undefined, 1); // force queueing
-		manager.setMaxRetained(1);
-		const running = spawnBg(0);
-		const queued = spawnBg(1);
-		expect(manager.getRecord(queued)?.status).toBe("queued");
+		const ids = [0, 1, 2, 3, 4, 5].map(spawnBg);
 
-		// Lower the cap far below the live count — nothing live may be evicted.
-		manager.setMaxRetained(1);
-		expect(manager.getRecord(running)?.status).toBe("running");
-		expect(manager.getRecord(queued)?.status).toBe("queued");
+		// Six live records, cap 4: nothing live may be evicted.
+		expect(manager.listAgents()).toHaveLength(6);
+		expect(manager.getRecord(ids[5]!)?.status).toBe("queued");
 
-		calls[0]!.resolve();
-		await settle(running); // running finishes → queued starts
-		calls[1]!.resolve();
-		await settle(queued);
-
-		// Cap 1: the first finisher is evicted, the second retained.
-		expect(manager.getRecord(running)).toBeUndefined();
-		expect(manager.getRecord(queued)?.status).toBe("completed");
+		for (let i = 0; i < ids.length; i++) {
+			calls[i]!.resolve();
+			await settle(ids[i]!);
+		}
+		expect(manager.listAgents()).toHaveLength(DEFAULT_MAX_RETAINED);
+		expect(manager.getRecord(ids[0]!)).toBeUndefined();
 	});
 
 	test("evicted record's session is disposed", async () => {
 		const calls = installFakeRunAgent();
 		manager = new AgentManager(undefined, 10);
-		manager.setMaxRetained(1);
-		const [a, b] = [0, 1].map(spawnBg) as [string, string];
-
-		calls[0]!.resolve();
-		await settle(a);
+		const [a] = (await finish(calls, 0, 1)) as [string];
 		let disposed = false;
 		const rec = manager.getRecord(a);
 		if (!rec?.session) throw new Error("expected session");
@@ -1034,47 +996,24 @@ describe("AgentManager", () => {
 			disposed = true;
 		};
 
-		calls[1]!.resolve();
-		await settle(b);
+		await finish(calls, 1, DEFAULT_MAX_RETAINED);
 		expect(manager.getRecord(a)).toBeUndefined();
 		expect(disposed).toBe(true);
-	});
-
-	test("lowering the cap trims immediately", async () => {
-		const calls = installFakeRunAgent();
-		manager = new AgentManager(undefined, 10);
-		const ids = [0, 1, 2].map(spawnBg);
-		for (let i = 0; i < ids.length; i++) {
-			calls[i]!.resolve();
-			await settle(ids[i]!);
-		}
-		expect(manager.listAgents()).toHaveLength(3);
-
-		manager.setMaxRetained(1);
-		expect(manager.listAgents().map((r) => r.id)).toEqual([ids[2]!]);
 	});
 
 	test("resume re-ranks the record as the newest finisher", async () => {
 		const calls = installFakeRunAgent();
 		const resumes = installFakeResumeAgent();
 		manager = new AgentManager(undefined, 10);
-		manager.setMaxRetained(2);
-		const [a, b, c] = [0, 1, 2].map(spawnBg) as [string, string, string];
+		const [a, b] = (await finish(calls, 0, DEFAULT_MAX_RETAINED)) as [string, string];
 
-		calls[0]!.resolve();
-		await settle(a);
-		calls[1]!.resolve();
-		await settle(b);
-
-		// Resume `a` — it becomes the newest finisher, so `b` is now oldest.
+		// Resume `a`: it becomes the newest finisher, so `b` is now oldest.
 		const resumed = manager.resume(a, "again");
 		resumes[0]!.resolve("a2");
 		await resumed;
 
-		calls[2]!.resolve();
-		await settle(c);
+		await finish(calls, DEFAULT_MAX_RETAINED, 1);
 		expect(manager.getRecord(b)).toBeUndefined();
 		expect(manager.getRecord(a)?.result).toBe("a2");
-		expect(manager.getRecord(c)?.status).toBe("completed");
 	});
 });

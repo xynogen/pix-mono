@@ -24,9 +24,8 @@ export const FFF_SCAN_TIMEOUT = 15_000;
  * PRETTY_FFF_DIR; otherwise `cacheDir()/fff` (~/.cache/pi/fff, or
  * $XDG_CACHE_HOME/pi/fff). Uses `os.homedir()` semantics — `HOME` is unset in
  * a Windows Pi process, which used to put the index inside the project.
- * The argument is ignored and kept for API compatibility.
  */
-export function getPiPrettyFffDir(_agentDir?: string): string {
+export function getPiPrettyFffDir(): string {
 	const override = process.env.PRETTY_FFF_DIR?.trim();
 	if (override) return override;
 	return join(cacheDir(), "fff");

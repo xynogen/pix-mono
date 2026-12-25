@@ -10,6 +10,7 @@
 
 import { rule } from "@xynogen/pix-pretty/frame";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
+import { createPoller, lingerWindows as scaleLinger } from "@xynogen/pix-pretty/live-widget";
 import {
 	COLLAPSED_TOOL_GLYPH,
 	dotJoin,
@@ -68,13 +69,9 @@ export const ERROR_STATUSES = new Set(["error", "aborted", "stopped"]);
 // transient above-editor row.
 const OK_LINGER_SCALE = 1;
 const ERROR_LINGER_SCALE = 3;
-/** Fallback base when config resolves non-positive (never collapse to 0). */
-const DEFAULT_LINGER_BASE_MS = 10_000;
-
 /** Resolve the ok/error linger windows from the shared collapse delay. */
 export function lingerWindows(baseMs: number = collapseDelayMs()): { ok: number; error: number } {
-	const base = baseMs > 0 ? baseMs : DEFAULT_LINGER_BASE_MS;
-	return { ok: base * OK_LINGER_SCALE, error: base * ERROR_LINGER_SCALE };
+	return scaleLinger(baseMs, OK_LINGER_SCALE, ERROR_LINGER_SCALE);
 }
 
 // ── UICtx type ────────────────────────────────────────────────────────────────
@@ -134,20 +131,6 @@ export function getPromptModeLabel(type: SubagentType): string | undefined {
 	return getConfig(type).promptMode === "append" ? "fork" : undefined;
 }
 
-export function buildInvocationTags(invocation: AgentInvocation | undefined): {
-	modelName?: string;
-	tags: string[];
-} {
-	const tags: string[] = [];
-	if (!invocation) return { tags };
-	if (invocation.thinking) tags.push(`thinking: ${invocation.thinking}`);
-	if (invocation.isolated) tags.push("isolated");
-	if (invocation.inheritContext) tags.push("inherit ctx");
-
-	if (invocation.maxTurns != null) tags.push(`max: ${invocation.maxTurns}`);
-	return { modelName: invocation.modelName, tags };
-}
-
 // describeActivity imported from ../tools.ts
 
 // ── AgentWidget ───────────────────────────────────────────────────────────────
@@ -155,7 +138,7 @@ export function buildInvocationTags(invocation: AgentInvocation | undefined): {
 export class AgentWidget {
 	private uiCtx: UICtx | undefined;
 	private widgetFrame = 0;
-	private widgetInterval: ReturnType<typeof setInterval> | undefined;
+	private readonly poller = createPoller(() => this.update(), 80);
 	private lingerTimeout: ReturnType<typeof setTimeout> | undefined;
 	private widgetRegistered = false;
 	private tui: unknown = undefined;
@@ -185,9 +168,7 @@ export class AgentWidget {
 			clearTimeout(this.lingerTimeout);
 			this.lingerTimeout = undefined;
 		}
-		if (!this.widgetInterval) {
-			this.widgetInterval = setInterval(() => this.update(), 80);
-		}
+		this.poller.start();
 	}
 
 	private shouldShowFinished(status: string, completedAt: number, isBackground?: boolean): boolean {
@@ -233,26 +214,26 @@ export class AgentWidget {
 			: "";
 		const modeTag = modeLabel ? ` ${theme.fg("muted", `(${modeLabel})`)}` : "";
 
-		let icon: string;
+		let marker: string;
 		let statusText: string;
 		// Markers are width-normalized (padIcon) so wide `⚠` (aborted) aligns with
-		// the 1-cell `✓`/`✗`/`■` siblings when finished rows stack in the widget.
+		// the 1-cell siblings when finished rows stack in the widget.
 		if (a.status === "completed") {
-			icon = theme.fg("success", padIcon("✓"));
+			marker = theme.fg("success", padIcon(COLLAPSED_TOOL_GLYPH.success));
 			statusText = "";
 		} else if (a.status === "steered") {
 			// steered = wrapped up at the soft turn limit but finished fine — it's a
 			// successful completion, so render it exactly like `completed`.
-			icon = theme.fg("success", padIcon("✓"));
+			marker = theme.fg("success", padIcon(COLLAPSED_TOOL_GLYPH.success));
 			statusText = "";
 		} else if (a.status === "stopped") {
-			icon = theme.fg("muted", padIcon("■"));
+			marker = theme.fg("muted", padIcon(icon("status.blocked")));
 			statusText = theme.fg("muted", " stopped");
 		} else if (a.status === "error") {
-			icon = theme.fg("error", padIcon("✗"));
+			marker = theme.fg("error", padIcon(COLLAPSED_TOOL_GLYPH.error));
 			statusText = theme.fg("error", " error");
 		} else {
-			icon = theme.fg("warning", padIcon(COLLAPSED_TOOL_GLYPH.warning));
+			marker = theme.fg("warning", padIcon(COLLAPSED_TOOL_GLYPH.warning));
 			statusText = theme.fg("warning", " aborted");
 		}
 
@@ -273,7 +254,7 @@ export class AgentWidget {
 		parts.push(duration);
 
 		const identity =
-			`${icon} ` +
+			`${marker} ` +
 			[
 				name === "Agent" ? "" : theme.fg("toolTitle", name),
 				theme.fg("accent", a.id),
@@ -438,10 +419,7 @@ export class AgentWidget {
 		// finished-linger window. ensureTimer() re-arms the fast interval when a
 		// new agent starts during the linger window.
 		if (!hasActive && hasFinished) {
-			if (this.widgetInterval) {
-				clearInterval(this.widgetInterval);
-				this.widgetInterval = undefined;
-			}
+			this.poller.stop();
 			if (!this.lingerTimeout) {
 				// Find earliest linger expiry across all finished agents
 				const windows = lingerWindows();
@@ -503,10 +481,7 @@ export class AgentWidget {
 	}
 
 	private clearTimers() {
-		if (this.widgetInterval) {
-			clearInterval(this.widgetInterval);
-			this.widgetInterval = undefined;
-		}
+		this.poller.stop();
 		if (this.lingerTimeout) {
 			clearTimeout(this.lingerTimeout);
 			this.lingerTimeout = undefined;

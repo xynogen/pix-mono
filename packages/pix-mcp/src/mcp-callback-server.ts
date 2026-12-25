@@ -11,6 +11,7 @@ import {
 	type HttpServer as Server,
 	type ServerResponse,
 } from "@xynogen/pix-runtime/net";
+import { escapeHtml } from "./escape-html.ts";
 import {
 	DEFAULT_OAUTH_CALLBACK_PATH,
 	getConfiguredOAuthCallbackPort,
@@ -40,15 +41,6 @@ const HTML_SUCCESS = `<!DOCTYPE html>
   <script>setTimeout(() => window.close(), 2000);</script>
 </body>
 </html>`;
-
-function escapeHtml(value: string): string {
-	return value
-		.replace(/&/g, "&amp;")
-		.replace(/</g, "&lt;")
-		.replace(/>/g, "&gt;")
-		.replace(/"/g, "&quot;")
-		.replace(/'/g, "&#39;");
-}
 
 const HTML_ERROR = (error: string) => `<!DOCTYPE html>
 <html>
@@ -324,10 +316,6 @@ async function ensureCallbackServerLocked(
 	}
 }
 
-export function reserveCallbackServer(oauthState: string): void {
-	reservedAuthStates.add(oauthState);
-}
-
 export function releaseCallbackServer(oauthState: string): void {
 	reservedAuthStates.delete(oauthState);
 }
@@ -391,18 +379,4 @@ export async function stopCallbackServer(): Promise<void> {
 			pending.reject(new Error("OAuth callback server stopped"));
 		}
 	}, 0);
-}
-
-/**
- * Check if the callback server is running.
- */
-export function isCallbackServerRunning(): boolean {
-	return server !== undefined;
-}
-
-/**
- * Get the number of pending authorizations.
- */
-export function getPendingAuthCount(): number {
-	return pendingAuths.size;
 }

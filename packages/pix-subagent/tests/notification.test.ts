@@ -81,7 +81,7 @@ describe("terminal subagent notifications", () => {
 	for (const [status, marker, label] of [
 		["completed", COLLAPSED_TOOL_GLYPH.success, "completed"],
 		["steered", COLLAPSED_TOOL_GLYPH.success, "completed (steered)"],
-		["stopped", "■", "stopped"],
+		["stopped", "⊘", "stopped"],
 		["aborted", COLLAPSED_TOOL_GLYPH.warning, "aborted"],
 		["error", COLLAPSED_TOOL_GLYPH.error, "error"],
 	] as const) {

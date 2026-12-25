@@ -66,6 +66,7 @@ const CATALOG = {
 	clock: { nerd: "\u{F0150}", unicode: `\u25F7${VS}`, ascii: "@" },
 
 	// ── misc ──────────────────────────────────────────────────────────────
+	cursor: { nerd: "\u2192", unicode: "\u2192", ascii: ">" },
 	ok: { nerd: "\u2713", unicode: "\u2713", ascii: "ok" },
 	warn: { nerd: "\u26A0", unicode: "\u26A0", ascii: "!" },
 	error: { nerd: "\u2717", unicode: "\u2717", ascii: "x" },

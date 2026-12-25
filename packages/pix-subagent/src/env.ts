@@ -6,7 +6,6 @@
  * already surface the install hint.
  */
 
-import type { ExtensionAPI } from "@xynogen/pix-runtime/host";
 import { runGit } from "@xynogen/pix-runtime/os";
 import { currentPlatform } from "@xynogen/pix-runtime/platform";
 import type { EnvInfo } from "./types.ts";
@@ -19,7 +18,7 @@ async function git(cwd: string, args: string[]): Promise<string | null> {
 	}
 }
 
-export async function detectEnv(_pi: ExtensionAPI, cwd: string): Promise<EnvInfo> {
+export async function detectEnv(cwd: string): Promise<EnvInfo> {
 	const inside = await git(cwd, ["rev-parse", "--is-inside-work-tree"]);
 	const isGitRepo = inside?.trim() === "true";
 	const branch = isGitRepo

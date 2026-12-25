@@ -1,3 +1,4 @@
+import { createPoller } from "@xynogen/pix-pretty/live-widget";
 import { showTransientMessage } from "@xynogen/pix-pretty/transient-error";
 import { Text, type Theme, type TUI } from "@xynogen/pix-pretty/tui";
 import { getSessionContextUsage } from "@xynogen/pix-pretty/widget-format";
@@ -62,9 +63,13 @@ export function registerBtw(pi: ExtensionAPI): void {
 	let nextId = 1;
 	let latestUi: ExtensionCommandContext["ui"] | undefined;
 	let active = true;
-	let refreshTimer: ReturnType<typeof setInterval> | undefined;
 
 	let frame = 0;
+	// 80ms cadence advances the spinner and refreshes elapsed/linger.
+	const poller = createPoller(() => {
+		frame++;
+		updateUi();
+	}, 80);
 
 	const updateUi = () => {
 		if (!active || !latestUi) return;
@@ -81,8 +86,7 @@ export function registerBtw(pi: ExtensionAPI): void {
 		if (!hasVisibleJobs(allJobs.map(toWidgetJob), now, baseMs)) {
 			latestUi.setStatus(STATUS_KEY, undefined);
 			latestUi.setWidget(WIDGET_KEY, undefined);
-			if (refreshTimer) clearInterval(refreshTimer);
-			refreshTimer = undefined;
+			poller.stop();
 			return;
 		}
 		const runningCount = allJobs.filter((job) => job.status === "running").length;
@@ -107,12 +111,8 @@ export function registerBtw(pi: ExtensionAPI): void {
 			},
 			{ placement: "aboveEditor" },
 		);
-		// 80ms cadence advances the spinner and refreshes elapsed/linger. When only
-		// finished jobs remain, they drop once their linger window closes.
-		refreshTimer ??= setInterval(() => {
-			frame++;
-			updateUi();
-		}, 80);
+		// When only finished jobs remain, they drop once their linger window closes.
+		poller.start();
 	};
 
 	const publish = (job: BtwJob, details: BtwMessageDetails) => {
@@ -266,8 +266,7 @@ export function registerBtw(pi: ExtensionAPI): void {
 		// Set this before clearing timers: already-queued callbacks and late BTW
 		// completions must become no-ops before Pi invalidates this runtime.
 		active = false;
-		if (refreshTimer) clearInterval(refreshTimer);
-		refreshTimer = undefined;
+		poller.stop();
 		latestUi?.setStatus(STATUS_KEY, undefined);
 		latestUi?.setWidget(WIDGET_KEY, undefined);
 		for (const job of jobs.values()) {

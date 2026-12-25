@@ -26,14 +26,13 @@
 
 import { type OverlayResult, type OverlayUI, showOverlay } from "@xynogen/pix-pretty/gate-overlay";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
-import { normalizeLineEndings } from "@xynogen/pix-pretty/text";
+import { gatedCommandOutput, gatedRejectionFields } from "@xynogen/pix-pretty/shell-tool";
 import { getUnattendedMode } from "@xynogen/pix-runtime";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import { editSchema, prepareEditArguments, readText } from "@xynogen/pix-runtime/files";
 import { initHashline } from "@xynogen/pix-runtime/hashline";
 import type { AgentToolUpdateCallback, EventBus, ExtensionAPI } from "@xynogen/pix-runtime/host";
 import { once } from "@xynogen/pix-runtime/once";
-import { truncateOutput } from "@xynogen/pix-runtime/output";
 import { currentPlatform } from "@xynogen/pix-runtime/platform";
 import { privilegedFileView } from "@xynogen/pix-runtime/privileged-files";
 import { runToolExecution } from "@xynogen/pix-runtime/tool-execution";
@@ -41,8 +40,6 @@ import { Type } from "typebox";
 import {
 	detectAuthFailure,
 	hasValidTicket,
-	MAX_OUTPUT_BYTES,
-	MAX_OUTPUT_LINES,
 	runWithSudo,
 	type SudoResult,
 	validateSudoPassword,
@@ -51,7 +48,6 @@ import { renderSudoCall, renderSudoResult } from "./render.ts";
 import {
 	cancelResult,
 	makeDetails,
-	outputLineCount,
 	type SudoDetailFields,
 	type SudoResultDetails,
 	updatePresentation,
@@ -186,42 +182,26 @@ function commandResult(params: SudoParams, result: SudoResult): SudoToolResult {
 			params,
 			`sudo authentication failed — sudo rejected the credentials when running the command.\n${result.stderr}`,
 			{
-				outcome: "error",
-				exitCode: result.code,
-				lineCount: outputLineCount(result.stderr),
+				...gatedRejectionFields(result.code, result.stderr),
 				truncated: false,
 				errorKind: "authentication",
-				_render: normalizeLineEndings(result.stderr),
 			},
 		);
 	}
-	const combined = [
+	const labelled = [
 		result.stdout && `[stdout]\n${result.stdout}`,
 		result.stderr && `[stderr]\n${result.stderr}`,
 	]
 		.filter(Boolean)
 		.join("\n");
-	const { text: truncatedText, truncated } = truncateOutput(combined || "(no output)");
-	const suffix = truncated
-		? `\n\n[Output truncated to ${MAX_OUTPUT_LINES} lines / ${MAX_OUTPUT_BYTES / 1024}KB]`
-		: "";
-	const rendered = normalizeLineEndings(
-		[result.stdout, result.stderr].filter(Boolean).join("\n") || "(no output)",
-	)
-		.replace(/\n{3,}/g, "\n\n")
-		.replace(/^\n+|\n+$/g, "");
+	const output = gatedCommandOutput(result, `Exit code: ${result.code}`, labelled);
 	return {
-		content: [{ type: "text", text: `Exit code: ${result.code}\n\n${truncatedText}${suffix}` }],
+		content: output.content,
 		details: makeDetails(displayCommand(params), params.reason, {
-			outcome: result.code === 0 ? "success" : "error",
-			exitCode: result.code,
-			lineCount: outputLineCount(rendered),
-			truncated,
-			...(result.code === 0 ? {} : { errorKind: "exit-code" as const }),
-			_render: rendered,
+			...output.fields,
 			...(result.view ? { view: result.view } : {}),
 		}),
-		isError: result.code !== 0,
+		isError: output.isError,
 	};
 }
 

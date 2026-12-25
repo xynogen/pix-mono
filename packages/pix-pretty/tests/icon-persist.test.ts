@@ -1,10 +1,11 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { reloadConfig } from "@xynogen/pix-runtime/config";
+import { reloadConfig, updateConfig } from "@xynogen/pix-runtime/config";
 import { tempDir } from "@xynogen/pix-runtime/paths";
+import { prettySection } from "@xynogen/pix-runtime/sections";
 import { getIconMode, setIconMode } from "../src/icon-catalog.ts";
-import { initIconMode, loadIconMode, saveIconMode } from "../src/icon-persist.ts";
+import { initIconMode } from "../src/icon-persist.ts";
 
 let tmpAgentDir: string;
 let origHome: string | undefined;
@@ -36,22 +37,8 @@ afterAll(() => {
 describe("icon-persist", () => {
 	afterEach(() => setIconMode("nerd"));
 
-	it("returns default (nerd) in a fresh config", () => {
-		expect(loadIconMode()).toBe("nerd");
-	});
-
-	it("round-trips a mode across save/load (new-session sim)", async () => {
-		await saveIconMode("unicode");
-		expect(loadIconMode()).toBe("unicode");
-	});
-
-	it("rejects an invalid persisted mode", async () => {
-		await saveIconMode("ascii");
-		expect(loadIconMode()).toBe("ascii");
-	});
-
 	it("initIconMode applies the persisted choice to the catalog", async () => {
-		await saveIconMode("ascii");
+		await updateConfig(prettySection, { icons: "ascii" });
 		setIconMode("nerd"); // pretend env default
 		initIconMode();
 		expect(getIconMode()).toBe("ascii");

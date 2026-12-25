@@ -12,6 +12,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { writeFileAtomicSync } from "../atomic-write.ts";
+import { getErrorMessage } from "../errors.ts";
 import { agentDir, expandHome } from "../paths.ts";
 import { BINARY_NAMES } from "./catalog.ts";
 
@@ -53,7 +54,7 @@ export function readBinaryStore(env: NodeJS.ProcessEnv = process.env): BinarySto
 	try {
 		return { path, choices: parseChoices(JSON.parse(text)) };
 	} catch (err) {
-		return { path, choices: {}, error: err instanceof Error ? err.message : String(err) };
+		return { path, choices: {}, error: getErrorMessage(err) };
 	}
 }
 

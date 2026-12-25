@@ -126,7 +126,11 @@ interface SpawnOptions {
 	onWarning?: (message: string) => void;
 }
 
-/** Default number of finished (terminal) records kept per session. */
+/**
+ * Ring-buffer cap: at most this many terminal (completed/steered/aborted/
+ * stopped/error) records are kept per session; older ones are evicted and their
+ * sessions disposed. Running/queued agents never count and are never evicted.
+ */
 export const DEFAULT_MAX_RETAINED = 4;
 
 export class AgentManager {
@@ -139,14 +143,7 @@ export class AgentManager {
 	private onComplete?: OnAgentComplete;
 	private onStart?: OnAgentStart;
 	private onCompact?: OnAgentCompact;
-	private maxConcurrent: number;
-	/**
-	 * Ring-buffer cap: at most this many terminal (completed/steered/aborted/
-	 * stopped/error) records are retained. When a new agent finishes and the count
-	 * exceeds the cap, the oldest terminal record is evicted (its session disposed).
-	 * Running/queued agents never count toward the cap and are never evicted.
-	 */
-	private maxRetained = DEFAULT_MAX_RETAINED;
+	private readonly maxConcurrent: number;
 	/** Queue of background agents waiting to start. */
 	private queue: { id: string; args: SpawnArgs }[] = [];
 	/** Number of currently running background agents. */
@@ -162,27 +159,6 @@ export class AgentManager {
 		this.onStart = onStart;
 		this.onCompact = onCompact;
 		this.maxConcurrent = maxConcurrent;
-	}
-
-	/** Update the max concurrent background agents limit. */
-	setMaxConcurrent(n: number) {
-		this.maxConcurrent = Math.max(1, n);
-		// Start queued agents if the new limit allows
-		this.drainQueue();
-	}
-
-	getMaxConcurrent(): number {
-		return this.maxConcurrent;
-	}
-
-	/** Set the finished-record ring-buffer cap (minimum 1). */
-	setMaxRetained(n: number) {
-		this.maxRetained = Math.max(1, Math.floor(n));
-		this.evictOldTerminal();
-	}
-
-	getMaxRetained(): number {
-		return this.maxRetained;
 	}
 
 	/**
@@ -568,12 +544,12 @@ export class AgentManager {
 	}
 
 	/**
-	 * Ring-buffer trim: keep only the newest `maxRetained` terminal records,
+	 * Ring-buffer trim: keep only the newest `DEFAULT_MAX_RETAINED` terminal records,
 	 * evicting the oldest first. Running/queued agents are untouched.
 	 */
 	private evictOldTerminal(): void {
 		const terminal = [...this.agents.values()].filter(isTerminal);
-		const excess = terminal.length - this.maxRetained;
+		const excess = terminal.length - DEFAULT_MAX_RETAINED;
 		if (excess <= 0) return;
 		terminal.sort((a, b) => (this.finishOrder.get(a.id) ?? 0) - (this.finishOrder.get(b.id) ?? 0));
 		for (const record of terminal.slice(0, excess)) this.removeRecord(record.id, record);

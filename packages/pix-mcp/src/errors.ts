@@ -86,22 +86,6 @@ export class ResourceParseError extends McpUiError {
 }
 
 /**
- * Error connecting to the AppBridge.
- */
-export class BridgeConnectionError extends McpUiError {
-	constructor(reason: string, options?: { session?: string; cause?: Error }) {
-		super(`AppBridge connection failed: ${reason}`, {
-			code: "BRIDGE_CONNECTION_ERROR",
-			context: { session: options?.session },
-			recoveryHint:
-				"Check browser console for detailed errors. The iframe may have failed to load.",
-			cause: options?.cause,
-		});
-		this.name = "BridgeConnectionError";
-	}
-}
-
-/**
  * Error related to user consent for tool calls.
  */
 export class ConsentError extends McpUiError {
@@ -125,21 +109,6 @@ export class ConsentError extends McpUiError {
 }
 
 /**
- * Error with UI server session management.
- */
-export class SessionError extends McpUiError {
-	constructor(reason: string, options?: { session?: string; cause?: Error }) {
-		super(`Session error: ${reason}`, {
-			code: "SESSION_ERROR",
-			context: { session: options?.session },
-			recoveryHint: "The session may have expired or been closed. Try opening the UI again.",
-			cause: options?.cause,
-		});
-		this.name = "SessionError";
-	}
-}
-
-/**
  * Error starting or operating the UI server.
  */
 export class ServerError extends McpUiError {
@@ -151,21 +120,6 @@ export class ServerError extends McpUiError {
 			cause: options?.cause,
 		});
 		this.name = "ServerError";
-	}
-}
-
-/**
- * Error communicating with the MCP server.
- */
-export class McpServerError extends McpUiError {
-	constructor(server: string, reason: string, options?: { tool?: string; cause?: Error }) {
-		super(`MCP server "${server}" error: ${reason}`, {
-			code: "MCP_SERVER_ERROR",
-			context: { server, tool: options?.tool },
-			recoveryHint: "Check that the MCP server is running and responsive.",
-			cause: options?.cause,
-		});
-		this.name = "McpServerError";
 	}
 }
 
@@ -191,11 +145,4 @@ export function wrapError(error: unknown, context?: McpUiErrorContext): McpUiErr
 		context,
 		cause,
 	});
-}
-
-/**
- * Check if an error is a specific MCP UI error type.
- */
-export function isErrorCode(error: unknown, code: string): boolean {
-	return error instanceof McpUiError && error.code === code;
 }

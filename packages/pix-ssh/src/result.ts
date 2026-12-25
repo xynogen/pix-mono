@@ -2,7 +2,6 @@
 
 import type { OverlayResult } from "@xynogen/pix-pretty/gate-overlay";
 import { gatedCancellation } from "@xynogen/pix-pretty/shell-tool";
-import { normalizeLineEndings } from "@xynogen/pix-pretty/text";
 import type { FileView } from "@xynogen/pix-runtime/files";
 import type { AgentToolUpdateCallback } from "@xynogen/pix-runtime/host";
 
@@ -66,11 +65,6 @@ export function makeDetails(
 		...(reason?.trim() ? { reason: reason.trim() } : {}),
 		...fields,
 	};
-}
-
-export function outputLineCount(output: string): number {
-	const normalized = normalizeLineEndings(output).replace(/^\n+|\n+$/g, "");
-	return normalized ? normalized.split("\n").length : 0;
 }
 
 export function updatePresentation(

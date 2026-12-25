@@ -25,7 +25,7 @@ const RESULT_FRAME = Symbol("pix.resultFrame");
 type FramedResultComponent = ResultComponent & {
 	[RESULT_FRAME]: {
 		component: FramableComponent;
-		update(theme: ResultFrameTheme, isError: boolean, section: boolean): void;
+		update(theme: ResultFrameTheme, isError: boolean): void;
 	};
 };
 
@@ -304,46 +304,34 @@ export function frameToolResult(
 	theme: ResultFrameTheme,
 	isError: boolean,
 ): ResultComponent {
-	return decorateToolResult(component, theme, isError, false);
-}
-
-/** Decorate explicit expanded/detail sections with solid top and bottom rules. */
-export function frameToolSection(
-	component: FramableComponent,
-	theme: ResultFrameTheme,
-	isError: boolean,
-): ResultComponent {
-	return decorateToolResult(component, theme, isError, true);
+	return decorateToolResult(component, theme, isError);
 }
 
 function decorateToolResult(
 	component: FramableComponent,
 	theme: ResultFrameTheme,
 	isError: boolean,
-	section: boolean,
 ): ResultComponent & Partial<TextComponentLike> {
 	const existing = component as Partial<FramedResultComponent>;
 	if (existing[RESULT_FRAME]) {
-		existing[RESULT_FRAME].update(theme, isError, section);
+		existing[RESULT_FRAME].update(theme, isError);
 		return component as ResultComponent;
 	}
 	let frameTheme = theme;
 	let failed = isError;
-	let solid = section;
 	const framed: FramedResultComponent & Partial<TextComponentLike> = {
 		[RESULT_FRAME]: {
 			component,
-			update(nextTheme, nextError, nextSection) {
+			update(nextTheme, nextError) {
 				frameTheme = nextTheme;
 				failed = nextError;
-				solid = nextSection;
 			},
 		},
 		wantsKeyRelease: component.wantsKeyRelease,
 		render(width) {
 			const paint = fadeRulePaint(frameTheme, failed ? "error" : "success");
 			const lines = component.render?.(width) ?? [];
-			return solid ? sectionFrame(lines, [], width, paint) : ruleFrame(lines, [], width, paint);
+			return ruleFrame(lines, [], width, paint);
 		},
 		invalidate() {
 			component.invalidate?.();
@@ -410,15 +398,4 @@ export function outputBodyRows(
 	return partial
 		? [...body, ...footer]
 		: ruleFrame(body, footer, terminalWidth(), fadeRulePaint(theme, status));
-}
-
-/** Explicit solid top/bottom frame for sections that need stronger separation. */
-export function sectionFrame(
-	bodyLines: readonly string[],
-	footerLines: readonly string[] = [],
-	width?: number,
-	paint?: RulePaint,
-): string[] {
-	const r = rule(width ?? terminalWidth(), paint);
-	return [r, ...bodyLines, r, ...footerLines];
 }

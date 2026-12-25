@@ -4,6 +4,7 @@
 
 import { formatCost, lookupBenchmark, lookupModelsDev } from "@xynogen/pix-data";
 import type { Api, Model } from "@xynogen/pix-data/ai";
+import { fmtCtx } from "@xynogen/pix-pretty/context-window";
 import { dotJoin } from "@xynogen/pix-pretty/render-row";
 
 export interface ModelEntry {
@@ -106,14 +107,10 @@ const SCORE_FRONTIER = 88; // ~top 12% coder
 const SCORE_STRONG = 75; // ~top 25% coder
 const CHEAP_OUTPUT_PRICE = 3; // $/M output tokens — below this counts as cheap
 
-/** Context window → compact "200k" / "1M". */
-function fmtCtx(n: number | undefined): string {
-	if (!n || n < 1_000) return n ? `${n}` : "";
-	if (n >= 1_000_000) {
-		const m = n / 1_000_000;
-		return `${Number.isInteger(m) ? m : m.toFixed(1).replace(/\.0$/, "")}M ctx`;
-	}
-	return `${Math.round(n / 1_000)}k ctx`;
+/** "200k ctx"; a window under 1000 stays a bare number, a missing one is empty. */
+function ctxSegment(n: number | undefined): string {
+	if (!n) return "";
+	return n < 1_000 ? fmtCtx(n) : `${fmtCtx(n)} ctx`;
 }
 
 /** Coarse decision tier from score + output price. */
@@ -133,7 +130,7 @@ function annotate(m: ModelEntry): { line: string; score: number } {
 	const out = bench?.outputPrice ?? dev?.cost?.output;
 	const segs = dotJoin([
 		typeof score === "number" && `⚡${score}`,
-		fmtCtx(dev?.limit?.context),
+		ctxSegment(dev?.limit?.context),
 		formatCost(bench?.inputPrice ?? dev?.cost?.input, out),
 		tier(score, out),
 	]);

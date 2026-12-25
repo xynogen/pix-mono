@@ -11,6 +11,7 @@
 import { type JsonObject, validateToolArguments } from "@earendil-works/pi-ai";
 import type { ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { type TSchema, Type } from "typebox";
+import { getErrorMessage } from "./errors.ts";
 
 // Each action keeps its own params/details types, so the merged tool is untyped. ToolDefinition
 // is invariant in its params (execute takes them, renderers return them), so no non-any type accepts
@@ -73,7 +74,7 @@ function actionArgs(name: string, action: string, spec: ActionSpec, params: Json
 			{ type: "toolCall", id: "", name: label, arguments: rest },
 		) as JsonObject;
 	} catch (error) {
-		const message = error instanceof Error ? error.message : String(error);
+		const message = getErrorMessage(error);
 		throw new Error(message.split("\n\nReceived arguments:")[0]);
 	}
 }

@@ -9,7 +9,6 @@ import {
 	MIN_PERMISSION_MODAL_HEIGHT,
 	type ModalFrameResult,
 	ModalPager,
-	modalBodyCapacity,
 	modalHeight,
 	modalWidth,
 } from "../src/modal-frame.ts";
@@ -233,11 +232,6 @@ test("ModalPager arrow paging works under Kitty protocol", () => {
 	} finally {
 		setKittyProtocolActive(false);
 	}
-});
-
-test("modalBodyCapacity subtracts borders and pinned rows", () => {
-	expect(modalBodyCapacity(16, 6)).toBe(8);
-	expect(modalBodyCapacity(10, 20)).toBe(0);
 });
 
 test("ensureVisibleOffset keeps a selected rendered-row range in view", () => {

@@ -1,7 +1,10 @@
 /** Pure /model picker logic: formatting, sorting, search. */
 
 import { formatCost } from "@xynogen/pix-data";
+import { fmtCtx } from "@xynogen/pix-pretty/context-window";
 import { fuzzyFilter } from "@xynogen/pix-pretty/tui";
+
+export { fmtCtx };
 
 export function resolveContextWindow(
 	model: { contextWindow?: number | null },
@@ -15,15 +18,6 @@ export function resolveContextWindow(
 		return model.contextWindow;
 	if (typeof fallback === "number" && Number.isFinite(fallback) && fallback > 0) return fallback;
 	return 0;
-}
-
-export function fmtCtx(n: number): string {
-	if (!n || n < 1_000) return `${n}`;
-	if (n >= 1_000_000) {
-		const m = n / 1_000_000;
-		return `${Number.isInteger(m) ? m.toFixed(0) : m.toFixed(1).replace(/\.0$/, "")}M`;
-	}
-	return `${Math.round(n / 1_000)}k`;
 }
 
 /** Table cell: pix-data formatCost, or an em dash when the price is unknown. */

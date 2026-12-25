@@ -7,12 +7,7 @@ import {
 	makeToolContext,
 } from "@xynogen/pix-pretty/test-utils";
 import type { ToolResultLike } from "@xynogen/pix-pretty/types";
-import {
-	collapseProgressFrames,
-	formatBashDuration,
-	registerBashTool,
-	summarizeBashCommand,
-} from "../src/bash";
+import { collapseProgressFrames, registerBashTool, summarizeBashCommand } from "../src/bash";
 
 const okFactory = () => ({
 	execute: async () => ({ content: [{ type: "text" as const, text: "ok" }], details: undefined }),
@@ -26,12 +21,6 @@ describe("bash summaries", () => {
 		expect(summarizeBashCommand("set -e\nTAG=release-1\ngit tag $TAG\ngit push origin $TAG")).toBe(
 			"shell script · 3 lines",
 		);
-	});
-
-	it("formats short durations compactly", () => {
-		expect(formatBashDuration(420)).toBe("420ms");
-		expect(formatBashDuration(2_450)).toBe("2.5s");
-		expect(formatBashDuration(12_400)).toBe("12s");
 	});
 });
 

@@ -318,11 +318,6 @@ function normalize(id: string): string {
 		.replace(/-\d{8}$/, ""); // trailing -YYYYMMDD
 }
 
-function stripPrefix(id: string): string {
-	const i = id.lastIndexOf("/");
-	return i >= 0 ? id.slice(i + 1) : id;
-}
-
 /** Slug = model id without its maker/provider prefix. */
 function slugOf(id: string): string {
 	return id.includes("/") ? id.slice(id.lastIndexOf("/") + 1) : id;
@@ -345,7 +340,7 @@ function variantsOf(id: string): string[] {
  * and maker prefixes (e.g. `tencent/hy3-preview:nitro` → `hy3-preview`).
  */
 function findInIndex<T>(id: string, index: Map<string, T>): T | undefined {
-	const stripped = stripPrefix(id);
+	const stripped = slugOf(id);
 	const direct = index.get(stripped);
 	if (direct) return direct;
 	const norm = normalize(stripped);

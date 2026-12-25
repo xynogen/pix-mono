@@ -1,6 +1,5 @@
 /** sudo_run tool card: call header and result body. */
 
-import { resolveBaseBackground } from "@xynogen/pix-pretty/ansi";
 import { commandPreview } from "@xynogen/pix-pretty/command-preview";
 import { bodyText, frameToolResult, reuseText } from "@xynogen/pix-pretty/frame";
 import {
@@ -32,7 +31,6 @@ export function renderSudoCall(
 	theme: ThemeLike,
 	renderCtx: RenderContextLike,
 ) {
-	resolveBaseBackground(theme);
 	const text = reuseText(renderCtx.lastComponent);
 	if (
 		hideCollapsedToolCall(renderCtx.state as CollapseState, renderCtx.expanded, (value) =>
@@ -64,7 +62,6 @@ export function renderSudoResult(
 	theme: ThemeLike,
 	renderCtx: RenderContextLike,
 ) {
-	resolveBaseBackground(theme);
 	const details = result.details as SudoResultDetails | undefined;
 	const isPartial = (opt as { isPartial?: boolean } | undefined)?.isPartial === true;
 

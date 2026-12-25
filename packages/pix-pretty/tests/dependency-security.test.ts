@@ -27,6 +27,6 @@ describe("dependency security floors", () => {
 
 	it("pins protobufjs above GHSA-j3f2-48v5-ccww", () => {
 		const manifest = readManifest(join(repoRoot, "package.json"));
-		expect(manifest.overrides?.protobufjs).toBe("7.6.5");
+		expect(manifest.overrides?.protobufjs).toBe("7.6.6");
 	});
 });

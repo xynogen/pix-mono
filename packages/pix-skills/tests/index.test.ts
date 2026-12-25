@@ -11,7 +11,6 @@ import registerSkills, {
 	extractDescription,
 	extractName,
 	findCommandDirectives,
-	formatCollapsedSkillResult,
 	formatExpandedSkillResult,
 	formatRemoteSkillSearch,
 	formatRemoteSkillSearchSummary,
@@ -183,38 +182,6 @@ describe("formatSkillCallLabel", () => {
 				output: ".pi/tools/render.ts",
 			}),
 		).toBe("copy · docx/scripts/render.ts → .pi/tools/render.ts");
-	});
-});
-
-describe("formatCollapsedSkillResult", () => {
-	it("summarizes each successful result distinctly", () => {
-		expect(formatCollapsedSkillResult({ mode: "list", count: 28 })).toBe("28 skills");
-		expect(
-			formatCollapsedSkillResult({ mode: "search", query: "design", count: 10, results: [] }),
-		).toBe("10 matches for “design”");
-		expect(formatCollapsedSkillResult({ mode: "description", name: "test" })).toBe(
-			"test · description",
-		);
-		expect(formatCollapsedSkillResult({ mode: "instructions", name: "test", lines: 42 })).toBe(
-			"test · 42 instruction lines",
-		);
-		expect(
-			formatCollapsedSkillResult({
-				mode: "reference",
-				name: "docx",
-				resource: "references/guide.md",
-				bytes: 120,
-			}),
-		).toBe("docx · reference · 120 B");
-		expect(
-			formatCollapsedSkillResult({
-				mode: "copy",
-				name: "docx",
-				resource: "scripts/render.ts",
-				output: ".pi/tools/render.ts",
-				bytes: 2048,
-			}),
-		).toBe("copied · .pi/tools/render.ts · 2.0 KiB");
 	});
 });
 

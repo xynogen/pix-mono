@@ -1,3 +1,5 @@
+import { type Provider, providerRegistry } from "./registry.ts";
+
 export type FetchFormat = "markdown" | "text" | "html";
 
 export interface FetchRequest {
@@ -13,44 +15,16 @@ export interface FetchResponse {
 	content: string;
 }
 
-export interface FetchProvider {
-	id: string;
+export interface FetchProvider extends Provider {
 	fetch: (request: FetchRequest) => Promise<FetchResponse>;
-	isConfigured?: () => boolean;
-	/** Env var names this provider reads, shown in the /web settings view. */
-	env?: string[];
 }
 
-const REGISTRY = Symbol.for("@xynogen/pix-web/providers");
+export const fetchProviders = providerRegistry<FetchProvider>(
+	"fetch",
+	Symbol.for("@xynogen/pix-web/providers"),
+);
 
-function providers(): Map<string, FetchProvider> {
-	const root = globalThis as typeof globalThis & { [REGISTRY]?: Map<string, FetchProvider> };
-	if (!root[REGISTRY]) root[REGISTRY] = new Map();
-	return root[REGISTRY];
-}
-
-export function registerFetchProvider(provider: FetchProvider): void {
-	if (!provider.id.trim()) throw new Error("A fetch provider needs an id");
-	providers().set(provider.id, provider);
-}
-
-export function getFetchProvider(id: string): FetchProvider | undefined {
-	return providers().get(id);
-}
-
-export function listFetchProviders(): FetchProvider[] {
-	return [...providers().values()].filter((provider) => provider.isConfigured?.() ?? true);
-}
-
-/** Every provider with its configured state and env var names — for the settings picker. */
-export function listAllFetchProviders(): Array<{
-	id: string;
-	configured: boolean;
-	env: string[];
-}> {
-	return [...providers().values()].map((provider) => ({
-		id: provider.id,
-		configured: provider.isConfigured?.() ?? true,
-		env: provider.env ?? [],
-	}));
-}
+export const registerFetchProvider = fetchProviders.register;
+export const getFetchProvider = fetchProviders.get;
+export const listFetchProviders = fetchProviders.list;
+export const listAllFetchProviders = fetchProviders.listAll;

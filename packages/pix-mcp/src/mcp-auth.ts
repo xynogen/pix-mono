@@ -172,17 +172,34 @@ export function removeAuthEntry(serverName: string): void {
 }
 
 /**
- * Update tokens for a server.
+ * Merge `patch` into a server's entry. A new `serverUrl` first drops everything
+ * bound to the old URL.
  */
-export function updateTokens(serverName: string, tokens: StoredTokens, serverUrl?: string): void {
+function updateAuth(serverName: string, patch: AuthEntry, serverUrl?: string): void {
 	const entry = getAuthEntry(serverName) ?? {};
 	if (serverUrl && entry.serverUrl !== serverUrl) {
+		delete entry.tokens;
 		delete entry.clientInfo;
 		delete entry.codeVerifier;
 		delete entry.oauthState;
 	}
-	entry.tokens = tokens;
-	saveAuthEntry(serverName, entry, serverUrl);
+	saveAuthEntry(serverName, Object.assign(entry, patch), serverUrl);
+}
+
+/** Delete one field from an existing entry; no entry is created. */
+function clearAuthField(serverName: string, field: keyof AuthEntry): void {
+	const entry = getAuthEntry(serverName);
+	if (entry) {
+		delete entry[field];
+		saveAuthEntry(serverName, entry);
+	}
+}
+
+/**
+ * Update tokens for a server.
+ */
+export function updateTokens(serverName: string, tokens: StoredTokens, serverUrl?: string): void {
+	updateAuth(serverName, { tokens }, serverUrl);
 }
 
 /**
@@ -193,14 +210,7 @@ export function updateClientInfo(
 	clientInfo: StoredClientInfo,
 	serverUrl?: string,
 ): void {
-	const entry = getAuthEntry(serverName) ?? {};
-	if (serverUrl && entry.serverUrl !== serverUrl) {
-		delete entry.tokens;
-		delete entry.codeVerifier;
-		delete entry.oauthState;
-	}
-	entry.clientInfo = clientInfo;
-	saveAuthEntry(serverName, entry, serverUrl);
+	updateAuth(serverName, { clientInfo }, serverUrl);
 }
 
 /**
@@ -211,39 +221,21 @@ export function updateCodeVerifier(
 	codeVerifier: string,
 	serverUrl?: string,
 ): void {
-	const entry = getAuthEntry(serverName) ?? {};
-	if (serverUrl && entry.serverUrl !== serverUrl) {
-		delete entry.tokens;
-		delete entry.clientInfo;
-		delete entry.oauthState;
-	}
-	entry.codeVerifier = codeVerifier;
-	saveAuthEntry(serverName, entry, serverUrl);
+	updateAuth(serverName, { codeVerifier }, serverUrl);
 }
 
 /**
  * Clear code verifier for a server.
  */
 export function clearCodeVerifier(serverName: string): void {
-	const entry = getAuthEntry(serverName);
-	if (entry) {
-		delete entry.codeVerifier;
-		saveAuthEntry(serverName, entry);
-	}
+	clearAuthField(serverName, "codeVerifier");
 }
 
 /**
  * Update OAuth state for a server.
  */
 export function updateOAuthState(serverName: string, state: string, serverUrl?: string): void {
-	const entry = getAuthEntry(serverName) ?? {};
-	if (serverUrl && entry.serverUrl !== serverUrl) {
-		delete entry.tokens;
-		delete entry.clientInfo;
-		delete entry.codeVerifier;
-	}
-	entry.oauthState = state;
-	saveAuthEntry(serverName, entry, serverUrl);
+	updateAuth(serverName, { oauthState: state }, serverUrl);
 }
 
 /**
@@ -258,30 +250,7 @@ export function getOAuthState(serverName: string): string | undefined {
  * Clear OAuth state for a server.
  */
 export function clearOAuthState(serverName: string): void {
-	const entry = getAuthEntry(serverName);
-	if (entry) {
-		delete entry.oauthState;
-		saveAuthEntry(serverName, entry);
-	}
-}
-
-/**
- * Check if stored tokens are expired.
- * Returns null if no tokens exist, false if no expiry or not expired, true if expired.
- */
-export function isTokenExpired(serverName: string): boolean | null {
-	const entry = getAuthEntry(serverName);
-	if (!entry?.tokens) return null;
-	if (!entry.tokens.expiresAt) return false;
-	return entry.tokens.expiresAt < Date.now() / 1000;
-}
-
-/**
- * Check if a server has stored tokens.
- */
-export function hasStoredTokens(serverName: string): boolean {
-	const entry = getAuthEntry(serverName);
-	return !!entry?.tokens;
+	clearAuthField(serverName, "oauthState");
 }
 
 /**
@@ -295,20 +264,12 @@ export function clearAllCredentials(serverName: string): void {
  * Clear only client info for a server.
  */
 export function clearClientInfo(serverName: string): void {
-	const entry = getAuthEntry(serverName);
-	if (entry) {
-		delete entry.clientInfo;
-		saveAuthEntry(serverName, entry);
-	}
+	clearAuthField(serverName, "clientInfo");
 }
 
 /**
  * Clear only tokens for a server.
  */
 export function clearTokens(serverName: string): void {
-	const entry = getAuthEntry(serverName);
-	if (entry) {
-		delete entry.tokens;
-		saveAuthEntry(serverName, entry);
-	}
+	clearAuthField(serverName, "tokens");
 }

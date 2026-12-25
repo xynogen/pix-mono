@@ -175,7 +175,7 @@ describe("settings overview modal", () => {
 		for (const char of "indo") h.press(char);
 		// Only "id" and the custom item match "indo". The cursor is on "id".
 		const frame = h.frame().replace(/<\/?[a-z]+>|[│╭╮╰╯─]/g, "");
-		expect(frame).toMatch(/filter: indo█\s+▸ id\s+Indonesian\s+type a value…/);
+		expect(frame).toMatch(/filter: indo█\s+→ id\s+Indonesian\s+type a value…/);
 		h.press("\r");
 		await Bun.sleep(0);
 		expect(language).toBe("id");
@@ -374,7 +374,7 @@ describe("settings overview rows", () => {
 			{ choices: [{ value: "x".repeat(100) }], cursor: 0, query: "" },
 		);
 		expect(lines.at(-1)).toMatch(
-			/^ {7}<accent>▸<\/accent> <accent>x{20,35}(\x1b\[0m)?…(\x1b\[0m)?<\/accent>$/,
+			/^ {7}<accent>→<\/accent> <accent>x{20,35}(\x1b\[0m)?…(\x1b\[0m)?<\/accent>$/,
 		);
 	});
 
@@ -398,7 +398,7 @@ describe("provider picker rows", () => {
 		expect(lines).toEqual([
 			"    <muted>\u25CB</muted> <accent>auto</accent> <muted>choice</muted>",
 			expect.stringMatching(
-				/^<accent>▶<\/accent> <muted>▸<\/muted> <accent>●<\/accent> <accent>openai<\/accent> <success>connected<\/success><muted> · default<\/muted>$/,
+				/^<accent>→<\/accent> <muted>▸<\/muted> <accent>●<\/accent> <accent>openai<\/accent> <success>connected<\/success><muted> · default<\/muted>$/,
 			),
 			expect.stringMatching(/<accent>deepgram<\/accent> <warning>1 variable not set<\/warning>$/),
 			expect.stringMatching(/<accent>local<\/accent> <success>no API key needed<\/success>$/),

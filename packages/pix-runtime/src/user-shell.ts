@@ -10,6 +10,7 @@
 
 import { homeDir } from "./paths.ts";
 import { currentPlatform, type HostPlatform } from "./platform.ts";
+import { shellQuote } from "./shell-quote.ts";
 
 export type UserShell =
 	| { kind: "powershell"; wrap(command: string): string }
@@ -22,13 +23,7 @@ export interface UserShellOptions {
 }
 
 /** Guarded: `$PSStyle` exists only in PowerShell 7.2+. Strips ANSI color from output. */
-// ponytail: duplicated from pix-powershell (Package Independence). One line, keep both in sync.
 export const PLAIN_TEXT_PREAMBLE = "if ($PSStyle) { $PSStyle.OutputRendering = 'PlainText' }\n";
-
-/** Single-quote a string for POSIX shell embedding. */
-function quote(s: string): string {
-	return `'${s.replace(/'/g, "'\\''")}'`;
-}
 
 export function userShell(opts: UserShellOptions = {}): UserShell | undefined {
 	const host = opts.host ?? currentPlatform();
@@ -42,10 +37,10 @@ export function userShell(opts: UserShellOptions = {}): UserShell | undefined {
 	if (name === "bash") return undefined;
 	if (name !== "zsh") return { kind: "posix", shellPath: shell, wrap: (command) => command };
 	// ponytail: only zsh gets rc wrapping. fish/nu run with shellPath alone. Add their rc logic on request.
-	const rc = quote(`${opts.home ?? homeDir()}/.zshrc`);
+	const rc = shellQuote(`${opts.home ?? homeDir()}/.zshrc`);
 	return {
 		kind: "posix",
 		shellPath: shell,
-		wrap: (command) => `. ${rc} 2>/dev/null; eval ${quote(command)}`,
+		wrap: (command) => `. ${rc} 2>/dev/null; eval ${shellQuote(command)}`,
 	};
 }

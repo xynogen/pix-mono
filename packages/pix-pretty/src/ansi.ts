@@ -1,6 +1,6 @@
 import { reopenAfterResets } from "@xynogen/pix-runtime/ansi";
 
-export let RST = "\x1b[0m";
+export const RST = "\x1b[0m";
 export const BOLD = "\x1b[1m";
 export const BOLD_OFF = "\x1b[22m";
 
@@ -14,15 +14,7 @@ export const FG_BLUE = "\x1b[38;2;100;140;220m";
 const FG_MUTED = "\x1b[38;2;139;148;158m";
 
 const BG_DEFAULT = "\x1b[49m";
-export let BG_BASE = BG_DEFAULT;
-export let BG_ERROR = BG_DEFAULT;
-
-/** Tool and diff renderers always preserve the terminal background. */
-export function resolveBaseBackground(_theme: unknown): void {
-	BG_BASE = BG_DEFAULT;
-	BG_ERROR = BG_DEFAULT;
-	RST = "\x1b[0m";
-}
+export const BG_BASE = BG_DEFAULT;
 
 export const ANSI_CAPTURE_RE = /\x1b\[([0-9;]*)m/g;
 

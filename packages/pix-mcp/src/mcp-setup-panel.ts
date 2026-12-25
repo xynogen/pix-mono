@@ -12,48 +12,15 @@ import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import { projectRel } from "@xynogen/pix-runtime/paths";
 import type { ConfigWritePreview, McpDiscoverySummary } from "./config.ts";
 import type { McpOnboardingState } from "./onboarding-state.ts";
-import { createPanelKeys, type PanelKeybindings, type PanelKeys } from "./panel-keys.ts";
+import { createPanelKeys, type PanelKeybindings, type PanelKeys, pagerKeys } from "./panel-keys.ts";
+import {
+	createPanelTheme,
+	FALLBACK_POPUP_THEME,
+	fg,
+	type McpPopupTheme,
+	type PanelTheme,
+} from "./panel-theme.ts";
 import type { ImportKind } from "./types.ts";
-
-export interface McpSetupPopupTheme {
-	fg(color: string, text: string): string;
-	bg(color: string, text: string): string;
-	bold?(text: string): string;
-}
-
-interface SetupTheme {
-	border: (text: string) => string;
-	title: (text: string) => string;
-	selected: (text: string) => string;
-	hint: (text: string) => string;
-	success: (text: string) => string;
-	warning: (text: string) => string;
-	muted: (text: string) => string;
-}
-
-// Only direct callers (tests) land here: ctx.ui.custom always passes the host theme.
-// Plain text, so no palette of our own drifts from the theme.
-const FALLBACK_POPUP_THEME: McpSetupPopupTheme = {
-	fg: (_color, text) => text,
-	bg: (_color, text) => text,
-	bold: (text) => text,
-};
-
-function createTheme(theme: McpSetupPopupTheme): SetupTheme {
-	return {
-		border: (text) => theme.fg("accent", text),
-		title: (text) => theme.fg("accent", theme.bold?.(text) ?? text),
-		selected: (text) => theme.fg("accent", text),
-		hint: (text) => theme.fg("muted", text),
-		success: (text) => theme.fg("success", text),
-		warning: (text) => theme.fg("warning", text),
-		muted: (text) => theme.fg("muted", text),
-	};
-}
-
-function fg(style: (text: string) => string, text: string): string {
-	return style(text);
-}
 
 // ponytail: use pix-pretty/modal-frame ANSI-safe wrapping (ceiling: wrapTextWithAnsi handles ANSI + unbroken tokens)
 function wrapText(text: string, width: number): string[] {
@@ -104,8 +71,8 @@ export class McpSetupPanel {
 	private busy = false;
 	private notice: { text: string; tone: "success" | "warning" | "muted" } | null = null;
 	private tui: { requestRender(): void; terminal?: { rows?: number } };
-	private popupTheme: McpSetupPopupTheme;
-	private t: SetupTheme;
+	private popupTheme: McpPopupTheme;
+	private t: PanelTheme;
 	private keys: PanelKeys;
 	private pager = new ModalPager();
 
@@ -115,11 +82,11 @@ export class McpSetupPanel {
 		private options: SetupPanelOptions,
 		tui: { requestRender(): void; terminal?: { rows?: number } },
 		private done: () => void,
-		theme: McpSetupPopupTheme = FALLBACK_POPUP_THEME,
+		theme: McpPopupTheme = FALLBACK_POPUP_THEME,
 	) {
 		this.tui = tui;
 		this.popupTheme = theme;
-		this.t = createTheme(theme);
+		this.t = createPanelTheme(theme);
 		this.keys = createPanelKeys(options.keybindings);
 		this.screen = options.mode;
 		for (const entry of discovery.imports) {
@@ -207,18 +174,7 @@ export class McpSetupPanel {
 			return;
 		}
 
-		if (
-			this.pager.handleInput(
-				data,
-				{
-					matches: (input, action) =>
-						action === "tui.select.pageUp"
-							? this.keys.selectPageUp(input)
-							: this.keys.selectPageDown(input),
-				},
-				true,
-			)
-		) {
+		if (this.pager.handleInput(data, pagerKeys(this.keys), true)) {
 			this.tui.requestRender();
 			return;
 		}
@@ -419,13 +375,13 @@ export class McpSetupPanel {
 			this.popupTheme.fg("text", key) + fg(this.t.hint, ` ${action}`);
 		const guideSep = fg(this.t.hint, " · ");
 		const header: string[] = [];
-		header.push(this.padLine(fg(this.t.title, `${icon("mcp")}  MCP setup`), innerW));
+		header.push(this.padLine(fg(this.t.title, `${icon("mcp")}  MCP setup`)));
 		header.push(
-			this.padLine(fg(this.t.hint, "discover · import · configure external MCP servers"), innerW),
+			this.padLine(fg(this.t.hint, "discover · import · configure external MCP servers")),
 		);
-		header.push(this.padLine(this.discoverySummaryLine(), innerW));
-		header.push(this.padLine(fg(this.t.muted, this.secondarySummaryLine()), innerW));
-		header.push(this.padLine("", innerW));
+		header.push(this.padLine(this.discoverySummaryLine()));
+		header.push(this.padLine(fg(this.t.muted, this.secondarySummaryLine())));
+		header.push(this.padLine(""));
 
 		if (this.notice) {
 			const tone =
@@ -435,15 +391,15 @@ export class McpSetupPanel {
 						? this.t.warning
 						: this.t.hint;
 			for (const line of wrapText(this.notice.text, innerW - 6)) {
-				header.push(this.padLine(fg(tone, line), innerW));
+				header.push(this.padLine(fg(tone, line)));
 			}
-			header.push(this.padLine("", innerW));
+			header.push(this.padLine(""));
 		}
 
 		let body: string[];
-		if (this.screen === "imports") body = this.renderImports(innerW);
-		else if (this.screen === "paths") body = this.renderPaths(innerW);
-		else body = this.renderActions(innerW);
+		if (this.screen === "imports") body = this.renderImports();
+		else if (this.screen === "paths") body = this.renderPaths();
+		else body = this.renderActions();
 
 		const selectedBodyLine =
 			this.screen === "imports"
@@ -477,7 +433,7 @@ export class McpSetupPanel {
 		return result.lines;
 	}
 
-	private renderActions(innerW: number): string[] {
+	private renderActions(): string[] {
 		const lines: string[] = [];
 		const actions = this.getActions();
 		for (const [index, action] of actions.entries()) {
@@ -485,50 +441,47 @@ export class McpSetupPanel {
 			const cursor = selected ? fg(this.t.selected, "›") : " ";
 			lines.push(`${cursor} ${action.label}`);
 		}
-		lines.push(this.padLine("", innerW));
+		lines.push(this.padLine(""));
 
 		const preview = this.getActionPreview(this.getSelectedAction()?.id ?? "view-example");
 		for (const line of preview) {
-			lines.push(this.padLine(line, innerW));
+			lines.push(this.padLine(line));
 		}
 		return lines;
 	}
 
-	private renderImports(innerW: number): string[] {
+	private renderImports(): string[] {
 		const lines: string[] = [];
 		lines.push(
-			this.padLine(
-				"Select compatibility imports. Space toggles, Enter saves, Esc goes back.",
-				innerW,
-			),
+			this.padLine("Select compatibility imports. Space toggles, Enter saves, Esc goes back."),
 		);
-		lines.push(this.padLine("", innerW));
+		lines.push(this.padLine(""));
 		for (const [index, entry] of this.discovery.imports.entries()) {
 			const selected = this.selectedImports.has(entry.kind) ? "[x]" : "[ ]";
 			const cursor = index === this.importCursor ? fg(this.t.selected, "›") : " ";
-			lines.push(this.padLine(`${cursor} ${selected} ${entry.kind}  ${entry.path}`, innerW));
+			lines.push(this.padLine(`${cursor} ${selected} ${entry.kind}  ${entry.path}`));
 		}
-		lines.push(this.padLine("", innerW));
+		lines.push(this.padLine(""));
 		const selected = this.discovery.imports
 			.filter((entry) => this.selectedImports.has(entry.kind))
 			.map((entry) => entry.kind);
 		const preview = this.callbacks.previewImports(selected);
 		for (const line of this.formatWritePreview("Compatibility import write preview", preview)) {
-			lines.push(this.padLine(line, innerW));
+			lines.push(this.padLine(line));
 		}
 		return lines;
 	}
 
-	private renderPaths(innerW: number): string[] {
+	private renderPaths(): string[] {
 		const lines: string[] = [];
 		lines.push(
-			this.padLine("Select a detected config path to open. Enter opens it, Esc goes back.", innerW),
+			this.padLine("Select a detected config path to open. Enter opens it, Esc goes back."),
 		);
-		lines.push(this.padLine("", innerW));
+		lines.push(this.padLine(""));
 		const paths = this.getDetectedPaths();
 		for (let index = 0; index < paths.length; index++) {
 			const cursor = index === this.pathCursor ? fg(this.t.selected, "›") : " ";
-			lines.push(this.padLine(`${cursor} ${paths[index]}`, innerW));
+			lines.push(this.padLine(`${cursor} ${paths[index]}`));
 		}
 		return lines;
 	}
@@ -684,7 +637,7 @@ export class McpSetupPanel {
 		return lines;
 	}
 
-	private padLine(text: string, _innerW: number): string {
+	private padLine(text: string): string {
 		// frameModal owns lossless wrapping and row padding. Pre-truncating here
 		// would hide command/config tails before the height-aware viewport sees them.
 		return text;
@@ -701,7 +654,7 @@ export function createMcpSetupPanel(
 	options: SetupPanelOptions,
 	tui: { requestRender(): void; terminal?: { rows?: number } },
 	done: () => void,
-	theme?: McpSetupPopupTheme,
+	theme?: McpPopupTheme,
 ): McpSetupPanel & { dispose(): void } {
 	return new McpSetupPanel(discovery, callbacks, options, tui, done, theme);
 }

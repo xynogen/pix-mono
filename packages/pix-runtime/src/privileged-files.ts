@@ -3,9 +3,9 @@ import { dirname } from "node:path";
 import type { EditOperations, WriteOperations } from "@earendil-works/pi-coding-agent";
 import { editText, type FileView, readText, writeText } from "./files.ts";
 import { initHashline } from "./hashline.ts";
+import { shellQuote } from "./shell-quote.ts";
 
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
-const quote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
 const digest = (data: Buffer) => createHash("sha256").update(data).digest("hex");
 export type PrivilegedRunner = (
 	command: string,
@@ -29,7 +29,7 @@ export async function privilegedFileView(
 	if (!path || path.includes("\0"))
 		throw new Error("path must be a nonempty string without NUL bytes");
 	await initHashline();
-	const p = quote(path);
+	const p = shellQuote(path);
 	let prior: Buffer | undefined;
 	const execute = async (command: string, data?: string) => {
 		signal?.throwIfAborted();
@@ -81,9 +81,9 @@ export async function privilegedFileView(
 			// A write (unlike edit) has no earlier read. Snapshot it before staging the replacement.
 			if (prior === undefined) prior = await read();
 			const expected = prior ? digest(prior) : "MISSING";
-			const dir = quote(dirname(path));
+			const dir = shellQuote(dirname(path));
 			await execute(
-				`set -eu; p=${p}; d=${dir}; mkdir -p -- "$d"; if [ -L "$p" ] || { [ -e "$p" ] && [ ! -f "$p" ]; }; then echo 'Not a regular file (symlinks are not supported)' >&2; exit 1; fi; if [ ${quote(expected)} = MISSING ]; then [ ! -e "$p" ] || { echo 'File changed since read' >&2; exit 1; }; else [ -f "$p" ] || { echo 'File changed since read' >&2; exit 1; }; if command -v sha256sum >/dev/null 2>&1; then current=$(sha256sum < "$p"); else current=$(shasum -a 256 < "$p"); fi; [ "\${current%% *}" = ${quote(expected)} ] || { echo 'File changed since read' >&2; exit 1; }; fi; tmp=$(mktemp "$d/.pix-XXXXXXXXXX"); trap 'rm -f -- "$tmp"' EXIT; if [ -f "$p" ]; then cp -p -- "$p" "$tmp"; else chmod 644 "$tmp"; fi; base64 -d > "$tmp"; mv -f -- "$tmp" "$p"`,
+				`set -eu; p=${p}; d=${dir}; mkdir -p -- "$d"; if [ -L "$p" ] || { [ -e "$p" ] && [ ! -f "$p" ]; }; then echo 'Not a regular file (symlinks are not supported)' >&2; exit 1; fi; if [ ${shellQuote(expected)} = MISSING ]; then [ ! -e "$p" ] || { echo 'File changed since read' >&2; exit 1; }; else [ -f "$p" ] || { echo 'File changed since read' >&2; exit 1; }; if command -v sha256sum >/dev/null 2>&1; then current=$(sha256sum < "$p"); else current=$(shasum -a 256 < "$p"); fi; [ "\${current%% *}" = ${shellQuote(expected)} ] || { echo 'File changed since read' >&2; exit 1; }; fi; tmp=$(mktemp "$d/.pix-XXXXXXXXXX"); trap 'rm -f -- "$tmp"' EXIT; if [ -f "$p" ]; then cp -p -- "$p" "$tmp"; else chmod 644 "$tmp"; fi; base64 -d > "$tmp"; mv -f -- "$tmp" "$p"`,
 				bytes.toString("base64"),
 			);
 		},

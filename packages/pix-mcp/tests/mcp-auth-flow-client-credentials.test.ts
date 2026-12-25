@@ -8,7 +8,6 @@ const mocks = {
 	waitForCallback: mock() as any,
 	cancelPendingCallback: mock() as any,
 	stopCallbackServer: mock() as any,
-	reserveCallbackServer: mock() as any,
 	releaseCallbackServer: mock() as any,
 	open: mock() as any,
 	sdkAuth: mock() as any,
@@ -40,7 +39,6 @@ mock.module("../src/mcp-callback-server.ts", () => ({
 	waitForCallback: mocks.waitForCallback,
 	cancelPendingCallback: mocks.cancelPendingCallback,
 	stopCallbackServer: mocks.stopCallbackServer,
-	reserveCallbackServer: mocks.reserveCallbackServer,
 	releaseCallbackServer: mocks.releaseCallbackServer,
 }));
 
@@ -59,7 +57,6 @@ describe("mcp-auth-flow explicit auth", () => {
 		mocks.waitForCallback.mockReset();
 		mocks.cancelPendingCallback.mockReset();
 		mocks.stopCallbackServer.mockReset();
-		mocks.reserveCallbackServer.mockReset();
 		mocks.releaseCallbackServer.mockReset();
 		mocks.open.mockReset();
 		mocks.sdkAuth.mockReset();
@@ -127,14 +124,6 @@ describe("mcp-auth-flow explicit auth", () => {
 				"state123",
 			),
 		).toThrow("state mismatch");
-	});
-
-	it("does not start the callback server during OAuth initialization", async () => {
-		const { initializeOAuth } = await import("../src/mcp-auth-flow.ts");
-
-		await initializeOAuth();
-
-		expect(mocks.ensureCallbackServer).not.toHaveBeenCalled();
 	});
 
 	it("authenticates client_credentials non-interactively without callback server or browser", async () => {
@@ -266,40 +255,6 @@ describe("mcp-auth-flow explicit auth", () => {
 		expect(getOAuthState("expired")).toBeUndefined();
 	});
 
-	it("refreshes expired tokens through SDK auth before returning them", async () => {
-		mocks.sdkAuth.mockImplementationOnce(async (provider: any) => {
-			await provider.saveTokens({
-				access_token: "new-access",
-				token_type: "Bearer",
-				refresh_token: "new-refresh",
-				expires_in: 3600,
-			});
-			return "AUTHORIZED";
-		});
-		const { getValidToken } = await import("../src/mcp-auth-flow.ts");
-		const { updateClientInfo, updateTokens } = await import("../src/mcp-auth.ts");
-
-		updateClientInfo(
-			"refresh",
-			{ clientId: "client", redirectUris: ["http://localhost:19876/callback"] },
-			"https://api.example.com/mcp",
-		);
-		updateTokens(
-			"refresh",
-			{
-				accessToken: "old-access",
-				refreshToken: "old-refresh",
-				expiresAt: Date.now() / 1000 - 60,
-			},
-			"https://api.example.com/mcp",
-		);
-
-		const token = await getValidToken("refresh", "https://api.example.com/mcp");
-
-		expect(token?.accessToken).toBe("new-access");
-		expect(mocks.sdkAuth).toHaveBeenCalledTimes(1);
-	});
-
 	it("re-registers dynamic OAuth clients when only stale client info is stored", async () => {
 		mocks.sdkAuth.mockImplementationOnce(async (provider: any) => {
 			expect(await provider.clientInformation()).toBeUndefined();
@@ -392,8 +347,7 @@ describe("mcp-auth-flow explicit auth", () => {
 		);
 	});
 
-	it("does not return tokens from the previous URL after dynamic client info is saved for a new URL", async () => {
-		const { getValidToken } = await import("../src/mcp-auth-flow.ts");
+	it("drops the previous URL's tokens when client info is saved for a new URL", async () => {
 		const { getAuthForUrl, updateClientInfo, updateTokens } = await import("../src/mcp-auth.ts");
 
 		updateClientInfo("url-change", { clientId: "old-client" }, "https://old.example.com/mcp");
@@ -404,7 +358,6 @@ describe("mcp-auth-flow explicit auth", () => {
 		);
 		updateClientInfo("url-change", { clientId: "new-client" }, "https://new.example.com/mcp");
 
-		await expect(getValidToken("url-change", "https://new.example.com/mcp")).resolves.toBeNull();
 		expect(getAuthForUrl("url-change", "https://old.example.com/mcp")).toBeUndefined();
 		expect(getAuthForUrl("url-change", "https://new.example.com/mcp")?.tokens).toBeUndefined();
 	});
@@ -540,51 +493,6 @@ describe("mcp-auth-flow explicit auth", () => {
 		expect(stored?.clientInfo?.clientId).toBe("fresh-client");
 		expect(stored?.clientInfo?.redirectUris).toEqual(["http://localhost:19876/callback"]);
 		expect(stored?.tokens).toBeUndefined();
-	});
-
-	it("refreshes expired tokens even when cached dynamic redirect URIs are stale", async () => {
-		mocks.sdkAuth.mockImplementationOnce(async (provider: any) => {
-			expect(await provider.clientInformation()).toEqual({
-				client_id: "refresh-client",
-				client_secret: "refresh-secret",
-			});
-			await provider.saveTokens({
-				access_token: "new-access",
-				token_type: "Bearer",
-				refresh_token: "new-refresh",
-				expires_in: 3600,
-			});
-			return "AUTHORIZED";
-		});
-		const { getValidToken } = await import("../src/mcp-auth-flow.ts");
-		const { getAuthForUrl, updateClientInfo, updateTokens } = await import("../src/mcp-auth.ts");
-
-		updateClientInfo(
-			"refresh-stale-redirect",
-			{
-				clientId: "refresh-client",
-				clientSecret: "refresh-secret",
-				redirectUris: ["http://localhost:19876/callback"],
-			},
-			"https://api.example.com/mcp",
-		);
-		updateTokens(
-			"refresh-stale-redirect",
-			{
-				accessToken: "old-access",
-				refreshToken: "old-refresh",
-				expiresAt: Date.now() / 1000 - 60,
-			},
-			"https://api.example.com/mcp",
-		);
-
-		const token = await getValidToken("refresh-stale-redirect", "https://api.example.com/mcp");
-
-		expect(token?.accessToken).toBe("new-access");
-		expect(
-			getAuthForUrl("refresh-stale-redirect", "https://api.example.com/mcp")?.clientInfo?.clientId,
-		).toBe("refresh-client");
-		expect(mocks.sdkAuth).toHaveBeenCalledTimes(1);
 	});
 
 	it("preserves pre-registered OAuth client behavior", async () => {
@@ -783,7 +691,6 @@ describe("mcp-auth-flow explicit auth", () => {
 				oauthState: expect.any(String),
 			}),
 		);
-		expect(mocks.reserveCallbackServer).not.toHaveBeenCalled();
 		expect(mocks.open).not.toHaveBeenCalled();
 	});
 });

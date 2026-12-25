@@ -19,6 +19,7 @@
  *                                    (never for chained commands or the circuit breaker)
  */
 
+import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import { getUnattendedMode } from "@xynogen/pix-runtime";
 import type { ExtensionAPI, ExtensionContext } from "@xynogen/pix-runtime/host";
 import { once } from "@xynogen/pix-runtime/once";
@@ -46,6 +47,7 @@ import {
 	promptMergedGateDecision,
 	promptPathDecision,
 	SEVERITY_ICON,
+	SEVERITY_TIER,
 } from "./prompt.ts";
 import { registerProjectTrust } from "./trust.ts";
 import registerUnattended from "./unattended.ts";
@@ -135,7 +137,7 @@ function register(pi: ExtensionAPI): void {
 			return { approved: true, reason: hit.reason };
 		}
 
-		const unattended = unattendedGateDecision(pi.events, hit.severity === "block" ? 4 : 2);
+		const unattended = unattendedGateDecision(pi.events, SEVERITY_TIER[hit.severity]);
 		if (unattended === "allow") return { approved: true, reason: "Auto-approved" };
 		if (unattended === "deny") {
 			return {
@@ -189,20 +191,6 @@ function register(pi: ExtensionAPI): void {
 	});
 
 	// ── Unified bash gate (path + command concerns in ONE dialog) ───────────
-	const SEVERITY_TIER: {
-		critical: number;
-		block: number;
-		dangerous: number;
-		warn: number;
-		risky: number;
-	} = {
-		critical: 5,
-		block: 4,
-		dangerous: 3,
-		warn: 2,
-		risky: 1,
-	};
-
 	// The unified command gate also covers pix-proc's `proc` tool: its `start`
 	// action carries a shell command in `event.input.command`, identical to bash.
 	// proc's other actions (list/logs/stop/rm) carry no command and pass straight
@@ -258,7 +246,7 @@ function register(pi: ExtensionAPI): void {
 				icon: PATH_SEVERITY_ICON[hit.severity],
 				label: hit.severity.toUpperCase(),
 				detail: `${hit.reason} — ${p}`,
-				tier: SEVERITY_TIER[hit.severity] ?? 0,
+				tier: SEVERITY_TIER[hit.severity],
 			});
 		}
 
@@ -269,7 +257,7 @@ function register(pi: ExtensionAPI): void {
 				icon: SEVERITY_ICON[cmdHit.severity],
 				label: cmdHit.severity.toUpperCase(),
 				detail: cmdHit.reason,
-				tier: SEVERITY_TIER[cmdHit.severity] ?? 0,
+				tier: SEVERITY_TIER[cmdHit.severity],
 			});
 		}
 
@@ -301,7 +289,7 @@ function register(pi: ExtensionAPI): void {
 		const breaker = bash?.circuitBreaker ?? isCircuitBreaker(command);
 		if (breaker && unattendedGateDecision(pi.events, highest.tier) === "allow") {
 			ctx.ui.notify(
-				`⛔ ${ctx.ui.theme.fg("error", "CIRCUIT BREAKER")} — refused even under YOLO; confirm manually`,
+				`${icon("status.blocked")} ${ctx.ui.theme.fg("error", "CIRCUIT BREAKER")} — refused even under YOLO; confirm manually`,
 				"error",
 			);
 		}
@@ -330,7 +318,7 @@ function register(pi: ExtensionAPI): void {
 		// Single concern → use existing targeted dialog. Multiple → merged.
 		let decision: GateDecision;
 		if (concerns.length === 1 && cmdHit) {
-			decision = await promptGateDecision(ctx.ui, cmdHit, command, {
+			decision = await promptGateDecision(ctx.ui, cmdHit, {
 				events: pi.events,
 				source: "gate",
 				message: `${highest.label} command approval required`,
@@ -356,7 +344,7 @@ function register(pi: ExtensionAPI): void {
 				return undefined;
 			}
 		} else {
-			decision = await promptMergedGateDecision(ctx.ui, concerns, command, {
+			decision = await promptMergedGateDecision(ctx.ui, concerns, {
 				events: pi.events,
 				source: "gate",
 				message: `${highest.label} command approval required`,

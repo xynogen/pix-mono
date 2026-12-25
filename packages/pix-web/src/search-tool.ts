@@ -1,47 +1,19 @@
 import { StringEnum } from "@xynogen/pix-data/ai";
-import { renderCall } from "@xynogen/pix-pretty/render-row";
 import { defineTool } from "@xynogen/pix-runtime/host";
-import { makeFailureResult, runToolExecution } from "@xynogen/pix-runtime/tool-execution";
 import { Type } from "typebox";
-import { makeRenderResult } from "./render.ts";
+import { actionRenderers, runAction } from "./action.ts";
+import { configuredProvider } from "./config.ts";
 import { searchConfig } from "./search-config.ts";
 import type { SearchType } from "./search-providers.ts";
 import { runSearch } from "./search-runner.ts";
-
-type Outcome = "running" | "success" | "cancelled" | "error";
-interface Details {
-	outcome: Outcome;
-	target: string;
-	meta: string;
-}
-function configuredProvider(): string[] | undefined {
-	return searchConfig.provider === "auto" ? undefined : [searchConfig.provider];
-}
 
 /** The `search` action of the `web` tool. */
 export function searchTool() {
 	return defineTool({
 		name: "search",
 		label: "Search",
-		renderShell: "self",
+		...actionRenderers("search", "query", (query) => `“${query}”`),
 		description: "Search the web through a configured provider.",
-		renderCall: renderCall<unknown>(
-			"web",
-			(args) => String((args as { query?: string }).query ?? ""),
-			() => "search",
-		),
-		renderResult: makeRenderResult<Details>({
-			tool: "web",
-			title: "web · search",
-			target: (details) => `“${details.target}”`,
-			meta: (details) => details.meta,
-			status: (details) =>
-				details.outcome === "error"
-					? "error"
-					: details.outcome === "cancelled"
-						? "warning"
-						: "success",
-		}),
 		parameters: Type.Object({
 			query: Type.String({ description: "Search query" }),
 			search_type: Type.Optional(
@@ -59,42 +31,29 @@ export function searchTool() {
 				search_type?: SearchType;
 				max_results?: number;
 			};
-			return runToolExecution({
-				signal,
-				onUpdate,
-				onError: (error, cancelled) =>
-					makeFailureResult(error, cancelled, params.query, "Search cancelled."),
-				execute: async ({ update }) => {
-					update({
-						content: [{ type: "text", text: `Searching: ${params.query}...` }],
-						details: { outcome: "running", target: params.query, meta: "running" },
-					});
-					const maxResults = Math.min(Math.max(params.max_results ?? 5, 1), 10);
-					const result = await runSearch(
-						{
-							query: params.query,
-							searchType: params.search_type ?? "web",
-							maxResults,
-							signal,
-						},
-						configuredProvider(),
-					);
-					const text = result.data
-						.map((item, index) => {
-							const meta = item.publishedAt ? `\n   ${item.publishedAt}` : "";
-							return `${index + 1}. ${item.title || item.url}\n   ${item.url}${meta}${item.snippet ? `\n   ${item.snippet}` : ""}`;
-						})
-						.join("\n\n");
-					const fallbackMeta = result.errors.length > 0 ? ` · ${result.errors.length} failed` : "";
-					return {
-						content: [{ type: "text", text: text || "No results." }],
-						details: {
-							outcome: "success",
-							target: params.query,
-							meta: `${result.data.length} ${result.data.length === 1 ? "result" : "results"} · ${result.provider}${fallbackMeta}`,
-						},
-					};
-				},
+			const labels = { running: "Searching", cancelled: "Search cancelled." };
+			return runAction({ signal, onUpdate }, labels, params.query, async () => {
+				const maxResults = Math.min(Math.max(params.max_results ?? 5, 1), 10);
+				const result = await runSearch(
+					{
+						query: params.query,
+						searchType: params.search_type ?? "web",
+						maxResults,
+						signal,
+					},
+					configuredProvider(searchConfig),
+				);
+				const text = result.data
+					.map((item, index) => {
+						const meta = item.publishedAt ? `\n   ${item.publishedAt}` : "";
+						return `${index + 1}. ${item.title || item.url}\n   ${item.url}${meta}${item.snippet ? `\n   ${item.snippet}` : ""}`;
+					})
+					.join("\n\n");
+				const fallbackMeta = result.errors.length > 0 ? ` · ${result.errors.length} failed` : "";
+				return {
+					text: text || "No results.",
+					meta: `${result.data.length} ${result.data.length === 1 ? "result" : "results"} · ${result.provider}${fallbackMeta}`,
+				};
 			});
 		},
 	});

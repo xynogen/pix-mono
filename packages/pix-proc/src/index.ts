@@ -15,6 +15,7 @@
 import { rule } from "@xynogen/pix-pretty/frame";
 import { showOverlay } from "@xynogen/pix-pretty/gate-overlay";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
+import { createPoller } from "@xynogen/pix-pretty/live-widget";
 import { modalOverlayOptions } from "@xynogen/pix-pretty/modal-frame";
 import { widgetTitle } from "@xynogen/pix-pretty/render-row";
 import { makeActionResult } from "@xynogen/pix-pretty/result";
@@ -49,13 +50,8 @@ export default function registerRunner(pi: ExtensionAPI): void {
 function register(pi: ExtensionAPI): void {
 	const mgr = new ProcManager();
 	let ui: ExtensionContext["ui"] | undefined;
-	let pollTimer: ReturnType<typeof setInterval> | undefined;
+	const poller = createPoller(() => void tick(), POLL_MS);
 	const lastCleared = new Map<string, number>(); // handle → time it left "running"
-
-	function startPolling(): void {
-		if (pollTimer) return;
-		pollTimer = setInterval(() => void tick(), POLL_MS);
-	}
 
 	// Wake the idle widget when another agent writes a pidfile. inotify-backed:
 	// no polling while nothing runs; the 1s tick only runs while rows are shown.
@@ -64,7 +60,7 @@ function register(pi: ExtensionAPI): void {
 		if (watcher) return;
 		try {
 			watcher = watch(PROC_DIR, { persistent: false }, (_event, file) => {
-				if (file?.endsWith(".pid")) startPolling();
+				if (file?.endsWith(".pid")) poller.start();
 			});
 			watcher.on("error", () => {
 				watcher?.close();
@@ -98,10 +94,7 @@ function register(pi: ExtensionAPI): void {
 		const visible = visibleProcs(now);
 		if (visible.length === 0) {
 			ui.setWidget(WIDGET_KEY, undefined);
-			if (pollTimer) {
-				clearInterval(pollTimer);
-				pollTimer = undefined;
-			}
+			poller.stop();
 			return;
 		}
 		// Widget shows status only — never the process's live output line.
@@ -135,7 +128,7 @@ function register(pi: ExtensionAPI): void {
 	pi.on("session_start", async (_event, ctx) => {
 		ui = ctx.ui;
 		watchProcDir();
-		if (mgr.foreign().length > 0) startPolling();
+		if (mgr.foreign().length > 0) poller.start();
 		const orphans = await mgr.findOrphans();
 		if (orphans.length === 0) return;
 		const title = `${orphans.length} orphaned process group(s) from a previous session`;
@@ -167,16 +160,13 @@ function register(pi: ExtensionAPI): void {
 		}
 		if (choice === "Keep all") {
 			for (const orphan of orphans) mgr.adoptOrphan(orphan);
-			startPolling();
+			poller.start();
 			await tick();
 		}
 	});
 
 	pi.on("session_shutdown", async () => {
-		if (pollTimer) {
-			clearInterval(pollTimer);
-			pollTimer = undefined;
-		}
+		poller.stop();
 		watcher?.close();
 		watcher = undefined;
 		ui?.setWidget(WIDGET_KEY, undefined);
@@ -236,7 +226,7 @@ function register(pi: ExtensionAPI): void {
 			const p = params as ProcParams;
 			ui ??= ctx.ui;
 			try {
-				return makeActionResult(await runAction(mgr, p, ctx.cwd, startPolling));
+				return makeActionResult(await runAction(mgr, p, ctx.cwd, () => poller.start()));
 			} catch (err) {
 				return makeActionResult(fail(p.action, getErrorMessage(err)));
 			}

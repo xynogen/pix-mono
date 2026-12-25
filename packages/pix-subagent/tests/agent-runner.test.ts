@@ -4,7 +4,7 @@
  * depends on; hardening them prevents subtle regressions.
  */
 
-import { afterEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { resolve } from "node:path";
 import type {
 	AgentSession,
@@ -14,16 +14,12 @@ import type {
 import {
 	attachTurnLimit,
 	extensionCanonicalName,
-	getDefaultMaxTurns,
-	getGraceTurns,
 	narrowTools,
 	normalizeMaxTurns,
 	parseExtensionsSpec,
 	parseExtSelectors,
 	reportUsageToParent,
 	resumeAgent,
-	setDefaultMaxTurns,
-	setGraceTurns,
 } from "../src/agent-runner.ts";
 
 test("pre-cancelled resume aborts the session without prompting and cleans subscriptions", async () => {
@@ -75,52 +71,7 @@ describe("normalizeMaxTurns", () => {
 
 // ── defaultMaxTurns global ───────────────────────────────────────────────────
 
-describe("defaultMaxTurns global", () => {
-	afterEach(() => {
-		setDefaultMaxTurns(undefined); // reset
-	});
-
-	test("initially undefined", () => {
-		setDefaultMaxTurns(undefined);
-		expect(getDefaultMaxTurns()).toBeUndefined();
-	});
-
-	test("set and get roundtrip", () => {
-		setDefaultMaxTurns(10);
-		expect(getDefaultMaxTurns()).toBe(10);
-	});
-
-	test("setting 0 resets to undefined", () => {
-		setDefaultMaxTurns(10);
-		setDefaultMaxTurns(0);
-		expect(getDefaultMaxTurns()).toBeUndefined();
-	});
-});
-
 // ── graceTurns global ────────────────────────────────────────────────────────
-
-describe("graceTurns global", () => {
-	afterEach(() => {
-		setGraceTurns(5); // reset to default
-	});
-
-	test("default is 5", () => {
-		setGraceTurns(5);
-		expect(getGraceTurns()).toBe(5);
-	});
-
-	test("set and get roundtrip", () => {
-		setGraceTurns(10);
-		expect(getGraceTurns()).toBe(10);
-	});
-
-	test("minimum clamped to 1", () => {
-		setGraceTurns(0);
-		expect(getGraceTurns()).toBe(1);
-		setGraceTurns(-5);
-		expect(getGraceTurns()).toBe(1);
-	});
-});
 
 // ── narrowTools ──────────────────────────────────────────────────────────────
 

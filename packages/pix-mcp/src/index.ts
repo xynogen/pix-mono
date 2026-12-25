@@ -24,7 +24,7 @@ import {
 import { toolErrorOverride } from "./error-signal.ts";
 import { flushMetadataCache, initializeMcp, updateStatusBar } from "./init.ts";
 import { logger, routeSdkDiagnostics } from "./logger.ts";
-import { initializeOAuth, shutdownOAuth } from "./mcp-auth-flow.ts";
+import { shutdownOAuth } from "./mcp-auth-flow.ts";
 import { loadMetadataCache } from "./metadata-cache.ts";
 import { patchOutBuiltinMcp } from "./patch-builtin.ts";
 import { type ProxyParams, parseProxyArgs, proxyParameters, runProxyMode } from "./proxy-tool.ts";
@@ -274,13 +274,6 @@ function register(pi: ExtensionAPI) {
 			return;
 		}
 
-		await initializeOAuth().catch((error) => {
-			const detail = getErrorMessage(error);
-			if (ctx.hasUI)
-				showTransientMessage(ctx.ui, `MCP OAuth initialization failed: ${detail}`, "warning");
-		});
-
-		if (generation !== lifecycleGeneration) return;
 		const promise = initializeMcp(pi, ctx);
 		initPromise = promise;
 

@@ -8,18 +8,18 @@
 
 import { dirname } from "node:path";
 import type { ExtensionAPI, ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
-import {
-	Key,
-	type KeybindingsManager,
-	matchesKey,
-	truncateToWidth,
-	visibleWidth,
-	wrapTextWithAnsi,
-} from "@earendil-works/pi-tui";
-import { reopenAfterResets } from "./ansi.ts";
+import { Key, type KeybindingsManager, matchesKey, visibleWidth } from "@earendil-works/pi-tui";
 import { type BinariesTab, createBinariesTab } from "./binaries-tab.ts";
+import { getErrorMessage } from "./errors.ts";
 import { icon } from "./icon-catalog.ts";
 import { ListFilter } from "./list-filter.ts";
+import {
+	frameLines,
+	frameModal,
+	type ModalFrameOptions,
+	modalHeight,
+	pageBodyOffset,
+} from "./modal-frame.ts";
 import { isPackageLoaded } from "./once.ts";
 import { type PixRuntime, pixRuntime } from "./runtime.ts";
 import { type DeepPartial, deepMerge, type SectionHandle } from "./schema.ts";
@@ -69,12 +69,6 @@ function parseRenderSize(value: string): RenderSize {
 	return value.endsWith("%") ? (value as `${number}%`) : Number.parseFloat(value);
 }
 
-function resolveRenderSize(limit: RenderSize, available: number): number {
-	if (typeof limit === "number") return Math.floor(limit);
-	return Math.floor((available * Number.parseFloat(limit)) / 100);
-}
-
-/** Parse a compact token label ("1M", "150k") back to an absolute count. */
 function parseTokens(label: string): number {
 	const raw = label.trim();
 	const m = raw.match(/^([0-9]*\.?[0-9]+)\s*([km])?$/i);
@@ -439,10 +433,7 @@ async function leavePanel(
 	try {
 		await panel.onLeave?.(ctx);
 	} catch (error) {
-		notify(
-			`pix: ${panel.label}: ${error instanceof Error ? error.message : String(error)}`,
-			"error",
-		);
+		notify(`pix: ${panel.label}: ${getErrorMessage(error)}`, "error");
 	}
 }
 
@@ -500,7 +491,7 @@ interface EmbeddedPanel {
 }
 
 type ModalFrame = Omit<
-	RuntimeModalOptions,
+	ModalFrameOptions,
 	"header" | "body" | "footer" | "bodyOffset" | "selectedBodyLine"
 >;
 
@@ -531,6 +522,17 @@ const SETTINGS_GUIDES: Array<[string, string]> = [
 ];
 
 /** The `/pix` overlay: built-in tabs (Settings, Binaries) plus package panels as tabs; Settings has `` ` `` sub-tabs. */
+/** The shared frame with /pix's short overflow hint and a bare too-short notice. */
+function settingsFrame(opts: ModalFrameOptions) {
+	const result = frameModal({
+		...opts,
+		overflowLine: ({ page, totalPages }) => `PgUp/PgDn inspect • ${page}/${totalPages}`,
+	});
+	if (result.pinnedRowsFit) return result;
+	const lines = ["Terminal too short — resize or press esc to cancel"];
+	return { ...result, lines: frameLines({ ...opts, lines, wrap: false }) };
+}
+
 class PixSettingsView {
 	private selected = 0;
 	private bodyOffset = 0;
@@ -573,7 +575,7 @@ class PixSettingsView {
 		const { runtime, theme, tui } = this.d;
 		const frame: ModalFrame = {
 			width,
-			maxHeight: modalHeight(tui.terminal?.rows, runtime.get(prettySection).maxRenderHeight),
+			maxHeight: modalHeight(tui.terminal?.rows ?? 24, runtime.get(prettySection).maxRenderHeight),
 			title: `${icon("settings")} Pix Settings`,
 			titleColor: (s: string) => theme.fg("accent", theme.bold(s)),
 			color: (s: string) => theme.fg("accent", s),
@@ -710,7 +712,7 @@ class PixSettingsView {
 			},
 			(error) => {
 				if (generation !== this.panelGeneration) return;
-				const message = error instanceof Error ? error.message : String(error);
+				const message = getErrorMessage(error);
 				this.d.notify(`pix: ${panel.label}: ${message}`, "error");
 			},
 		);
@@ -887,8 +889,8 @@ class PixSettingsView {
 	}
 
 	/** Frame a scrollable view and keep its scroll state for the next frame and PgUp/PgDn. */
-	private framed(opts: RuntimeModalOptions): string[] {
-		const result = frameModal(opts);
+	private framed(opts: ModalFrameOptions): string[] {
+		const result = settingsFrame(opts);
 		this.bodyOffset = result.bodyOffset;
 		this.visibleBodyLines = Math.max(1, result.visibleBodyLines);
 		this.maxBodyOffset = result.maxBodyOffset;
@@ -922,7 +924,7 @@ class PixSettingsView {
 	private renderPanel(width: number, frame: ModalFrame): string[] {
 		const { embedded } = this;
 		if (!embedded) {
-			return frameModal({
+			return settingsFrame({
 				...frame,
 				header: [this.tabBar(Math.max(1, width - 4)), this.tabRule(Math.max(1, width - 4))],
 				body: [this.d.theme.fg("dim", `  Loading ${this.tab} settings…`)],
@@ -938,7 +940,12 @@ class PixSettingsView {
 		}
 		const panelWidth = visibleWidth(lines[0] ?? "");
 		const inner = Math.max(1, panelWidth - 4);
-		const bar = frameRows(panelWidth, [this.tabBar(inner), this.tabRule(inner)], frame);
+		const bar = frameLines({
+			...frame,
+			width: panelWidth,
+			lines: [this.tabBar(inner), this.tabRule(inner)],
+			wrap: false,
+		});
 		// render() output may be the panel's cached array (pi-tui 1.6): build a new one.
 		// The panel's own first row (blank or its sub-tabs) sits under the rule.
 		return [lines[0] ?? "", ...bar.slice(1, -1), ...lines.slice(1)];
@@ -961,7 +968,7 @@ class PixSettingsView {
 				lastSection = row.section;
 			}
 			const sel = i === this.selected;
-			const cursor = sel ? theme.fg("accent", "→") : " ";
+			const cursor = sel ? theme.fg("accent", icon("cursor")) : " ";
 			const label = theme.fg(
 				sel ? "accent" : "text",
 				row.label + " ".repeat(labelW - visibleWidth(row.label)),
@@ -995,122 +1002,4 @@ class PixSettingsView {
 			selectedBodyLine: this.inspectingPage ? undefined : settingBodyLines[this.selected],
 		});
 	}
-}
-
-// ── Inline modal engine (runtime cannot depend on pix-pretty: pretty depends on runtime) ─
-
-interface RuntimeModalOptions {
-	width: number;
-	maxHeight: number;
-	header: string[];
-	body: string[];
-	footer: string[];
-	bodyOffset: number;
-	selectedBodyLine?: number;
-	color: (s: string) => string;
-	bg?: (s: string) => string;
-	/** Plain title embedded in the top border (`╭─ title ──╮`). */
-	title?: string;
-	/** Color for the embedded title. Defaults to `color`. */
-	titleColor?: (s: string) => string;
-}
-
-interface RuntimeModalResult {
-	lines: string[];
-	bodyOffset: number;
-	visibleBodyLines: number;
-	maxBodyOffset: number;
-}
-
-function modalHeight(rows = 24, limit: RenderSize = "80%"): number {
-	const safe = Number.isFinite(rows) ? Math.max(1, Math.floor(rows)) : 24;
-	return Math.max(1, Math.min(safe, resolveRenderSize(limit, safe)));
-}
-
-function pageBodyOffset(offset: number, size: number, max: number, direction: -1 | 1): number {
-	const s = Math.max(1, size);
-	const step = Math.max(1, Math.floor(s / 2));
-	return Math.min(max, Math.max(0, offset + direction * step));
-}
-
-function fitLines(lines: string[], width: number): string[] {
-	const rows: string[] = [];
-	for (const line of lines) {
-		if (line === "") rows.push("");
-		else rows.push(...wrapTextWithAnsi(line, Math.max(1, width)));
-	}
-	return rows;
-}
-
-function frameModal(opts: RuntimeModalOptions): RuntimeModalResult {
-	const inner = Math.max(1, opts.width - 4);
-	const header = fitLines(opts.header, inner);
-	const footer = fitLines(opts.footer, inner);
-	const body = fitLines(opts.body, inner);
-	const cap = Math.max(1, opts.maxHeight);
-	const bodyBudget = cap - 2 - header.length - footer.length;
-	const overflows = body.length > Math.max(0, bodyBudget);
-	const visibleBodyLines = overflows ? Math.max(0, bodyBudget - 1) : Math.max(0, bodyBudget);
-	if (visibleBodyLines === 0 && body.length > 0) {
-		return {
-			lines: frameRows(opts.width, ["Terminal too short — resize or press esc to cancel"], opts),
-			bodyOffset: 0,
-			visibleBodyLines: 0,
-			maxBodyOffset: 0,
-		};
-	}
-	const maxBodyOffset = Math.max(0, body.length - visibleBodyLines);
-	let offset = Math.min(maxBodyOffset, Math.max(0, opts.bodyOffset));
-	if (opts.selectedBodyLine !== undefined) {
-		const selected = Math.min(
-			body.length - 1,
-			fitLines(opts.body.slice(0, Math.max(0, opts.selectedBodyLine)), inner).length,
-		);
-		if (selected < offset) offset = selected;
-		else if (selected >= offset + visibleBodyLines) offset = selected - visibleBodyLines + 1;
-	}
-	const end = Math.min(body.length, offset + visibleBodyLines);
-	const lines = [...header];
-	if (overflows) {
-		const step = Math.max(1, Math.floor(visibleBodyLines / 2));
-		const totalPages = Math.max(1, Math.ceil(maxBodyOffset / step) + 1);
-		const page = offset >= maxBodyOffset ? totalPages : Math.floor(offset / step) + 1;
-		lines.push(`PgUp/PgDn inspect • ${page}/${totalPages}`);
-	}
-	lines.push(...body.slice(offset, end), ...footer);
-	return {
-		lines: frameRows(opts.width, lines, opts),
-		bodyOffset: offset,
-		visibleBodyLines,
-		maxBodyOffset,
-	};
-}
-
-function frameRows(
-	width: number,
-	lines: string[],
-	opts: Pick<RuntimeModalOptions, "color" | "bg" | "title" | "titleColor">,
-): string[] {
-	const bg = opts.bg ?? ((s: string) => s);
-	const inner = Math.max(1, width - 4);
-	const dashes = "─".repeat(width - 2);
-	// Top border: bare, or `╭─ title ──╮` when a title is given. Chrome around
-	// the label is 5 cols (2 corners, 1 lead dash, 2 pad spaces); tail fills the
-	// rest so the row stays exactly `width` visible cells.
-	const topBorder = ((): string => {
-		const span = width - 5;
-		if (!opts.title || span < 3) return opts.color(`╭${dashes}╮`);
-		const paint = opts.titleColor ?? opts.color;
-		const label = truncateToWidth(opts.title, span - 1, "…");
-		const tail = "─".repeat(Math.max(1, span - visibleWidth(label)));
-		return `${opts.color("╭─ ")}${paint(label)}${opts.color(` ${tail}╮`)}`;
-	})();
-	const SENTINEL = "\x00";
-	const bgOpen = bg(SENTINEL).split(SENTINEL)[0] ?? "";
-	const row = (content: string): string => {
-		const fitted = truncateToWidth(content, inner, "…");
-		const padded = fitted + " ".repeat(Math.max(0, inner - visibleWidth(fitted)));
-		return bg(`${opts.color("│")} ${reopenAfterResets(padded, bgOpen)} ${opts.color("│")}`);
-	};
-	return [bg(topBorder), ...lines.map(row), bg(opts.color(`╰${dashes}╯`))];
 }

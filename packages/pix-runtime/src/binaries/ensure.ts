@@ -22,6 +22,7 @@ import {
 import { join } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { getErrorMessage } from "../errors.ts";
 import { ioTimeoutSignal } from "../io.ts";
 import { binDir } from "../paths.ts";
 import { currentPlatform, type HostPlatform } from "../platform.ts";
@@ -96,7 +97,7 @@ export async function installFromRelease(
 	const hint = hintFor(spec, host);
 	const doFetch = opts.fetch ?? fetch;
 	const fail = (error: unknown): never => {
-		const message = error instanceof Error ? error.message : String(error);
+		const message = getErrorMessage(error);
 		opts.onStatus?.({ kind: "failed", name, error: message, hint });
 		throw new BinaryMissingError(name, "missing", hint, `download failed: ${message}`);
 	};

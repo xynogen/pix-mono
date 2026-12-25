@@ -349,7 +349,7 @@ export function compactStatus(key: string, value: string, theme: Theme): string 
 		}
 		case "caveman": {
 			const m = raw.match(/caveman level:\s*(\S+)/);
-			if (m) return theme.fg("dim", `🪨 ${m[1]}`);
+			if (m) return theme.fg("dim", `${icon("opt.caveman")} ${m[1]}`);
 			return value;
 		}
 		default:

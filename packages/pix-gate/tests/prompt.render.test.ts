@@ -54,7 +54,7 @@ test("captures actual gate severity, path and merged approval components", async
 		})) {
 			const hit = classify(command, DEFAULT_RULES);
 			if (!hit) throw new Error("Missing command rule");
-			await capture(name, promptGateDecision(gateUi, hit, command));
+			await capture(name, promptGateDecision(gateUi, hit));
 			const popup = captures[name]?.join("\n") ?? "";
 			expect(popup).toMatch(
 				/Review the command[\s\S]*allow[\s\S]*block|Review the command[\s\S]*block[\s\S]*risk/i,
@@ -68,24 +68,20 @@ test("captures actual gate severity, path and merged approval components", async
 		}
 		await capture(
 			"merged",
-			promptMergedGateDecision(
-				gateUi,
-				[
-					{
-						icon: SEVERITY_ICON.dangerous,
-						label: "DANGEROUS",
-						detail: "destructive git operation",
-						tier: 3,
-					},
-					{
-						icon: PATH_SEVERITY_ICON.block,
-						label: "BLOCK",
-						detail: ".env file (live secrets) — .env",
-						tier: 4,
-					},
-				],
-				"git push --force origin feature/long-approval-example && cat .env",
-			),
+			promptMergedGateDecision(gateUi, [
+				{
+					icon: SEVERITY_ICON.dangerous,
+					label: "DANGEROUS",
+					detail: "destructive git operation",
+					tier: 3,
+				},
+				{
+					icon: PATH_SEVERITY_ICON.block,
+					label: "BLOCK",
+					detail: ".env file (live secrets) — .env",
+					tier: 4,
+				},
+			]),
 		);
 		expect(captures).toMatchSnapshot();
 	} finally {

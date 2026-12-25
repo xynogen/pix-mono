@@ -25,7 +25,7 @@ import {
 import { type KeybindingsManager, matchesKey } from "@xynogen/pix-pretty/tui";
 import { registerPackageSettings } from "@xynogen/pix-runtime";
 import type { ExtensionAPI } from "@xynogen/pix-runtime/host";
-import type { OptimizerHandle, OptimizerStatus, OptimizerTool } from "./status.ts";
+import type { OptimizerHandle, OptimizerTool } from "./status.ts";
 import { toolIcon } from "./status.ts";
 
 /** Fixed render order — matches the status-bar cell. */
@@ -70,7 +70,6 @@ export function buildOptHelp(handles: Record<OptimizerTool, OptimizerHandle>): s
 export function registerOptCommand(
 	pi: ExtensionAPI,
 	handles: Record<OptimizerTool, OptimizerHandle>,
-	_status: OptimizerStatus,
 ): void {
 	registerPackageSettings(pi, {
 		id: "pix-optimizer",
@@ -194,17 +193,17 @@ export function registerOptCommand(
 							// matchesKey handles both legacy bytes and Kitty CSI-u encodings
 							// for letters and special keys alike — raw string compares like
 							// `data === "k"` silently fail under the Kitty keyboard protocol.
-							if (matchesKey(data, "k") || matchesKey(data, "up")) move(-1);
-							else if (matchesKey(data, "j") || matchesKey(data, "down")) move(1);
+							if (matchesKey(data, "k") || kb.matches(data, "tui.select.up")) move(-1);
+							else if (matchesKey(data, "j") || kb.matches(data, "tui.select.down")) move(1);
 							else if (matchesKey(data, "h") || matchesKey(data, "left")) cycle(-1);
 							else if (
 								matchesKey(data, "l") ||
 								matchesKey(data, "right") ||
 								matchesKey(data, "space") ||
-								matchesKey(data, "enter")
+								kb.matches(data, "tui.select.confirm")
 							)
 								cycle(1);
-							else if (matchesKey(data, "escape") || matchesKey(data, "q")) {
+							else if (kb.matches(data, "tui.select.cancel") || matchesKey(data, "q")) {
 								done(null);
 								return;
 							} else return;

@@ -1,14 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import {
-	BridgeConnectionError,
 	ConsentError,
-	isErrorCode,
-	McpServerError,
 	McpUiError,
 	ResourceFetchError,
 	ResourceParseError,
 	ServerError,
-	SessionError,
 	wrapError,
 } from "../src/errors.ts";
 
@@ -87,17 +83,6 @@ describe("ResourceParseError", () => {
 	});
 });
 
-describe("BridgeConnectionError", () => {
-	it("formats message correctly", () => {
-		const error = new BridgeConnectionError("timeout", { session: "abc123" });
-
-		expect(error.message).toBe("AppBridge connection failed: timeout");
-		expect(error.code).toBe("BRIDGE_CONNECTION_ERROR");
-		expect(error.context.session).toBe("abc123");
-		expect(error.recoveryHint).toContain("browser console");
-	});
-});
-
 describe("ConsentError", () => {
 	it("creates denial error", () => {
 		const error = new ConsentError("test-server", { denied: true });
@@ -118,16 +103,6 @@ describe("ConsentError", () => {
 	});
 });
 
-describe("SessionError", () => {
-	it("formats message correctly", () => {
-		const error = new SessionError("expired", { session: "xyz789" });
-
-		expect(error.message).toBe("Session error: expired");
-		expect(error.code).toBe("SESSION_ERROR");
-		expect(error.context.session).toBe("xyz789");
-	});
-});
-
 describe("ServerError", () => {
 	it("formats message correctly", () => {
 		const error = new ServerError("port in use", { port: 3000 });
@@ -136,19 +111,6 @@ describe("ServerError", () => {
 		expect(error.code).toBe("SERVER_ERROR");
 		expect(error.context.port).toBe(3000);
 		expect(error.recoveryHint).toContain("port is available");
-	});
-});
-
-describe("McpServerError", () => {
-	it("formats message correctly", () => {
-		const error = new McpServerError("my-server", "connection lost", {
-			tool: "test-tool",
-		});
-
-		expect(error.message).toBe('MCP server "my-server" error: connection lost');
-		expect(error.code).toBe("MCP_SERVER_ERROR");
-		expect(error.context.server).toBe("my-server");
-		expect(error.context.tool).toBe("test-tool");
 	});
 });
 
@@ -188,27 +150,5 @@ describe("wrapError", () => {
 
 		expect(wrapped.code).toBe("UNKNOWN_ERROR");
 		expect(wrapped.message).toBe("42");
-	});
-});
-
-describe("isErrorCode", () => {
-	it("returns true for matching code", () => {
-		const error = new McpUiError("test", { code: "MY_CODE" });
-		expect(isErrorCode(error, "MY_CODE")).toBe(true);
-	});
-
-	it("returns false for non-matching code", () => {
-		const error = new McpUiError("test", { code: "MY_CODE" });
-		expect(isErrorCode(error, "OTHER_CODE")).toBe(false);
-	});
-
-	it("returns false for non-McpUiError", () => {
-		const error = new Error("regular error");
-		expect(isErrorCode(error, "ANY_CODE")).toBe(false);
-	});
-
-	it("returns false for null/undefined", () => {
-		expect(isErrorCode(null, "ANY_CODE")).toBe(false);
-		expect(isErrorCode(undefined, "ANY_CODE")).toBe(false);
 	});
 });

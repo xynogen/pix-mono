@@ -1,4 +1,3 @@
-import { resolveBaseBackground } from "@xynogen/pix-pretty/ansi";
 import { commandPreview } from "@xynogen/pix-pretty/command-preview";
 import { MAX_PREVIEW_LINES } from "@xynogen/pix-pretty/config";
 import {
@@ -16,7 +15,6 @@ import {
 	renderCollapsed,
 	renderTitle,
 } from "@xynogen/pix-pretty/render-row";
-import { getTextContent } from "@xynogen/pix-pretty/result";
 import {
 	type FadeTheme,
 	fadePaint,
@@ -47,7 +45,6 @@ type Call = {
 	result?: AgentToolResult<unknown> & { isError?: boolean; structuredContent?: unknown };
 };
 type Details = { calls?: Call[]; fullOutputPath?: string };
-type Renderers = Pick<ToolDefinition, "renderCall" | "renderResult" | "renderShell">;
 
 /**
  * One child-call row: `<status> <tool> <args> · <time> · <cost>`. Collapsed, the args fill
@@ -83,70 +80,6 @@ export function compactRow(
 	return `${title}${args ? ` ${args}` : ""}${tail}`;
 }
 
-export function compactRenderers(
-	name: string,
-	native: Renderers | undefined,
-	duration: (id: string) => number | undefined,
-): Renderers {
-	return {
-		renderShell: "self",
-		renderCall(args, theme, ctx) {
-			if (ctx.expanded && native?.renderCall) {
-				const component = native.renderCall(args, theme, {
-					...ctx,
-					lastComponent: ctx.state.compactCall,
-				});
-				ctx.state.compactCall = component;
-				return component;
-			}
-			return new Text(
-				ctx.isPartial || ctx.expanded
-					? compactRow(
-							{
-								name,
-								args: JSON.stringify(args) ?? "",
-								status: ctx.isPartial ? "running" : ctx.isError ? "error" : "ok",
-							},
-							theme,
-							ctx.expanded,
-						)
-					: "",
-				0,
-				0,
-			);
-		},
-		renderResult(result, options, theme, ctx) {
-			if (options.expanded) {
-				if (native?.renderResult) {
-					const component = native.renderResult(result, options, theme, {
-						...ctx,
-						lastComponent: ctx.state.compactResult,
-					});
-					ctx.state.compactResult = component;
-					return component;
-				}
-				const text = new Text(bodyText(getTextContent(result), theme), 0, 0);
-				return options.isPartial ? text : frameToolResult(text, theme, ctx.isError);
-			}
-			ctx.state.compactDuration = duration(ctx.toolCallId) ?? ctx.state.compactDuration;
-			return new Text(
-				options.isPartial
-					? ""
-					: compactRow(
-							{
-								name,
-								args: JSON.stringify(ctx.args) ?? "",
-								status: ctx.isError ? "error" : "ok",
-								durationMs: ctx.state.compactDuration,
-							},
-							theme,
-						),
-				0,
-				0,
-			);
-		},
-	};
-}
 type State = CollapseState & Record<string, unknown>;
 type Context = {
 	state: State;
@@ -184,7 +117,6 @@ function highlightJson(text: string, theme: ThemeLike): string {
 }
 
 export function renderCall(args: { code?: string }, theme: ThemeLike, ctx: Context) {
-	resolveBaseBackground(theme);
 	const text = new PreviewText();
 	if (hideCollapsedToolCall(ctx.state, ctx.expanded, (value) => text.setText(value))) return text;
 	const code = typeof args.code === "string" ? args.code : "[invalid arg]";
@@ -373,7 +305,6 @@ export function renderResult(
 	theme: ThemeLike,
 	ctx: Context,
 ) {
-	resolveBaseBackground(theme);
 	const calls = result.details?.calls ?? [];
 	const display = output(result);
 	const isError =

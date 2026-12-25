@@ -7,6 +7,9 @@
 	"exports": {
 		".": "./src/index.ts",
 		"./ansi": "./src/ansi.ts",
+		"./context-window": "./src/context-window.ts",
+		"./editor-trigger": "./src/editor-trigger.ts",
+		"./live-widget": "./src/live-widget.ts",
 		"./batch": "./src/batch.ts",
 		"./confirm": "./src/confirm.ts",
 		"./progress": "./src/progress.ts",

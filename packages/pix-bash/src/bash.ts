@@ -2,7 +2,6 @@ import type { ToolContext } from "@xynogen/pix-pretty/context";
 import { dotJoin } from "@xynogen/pix-pretty/render-row";
 import { registerShellTool } from "@xynogen/pix-pretty/shell-tool";
 import type { PiPrettyApi, ToolFactory } from "@xynogen/pix-pretty/types";
-import { formatDuration } from "@xynogen/pix-pretty/widget-format";
 import type { BashToolInput } from "@xynogen/pix-runtime/host";
 
 // Re-exported for existing importers; canonical home is pix-pretty/shell-tool.
@@ -26,11 +25,6 @@ export function summarizeBashCommand(command: string): string {
 
 	const compact = first.replace(/\s+/g, " ");
 	return dotJoin([compact, steps.length > 1 && `+${steps.length - 1} steps`]);
-}
-
-// ponytail: thin wrapper keeps old import path; canonical is formatDuration(ms,'bash') in pix-pretty
-export function formatBashDuration(durationMs: number): string {
-	return formatDuration(durationMs, "bash");
 }
 
 export function registerBashTool(

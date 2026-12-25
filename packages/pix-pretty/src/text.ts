@@ -181,11 +181,6 @@ export function appendNotices(text: string, notices: string[]): string {
 	return notices.length ? `${text}\n\n[${notices.join(". ")}]` : text;
 }
 
-export function trimToUndefined(value: string | undefined): string | undefined {
-	const trimmed = value?.trim();
-	return trimmed ? trimmed : undefined;
-}
-
 /** Pad each `Head — rest` label so the dashes line up in one column; labels without a dash stay as-is. */
 export function alignDashLabels<T extends { label: string }>(items: T[]): T[] {
 	const heads = items.map((item) => item.label.indexOf(" — "));

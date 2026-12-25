@@ -10,6 +10,7 @@ import {
 	withFileMutationQueue,
 } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
+import { getErrorMessage } from "./errors.ts";
 import { anchor, decodeLines, hashLine, parseAnchor, type SourceLine } from "./hashline.ts";
 import { expandHome } from "./paths.ts";
 
@@ -226,9 +227,7 @@ export function checkArgs(
 		return;
 	} catch (error) {
 		// ponytail: reads pi-ai's "  - path: problem" rows; an unknown format rethrows the host error.
-		const text = (error instanceof Error ? error.message : String(error)).split(
-			"\n\nReceived arguments:",
-		)[0];
+		const text = getErrorMessage(error).split("\n\nReceived arguments:")[0];
 		const seen = new Set<string>();
 		const rows = [...(text ?? "").matchAll(/^ {2}- (\S+): (.+)$/gm)].map(
 			([, path = "", problem = ""]) => {

@@ -37,14 +37,17 @@ import {
 	showOverlay,
 } from "@xynogen/pix-pretty/gate-overlay";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
-import { normalizeLineEndings } from "@xynogen/pix-pretty/text";
+import {
+	gatedCommandOutput,
+	gatedRejectionFields,
+	outputLineCount,
+} from "@xynogen/pix-pretty/shell-tool";
 import { SPINNER } from "@xynogen/pix-pretty/widget-format";
 import { getUnattendedMode, type UnattendedMode } from "@xynogen/pix-runtime";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import { editSchema } from "@xynogen/pix-runtime/files";
 import type { AgentToolUpdateCallback, EventBus, ExtensionAPI } from "@xynogen/pix-runtime/host";
 import { once } from "@xynogen/pix-runtime/once";
-import { truncateOutput } from "@xynogen/pix-runtime/output";
 import { privilegedFileView } from "@xynogen/pix-runtime/privileged-files";
 import { runToolExecution } from "@xynogen/pix-runtime/tool-execution";
 import { Type } from "typebox";
@@ -69,8 +72,6 @@ import {
 	type HostSpec,
 	hostKeyReset,
 	hostTarget,
-	MAX_OUTPUT_BYTES,
-	MAX_OUTPUT_LINES,
 	parseHost,
 	type probeKeyAuth,
 	probeSudoNoPassword,
@@ -96,7 +97,6 @@ import { renderSshCall, renderSshResult } from "./render.ts";
 import {
 	cancelResult,
 	makeDetails,
-	outputLineCount,
 	type SshDetailFields,
 	type SshResultDetails,
 	updatePresentation,
@@ -446,51 +446,31 @@ function commandResult(
 	if (detectSshFailure(result.code, result.stderr)) {
 		credCache.delete(key);
 		return fail(operation, host, `SSH authentication failed:\n${result.stderr}`, {
-			outcome: "error",
-			exitCode: result.code,
-			lineCount: outputLineCount(result.stderr),
+			...gatedRejectionFields(result.code, result.stderr),
 			errorKind: "auth-ssh",
-			_render: normalizeLineEndings(result.stderr),
 		});
 	}
 	// Remote sudo password failure → drop the bad sudo password.
 	if (result.sudoRejected) {
 		credCache.set(key, loginPassword ? { loginPassword } : {});
 		return fail(operation, host, `Remote sudo authentication failed:\n${result.stderr}`, {
-			outcome: "error",
-			exitCode: result.code,
+			...gatedRejectionFields(result.code, result.stderr),
 			...via,
-			lineCount: outputLineCount(result.stderr),
 			errorKind: "auth-sudo",
-			_render: normalizeLineEndings(result.stderr),
 		});
 	}
 
-	const combined = [result.stdout, result.stderr].filter(Boolean).join("\n") || "(no output)";
-	const { text: truncatedText, truncated } = truncateOutput(combined);
-	const suffix = truncated
-		? `\n\n[Output truncated to ${MAX_OUTPUT_LINES} lines / ${MAX_OUTPUT_BYTES / 1024}KB]`
-		: "";
-	const rendered = normalizeLineEndings(combined)
-		.replace(/\n{3,}/g, "\n\n")
-		.replace(/^\n+|\n+$/g, "");
+	const output = gatedCommandOutput(
+		result,
+		`Exit code: ${result.code} (auth: ${via.auth}, ${via.connection} connection)`,
+	);
 	return {
-		content: [
-			{
-				type: "text",
-				text: `Exit code: ${result.code} (auth: ${via.auth}, ${via.connection} connection)\n\n${truncatedText}${suffix}`,
-			},
-		],
+		content: output.content,
 		details: makeDetails(operation.command, host, sudo, operation.reason, {
-			outcome: result.code === 0 ? "success" : "error",
-			exitCode: result.code,
+			...output.fields,
 			...via,
-			lineCount: outputLineCount(rendered),
-			truncated,
-			...(result.code === 0 ? {} : { errorKind: "exit-code" as const }),
-			_render: rendered,
 		}),
-		isError: result.code !== 0,
+		isError: output.isError,
 	};
 }
 

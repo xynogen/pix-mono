@@ -6,7 +6,7 @@ import {
 	truncateToWidth,
 	visibleWidth,
 } from "@earendil-works/pi-tui";
-import { BG_BASE, BG_ERROR, BOLD, BOLD_OFF, hasAnsi } from "./ansi.ts";
+import { BG_BASE, BOLD, BOLD_OFF, hasAnsi } from "./ansi.ts";
 import { MAX_PREVIEW_LINES } from "./config.ts";
 import {
 	bodyLine,
@@ -23,7 +23,7 @@ import type { FgTheme } from "./types.ts";
 import { fillToolBackground, terminalWidth } from "./utils.ts";
 /** A tool's error text as a result body: indented under the title, every row painted red. */
 export function renderToolError(error: string, theme: FgTheme): string {
-	return fillToolBackground(bodyText(theme.fg("error", error), theme), BG_ERROR);
+	return fillToolBackground(bodyText(theme.fg("error", error), theme), BG_BASE);
 }
 
 export type CollapsedToolStatus = "success" | "error" | "warning";

@@ -10,51 +10,16 @@ import { dropLastGrapheme } from "@xynogen/pix-pretty/text";
 import { matchesKey, visibleWidth } from "@xynogen/pix-pretty/tui";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import type { AddServerScope, AddServerType, ConfigWritePreview } from "./config.ts";
-import { createPanelKeys, type PanelKeybindings, type PanelKeys } from "./panel-keys.ts";
+import { createPanelKeys, type PanelKeybindings, type PanelKeys, pagerKeys } from "./panel-keys.ts";
 import { printableChar, sanitizeDisplayText, sanitizeRowContent } from "./panel-text.ts";
+import {
+	createPanelTheme,
+	FALLBACK_POPUP_THEME,
+	fg,
+	type McpPopupTheme,
+	type PanelTheme,
+} from "./panel-theme.ts";
 import type { ServerEntry } from "./types.ts";
-
-export interface McpAddPopupTheme {
-	fg(color: string, text: string): string;
-	bg(color: string, text: string): string;
-	bold?(text: string): string;
-}
-
-interface AddTheme {
-	border: (text: string) => string;
-	title: (text: string) => string;
-	selected: (text: string) => string;
-	hint: (text: string) => string;
-	success: (text: string) => string;
-	warning: (text: string) => string;
-	muted: (text: string) => string;
-	error: (text: string) => string;
-}
-
-// Only direct callers (tests) land here: ctx.ui.custom always passes the host theme.
-// Plain text, so no palette of our own drifts from the theme.
-const FALLBACK_POPUP_THEME: McpAddPopupTheme = {
-	fg: (_color, text) => text,
-	bg: (_color, text) => text,
-	bold: (text) => text,
-};
-
-function createTheme(theme: McpAddPopupTheme): AddTheme {
-	return {
-		border: (text) => theme.fg("accent", text),
-		title: (text) => theme.fg("accent", theme.bold?.(text) ?? text),
-		selected: (text) => theme.fg("accent", text),
-		hint: (text) => theme.fg("muted", text),
-		success: (text) => theme.fg("success", text),
-		warning: (text) => theme.fg("warning", text),
-		muted: (text) => theme.fg("muted", text),
-		error: (text) => theme.fg("error", text),
-	};
-}
-
-function fg(style: (text: string) => string, text: string): string {
-	return style(text);
-}
 
 function italic(s: string): string {
 	return `\x1b[3m${s}\x1b[23m`;
@@ -343,8 +308,8 @@ export class McpAddPanel {
 	private pasteBuffer = "";
 	private isPasting = false;
 	private tui: { requestRender(): void; terminal?: { rows?: number } };
-	private popupTheme: McpAddPopupTheme;
-	private t: AddTheme;
+	private popupTheme: McpPopupTheme;
+	private t: PanelTheme;
 	private keys: PanelKeys;
 	private pager = new ModalPager();
 
@@ -352,12 +317,12 @@ export class McpAddPanel {
 		private options: { cwd: string; callbacks: AddPanelCallbacks; edit?: EditPanelOptions },
 		tui: { requestRender(): void; terminal?: { rows?: number } },
 		private done: (result: AddPanelResult) => void,
-		theme: McpAddPopupTheme = FALLBACK_POPUP_THEME,
+		theme: McpPopupTheme = FALLBACK_POPUP_THEME,
 		keybindings?: PanelKeybindings,
 	) {
 		this.tui = tui;
 		this.popupTheme = theme;
-		this.t = createTheme(theme);
+		this.t = createPanelTheme(theme);
 		this.keys = createPanelKeys(keybindings);
 		if (options.edit) {
 			this.step = "form";
@@ -597,18 +562,7 @@ export class McpAddPanel {
 			return;
 		}
 
-		if (
-			this.pager.handleInput(
-				data,
-				{
-					matches: (input, action) =>
-						action === "tui.select.pageUp"
-							? this.keys.selectPageUp(input)
-							: this.keys.selectPageDown(input),
-				},
-				true,
-			)
-		) {
+		if (this.pager.handleInput(data, pagerKeys(this.keys), true)) {
 			this.tui.requestRender();
 			return;
 		}
@@ -911,7 +865,7 @@ export function createMcpAddPanel(
 	options: { cwd: string; callbacks: AddPanelCallbacks; edit?: EditPanelOptions },
 	tui: { requestRender(): void; terminal?: { rows?: number } },
 	done: (result: AddPanelResult) => void,
-	theme: McpAddPopupTheme = FALLBACK_POPUP_THEME,
+	theme: McpPopupTheme = FALLBACK_POPUP_THEME,
 	keybindings?: PanelKeybindings,
 ): McpAddPanel & { dispose(): void } {
 	return new McpAddPanel(options, tui, done, theme, keybindings);

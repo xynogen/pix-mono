@@ -1,4 +1,3 @@
-import { abortable } from "@xynogen/pix-runtime/abort";
 import { createHash } from "@xynogen/pix-runtime/crypto";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import type {
@@ -7,24 +6,16 @@ import type {
 	ExtensionContext,
 } from "@xynogen/pix-runtime/host";
 import { throwIfAborted } from "./abort.ts";
+import { attemptAutoAuth, getAuthRequiredMessage } from "./auto-auth.ts";
+import { callMcpTool } from "./call-tool.ts";
 import { getFailureAgeSeconds, lazyConnect } from "./init.ts";
-import { authenticate, supportsOAuth } from "./mcp-auth-flow.ts";
-import {
-	guardedMcpDetails,
-	guardMcpOutput,
-	resolveMcpOutputGuardOptions,
-} from "./mcp-output-guard.ts";
 import type { MetadataCache } from "./metadata-cache.ts";
 import { isServerCacheValid } from "./metadata-cache.ts";
 import { resourceNameToToolName } from "./resource-tools.ts";
-import { isUrlElicitationRequired } from "./sdk.ts";
 import type { McpExtensionState } from "./state.ts";
-import { formatSchema } from "./tool-metadata.ts";
-import { resolveMcpResultContent, transformMcpContent } from "./tool-registrar.ts";
-import type { DirectToolSpec, McpConfig, McpContent } from "./types.ts";
+import type { DirectToolSpec, McpConfig } from "./types.ts";
 import { formatToolName, isDirectTool, isToolHidden } from "./types.ts";
-import { maybeStartUiSession, type UiSessionRuntime } from "./ui-session.ts";
-import { formatAuthRequiredMessage, truncateAtWord } from "./utils.ts";
+import { truncateAtWord } from "./utils.ts";
 
 const BUILTIN_NAMES = new Set(["read", "bash", "edit", "write", "grep", "find", "ls", "mcp"]);
 // ponytail: Dedup per process. A reload resets it, so one warning shows per load.
@@ -42,70 +33,6 @@ export function takeSkippedDirectTools(): string[] {
 	const out = pendingSkips;
 	pendingSkips = [];
 	return out;
-}
-
-type DirectAutoAuthResult =
-	| { status: "skipped" }
-	| { status: "success" }
-	| { status: "failed"; message: string };
-
-function getDirectAuthRequiredMessage(
-	state: McpExtensionState,
-	serverName: string,
-	defaultMessage = `MCP server "${serverName}" requires OAuth authentication. Run mcp({ action: "auth-start", server: "${serverName}" }) to get a browser URL, or open /pix mcp and select the server in an interactive local session.`,
-): string {
-	return formatAuthRequiredMessage(state.config, serverName, defaultMessage);
-}
-
-function getDirectAuthFailedMessage(
-	state: McpExtensionState,
-	serverName: string,
-	message: string,
-): string {
-	const customGuidance = state.config.settings?.authRequiredMessage;
-	if (customGuidance) {
-		return `OAuth authentication failed for "${serverName}": ${message}. ${getDirectAuthRequiredMessage(state, serverName)}`;
-	}
-	return `OAuth authentication failed for "${serverName}": ${message}. Run mcp({ action: "auth-start", server: "${serverName}" }) to get a browser URL, or open /pix mcp and select the server in an interactive local session.`;
-}
-
-async function attemptDirectAutoAuth(
-	state: McpExtensionState,
-	serverName: string,
-): Promise<DirectAutoAuthResult> {
-	if (state.config.settings?.autoAuth !== true) {
-		return { status: "skipped" };
-	}
-
-	const definition = state.config.mcpServers[serverName];
-	if (!definition || !supportsOAuth(definition) || !definition.url) {
-		return { status: "skipped" };
-	}
-
-	const grantType = definition.oauth
-		? (definition.oauth.grantType ?? "authorization_code")
-		: "authorization_code";
-	if (!state.ui && grantType !== "client_credentials") {
-		return {
-			status: "failed",
-			message: getDirectAuthRequiredMessage(
-				state,
-				serverName,
-				`MCP server "${serverName}" requires OAuth authentication. Run mcp({ action: "auth-start", server: "${serverName}" }) to get a browser URL, or open /pix mcp and select the server in an interactive local session.`,
-			),
-		};
-	}
-
-	try {
-		await authenticate(serverName, definition.url, definition);
-		return { status: "success" };
-	} catch (error) {
-		const message = getErrorMessage(error);
-		return {
-			status: "failed",
-			message: getDirectAuthFailedMessage(state, serverName, message),
-		};
-	}
 }
 
 export function resolveDirectTools(
@@ -389,7 +316,7 @@ export function createDirectToolExecutor(
 
 		if (!connected && state.manager.getConnection(spec.serverName)?.status === "needs-auth") {
 			autoAuthAttempted = true;
-			const autoAuth = await attemptDirectAutoAuth(state, spec.serverName);
+			const autoAuth = await attemptAutoAuth(state, spec.serverName, "MCP server");
 			if (autoAuth.status === "failed") {
 				return {
 					content: [{ type: "text" as const, text: autoAuth.message }],
@@ -406,7 +333,7 @@ export function createDirectToolExecutor(
 		if (!connected) {
 			const authConnection = state.manager.getConnection(spec.serverName);
 			if (authConnection?.status === "needs-auth") {
-				const message = getDirectAuthRequiredMessage(state, spec.serverName);
+				const message = getAuthRequiredMessage(state, spec.serverName, "MCP server");
 				return {
 					content: [{ type: "text" as const, text: message }],
 					details: { error: "auth_required", server: spec.serverName, message, autoAuthAttempted },
@@ -432,156 +359,26 @@ export function createDirectToolExecutor(
 			};
 		}
 
-		let uiSession: UiSessionRuntime | null = null;
-		const requestOptions =
-			state.manager.getRequestOptions?.(spec.serverName, signal) ??
-			(signal ? { signal } : undefined);
-
-		const outputGuardOptions = resolveMcpOutputGuardOptions(state.config.settings);
-
-		try {
-			state.manager.touch(spec.serverName);
-			state.manager.incrementInFlight(spec.serverName);
-
-			if (spec.resourceUri) {
-				const result = await connection.client.readResource(
-					{ uri: spec.resourceUri },
-					requestOptions,
-				);
-				const content = (result.contents ?? []).map((c) => ({
-					type: "text" as const,
-					text:
-						"text" in c
-							? c.text
-							: "blob" in c
-								? `[Binary data: ${(c as { mimeType?: string }).mimeType ?? "unknown"}]`
-								: JSON.stringify(c),
-				}));
-				const guarded = await guardMcpOutput(
-					content.length > 0 ? content : [{ type: "text" as const, text: "(empty resource)" }],
-					outputGuardOptions,
-				);
-				return {
-					content: guarded.content,
-					details: {
-						server: spec.serverName,
-						resourceUri: spec.resourceUri,
-						...guardedMcpDetails(guarded),
+		const outcome = await callMcpTool(state, spec.serverName, connection, spec, params, signal, {
+			assumeUiOpen: true,
+		});
+		const { failure } = outcome;
+		const server = spec.serverName;
+		return {
+			content: outcome.content,
+			details: failure
+				? {
+						error: failure.error,
+						server,
+						...(failure.error === "url_elicitation_required" ? { action: failure.action } : {}),
+						...outcome.guardDetails,
+					}
+				: {
+						server,
+						...(spec.resourceUri ? { resourceUri: spec.resourceUri } : { tool: spec.originalName }),
+						...(outcome.uiOpen ? { uiOpen: true } : {}),
+						...outcome.guardDetails,
 					},
-				};
-			}
-
-			const hasUi = !!spec.uiResourceUri;
-			uiSession = hasUi
-				? await maybeStartUiSession(state, {
-						serverName: spec.serverName,
-						toolName: spec.originalName,
-						toolArgs: params ?? {},
-						uiResourceUri: spec.uiResourceUri!,
-						streamMode: spec.uiStreamMode,
-					})
-				: null;
-
-			const resultPromise = connection.client.callTool(
-				{
-					name: spec.originalName,
-					arguments: params ?? {},
-					_meta: uiSession?.requestMeta,
-				},
-				requestOptions,
-			);
-
-			const result = await abortable(resultPromise, signal);
-			// SAFETY: callTool returns the SDK CallToolResult shape; the local widened
-			// result type is structurally the same, only nominally distinct here.
-			uiSession?.sendToolResult(
-				result as unknown as import("@modelcontextprotocol/client").CallToolResult,
-			);
-
-			if (result.isError) {
-				const mcpContent = (result.content ?? []) as McpContent[];
-				const content = transformMcpContent(mcpContent);
-				const outputContent =
-					content.length > 0 ? content : [{ type: "text" as const, text: "(empty result)" }];
-				const schemaText = spec.inputSchema
-					? `\n\nExpected parameters:\n${formatSchema(spec.inputSchema)}`
-					: "";
-				const guarded = await guardMcpOutput(outputContent, {
-					...outputGuardOptions,
-					prefix: "Error: ",
-					suffix: schemaText,
-					emptyTextFallback: "Tool execution failed",
-				});
-				return {
-					content: guarded.content,
-					details: { error: "tool_error", server: spec.serverName, ...guardedMcpDetails(guarded) },
-				};
-			}
-
-			const content = resolveMcpResultContent(result as Record<string, unknown>);
-			const outputContent =
-				content.length > 0 ? content : [{ type: "text" as const, text: "(empty result)" }];
-			if (hasUi) {
-				const uiMessage = uiSession?.reused
-					? "Updated the open UI."
-					: "📺 Interactive UI is now open in your browser. I'll respond to your prompts and intents as you interact with it.";
-				const guarded = await guardMcpOutput(outputContent, {
-					...outputGuardOptions,
-					suffix: `\n\n${uiMessage}`,
-				});
-				return {
-					content: guarded.content,
-					details: {
-						server: spec.serverName,
-						tool: spec.originalName,
-						uiOpen: true,
-						...guardedMcpDetails(guarded),
-					},
-				};
-			}
-
-			const guarded = await guardMcpOutput(outputContent, { ...outputGuardOptions });
-			return {
-				content: guarded.content,
-				details: {
-					server: spec.serverName,
-					tool: spec.originalName,
-					...guardedMcpDetails(guarded),
-				},
-			};
-		} catch (error) {
-			if (isUrlElicitationRequired(error)) {
-				const action = await state.manager.handleUrlElicitationRequired(spec.serverName, error);
-				const message =
-					action === "accept"
-						? "The original MCP tool did not run. Complete the opened browser interaction, then retry the tool."
-						: `The URL interaction was ${action === "decline" ? "declined" : "cancelled"}.`;
-				uiSession?.sendToolCancelled(message);
-				return {
-					content: [{ type: "text" as const, text: message }],
-					details: { error: "url_elicitation_required", server: spec.serverName, action },
-				};
-			}
-			const message = getErrorMessage(error);
-			uiSession?.sendToolCancelled(message);
-			const schemaText = spec.inputSchema
-				? `\n\nExpected parameters:\n${formatSchema(spec.inputSchema)}`
-				: "";
-			const guarded = await guardMcpOutput([{ type: "text" as const, text: message }], {
-				...outputGuardOptions,
-				prefix: "Failed to call tool: ",
-				suffix: schemaText,
-			});
-			return {
-				content: guarded.content,
-				details: { error: "call_failed", server: spec.serverName, ...guardedMcpDetails(guarded) },
-			};
-		} finally {
-			if (uiSession?.reused) {
-				uiSession.close();
-			}
-			state.manager.decrementInFlight(spec.serverName);
-			state.manager.touch(spec.serverName);
-		}
+		};
 	};
 }

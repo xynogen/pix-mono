@@ -1,10 +1,8 @@
 // metadata-cache.ts - Persistent MCP metadata cache
 
-import { dirname } from "node:path";
-import { writeFileAtomicSync } from "@xynogen/pix-runtime/atomic-write";
 import { createHash } from "@xynogen/pix-runtime/crypto";
-import { existsSync, mkdirSync, readFileSync } from "@xynogen/pix-runtime/fs";
 import { getAgentPath } from "./agent-dir.ts";
+import { loadVersionedCache, saveVersionedCache } from "./json-cache.ts";
 import { resourceNameToToolName } from "./resource-tools.ts";
 import type { McpResource, McpTool, ServerEntry, ToolMetadata } from "./types.ts";
 import { formatToolName, isToolHidden } from "./types.ts";
@@ -52,40 +50,11 @@ export function getMetadataCachePath(): string {
 }
 
 export function loadMetadataCache(): MetadataCache | null {
-	const cachePath = getMetadataCachePath();
-	if (!existsSync(cachePath)) return null;
-	try {
-		const raw = JSON.parse(readFileSync(cachePath, "utf-8"));
-		if (!raw || typeof raw !== "object") return null;
-		if (raw.version !== CACHE_VERSION) return null;
-		if (!raw.servers || typeof raw.servers !== "object") return null;
-		return raw as MetadataCache;
-	} catch {
-		return null;
-	}
+	return loadVersionedCache<MetadataCache>(getMetadataCachePath(), CACHE_VERSION, "servers");
 }
 
 export function saveMetadataCache(cache: MetadataCache): void {
-	const cachePath = getMetadataCachePath();
-	const dir = dirname(cachePath);
-	mkdirSync(dir, { recursive: true });
-
-	const merged: MetadataCache = { version: CACHE_VERSION, servers: {} };
-	try {
-		if (existsSync(cachePath)) {
-			const existing = JSON.parse(readFileSync(cachePath, "utf-8")) as MetadataCache;
-			if (existing && existing.version === CACHE_VERSION && existing.servers) {
-				merged.servers = { ...existing.servers };
-			}
-		}
-	} catch {
-		// Ignore parse errors and proceed with empty cache
-	}
-
-	merged.version = CACHE_VERSION;
-	merged.servers = { ...merged.servers, ...cache.servers };
-
-	writeFileAtomicSync(cachePath, JSON.stringify(merged, null, 2));
+	saveVersionedCache(getMetadataCachePath(), CACHE_VERSION, "servers", cache.servers);
 }
 
 export function computeServerHash(definition: ServerEntry): string {

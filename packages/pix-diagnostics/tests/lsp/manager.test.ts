@@ -66,11 +66,9 @@ function fakeTransport(diagnostics: LspDiagnostic[] = []): TransportLike {
 		async request<T>() {
 			return [] as T;
 		},
-		isPullCapable: () => true,
 		updateEwma: (ms) => versions.push(ms),
 		getEwma: () => 0,
 		state: () => (stopped ? "stopped" : "ready"),
-		stderrTail: () => "",
 		async stop() {
 			stopped = true;
 		},
@@ -115,7 +113,6 @@ function createManagerHarness(options: HarnessOptions = {}): Harness {
 			state.starts++;
 			if (options.pausedStart) await gate;
 			const t = fakeTransport(options.diagnostics ?? []);
-			t.isPullCapable = () => false;
 			if (options.confirmed === false) t.waitForDiagnostics = async () => undefined;
 			const originalStop = t.stop;
 			t.stop = async () => {

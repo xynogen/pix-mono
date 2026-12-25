@@ -1,3 +1,4 @@
+import { getErrorMessage } from "./errors.ts";
 export interface ToolExecutionContext<U> {
 	update(value: U): void;
 	onCleanup(cleanup: () => void): void;
@@ -67,7 +68,7 @@ export function makeFailureResult(
 		content: [
 			{
 				type: "text" as const,
-				text: cancelled ? cancelledText : error instanceof Error ? error.message : String(error),
+				text: cancelled ? cancelledText : getErrorMessage(error),
 			},
 		],
 		details: {

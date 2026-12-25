@@ -1,6 +1,5 @@
 import { describe, expect, it } from "bun:test";
 import {
-	buildHelp,
 	buildPrompt,
 	LEVEL_NUMBERS,
 	LEVELS,
@@ -120,30 +119,6 @@ describe("numeric levels", () => {
 });
 
 // ── buildHelp ─────────────────────────────────────────────────────────────────
-
-describe("buildHelp", () => {
-	it("lists numeric shortcuts", () => {
-		const help = buildHelp("off");
-		expect(help).toContain("1");
-		expect(help).toContain("lite");
-		expect(help).toContain("2");
-		expect(help).toContain("full");
-		expect(help).toContain("3");
-		expect(help).toContain("ultra");
-	});
-
-	it("shows current level when active", () => {
-		expect(buildHelp("ultra")).toContain("ULTRA");
-	});
-
-	it("shows off when disabled", () => {
-		expect(buildHelp("off")).toContain("off");
-	});
-
-	it("mentions config", () => {
-		expect(buildHelp("off")).toContain("config");
-	});
-});
 
 // ── buildPrompt ───────────────────────────────────────────────────────────────
 

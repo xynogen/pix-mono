@@ -16,6 +16,7 @@
 import { basename, join, resolve } from "node:path";
 import { existsSync, readFileSync, realpathSync, statSync } from "@xynogen/pix-runtime/fs";
 import { expandHome } from "@xynogen/pix-runtime/paths";
+import { shellQuote } from "@xynogen/pix-runtime/shell-quote";
 
 /** Default files scanned at the repo root, later entries override earlier. */
 const DEFAULT_FILES = [".env", ".env.local"] as const;
@@ -210,11 +211,6 @@ export function shellPrelude(keys: readonly string[], reg: Map<string, string>):
 		if (v !== undefined) lines.push(`export ${k}=${shellQuote(v)}`);
 	}
 	return lines.length ? `${lines.join("\n")}\n` : "";
-}
-
-/** Single-quote a value for safe embedding in a POSIX shell command. */
-export function shellQuote(value: string): string {
-	return `'${value.replace(/'/g, `'\\''`)}'`;
 }
 
 /**

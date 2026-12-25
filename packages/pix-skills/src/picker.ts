@@ -7,16 +7,10 @@
  */
 
 import { chipTag, SKILL_TAG } from "@xynogen/pix-pretty/chips";
+import { installEditorTrigger } from "@xynogen/pix-pretty/editor-trigger";
 import { frameLines, modalWidth } from "@xynogen/pix-pretty/modal-frame";
 import { fadeLine } from "@xynogen/pix-pretty/text";
-import { showTransientMessage } from "@xynogen/pix-pretty/transient-error";
-import {
-	CustomEditor,
-	fuzzyFilter,
-	matchesKey,
-	mixColors,
-	type TUI,
-} from "@xynogen/pix-pretty/tui";
+import { fuzzyFilter, matchesKey, mixColors } from "@xynogen/pix-pretty/tui";
 import type { ThemeLike } from "@xynogen/pix-pretty/types";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import type { ExtensionAPI } from "@xynogen/pix-runtime/host";
@@ -224,45 +218,6 @@ export class SkillPicker {
 	}
 }
 
-/**
- * Open the picker on a boundary `$` (line start or after whitespace).
- * ponytail: mirrors pix-search's `@` trigger. Move both to a pix-pretty
- * `editor-trigger` subpath if a third trigger appears (needs a minor bump).
- */
-export function attachSkillPicker(
-	editor: CustomEditor,
-	tui: TUI,
-	open: () => Promise<SkillItem | null>,
-	onError: (message: string) => void,
-): void {
-	const handleInput = editor.handleInput.bind(editor);
-	let inPaste = false;
-	const run = async () => {
-		try {
-			const item = await open();
-			editor.insertTextAtCursor(item ? skillToken(item) : "$");
-		} catch (error) {
-			editor.insertTextAtCursor("$");
-			onError(`Skill picker failed: ${getErrorMessage(error)}`);
-		} finally {
-			tui.requestRender();
-		}
-	};
-	editor.handleInput = (data: string) => {
-		// A pasted `$` (bracketed paste, maybe split across chunks) is not a shortcut.
-		for (const marker of data.matchAll(/\x1b\[(200|201)~/g)) inPaste = marker[1] === "200";
-		if (!inPaste && data === "$") {
-			const cursor = editor.getCursor();
-			const before = (editor.getLines()[cursor.line] ?? "").slice(0, cursor.col);
-			if (before === "" || /\s$/.test(before)) {
-				void run();
-				return;
-			}
-		}
-		handleInput(data);
-	};
-}
-
 export function registerSkillPicker(
 	pi: ExtensionAPI,
 	listLocal: () => SkillItem[],
@@ -290,21 +245,13 @@ export function registerSkillPicker(
 				{ overlay: true, overlayOptions: { anchor: "center", width: "60%", maxHeight: "60%" } },
 			);
 
-		const previous = ctx.ui.getEditorComponent();
-		ctx.ui.setEditorComponent((tui, theme, kb) => {
-			const editor = previous?.(tui, theme, kb) ?? new CustomEditor(tui, theme, kb);
-			if (editor instanceof CustomEditor) {
-				attachSkillPicker(editor, tui, open, (message) =>
-					showTransientMessage(ctx.ui, message, "error"),
-				);
-			} else {
-				showTransientMessage(
-					ctx.ui,
-					"pix-skills: $ picker requires a CustomEditor; existing editor kept.",
-					"warning",
-				);
-			}
-			return editor;
+		installEditorTrigger(ctx.ui, "pix-skills", {
+			key: "$",
+			label: "Skill",
+			open: async () => {
+				const item = await open();
+				return item ? skillToken(item) : null;
+			},
 		});
 	});
 }

@@ -5,12 +5,10 @@ import {
 	bodyLine,
 	fadeRulePaint,
 	frameToolResult,
-	frameToolSection,
 	moreLines,
 	reuseText,
 	rule,
 	ruleFrame,
-	sectionFrame,
 	sectionRule,
 	titleBlock,
 	unframeToolResult,
@@ -103,18 +101,6 @@ describe("frameToolResult", () => {
 		expect(rerendered).toBe(first);
 		expect(rerendered.render(4)).toEqual(["result", "<error>────</error>"]);
 	});
-
-	it("keeps solid top and bottom rules for explicit sections", () => {
-		const child = new MockTextComponent();
-		child.setText("details");
-		const theme: FgTheme = { fg: (key, text) => `[${key}]${text}[/${key}]` };
-
-		expect(frameToolSection(child, theme, false).render(4)).toEqual([
-			"[success]────[/success]",
-			"details",
-			"[success]────[/success]",
-		]);
-	});
 });
 
 describe("rule", () => {
@@ -166,15 +152,6 @@ describe("ruleFrame", () => {
 	it("paints only the close via the supplied status paint", () => {
 		const green = (s: string) => `<G>${s}</G>`;
 		expect(ruleFrame(["x"], [], 4, green)).toEqual(["x", "<G>────</G>"]);
-	});
-});
-
-describe("sectionFrame", () => {
-	it("preserves explicit solid top and bottom section rules", () => {
-		const out = sectionFrame(["only"], [], 4);
-		expect(plain(out[0]!)).toBe("────");
-		expect(out[1]).toBe("only");
-		expect(plain(out[2]!)).toBe("────");
 	});
 });
 

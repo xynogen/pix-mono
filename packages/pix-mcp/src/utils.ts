@@ -1,4 +1,3 @@
-import type { ExtensionAPI } from "@xynogen/pix-runtime/host";
 import { openTarget } from "@xynogen/pix-runtime/os";
 import { expandHome } from "@xynogen/pix-runtime/paths";
 import type { McpConfig, ServerEntry } from "./types.ts";
@@ -8,11 +7,11 @@ import type { McpConfig, ServerEntry } from "./types.ts";
  * per OS (open / cmd start / xdg-open / wslview) and resolves it through
  * binary.json, so a missing opener reports an install hint.
  */
-export async function openUrl(_pi: ExtensionAPI, url: string, browser?: string): Promise<void> {
+export async function openUrl(url: string, browser?: string): Promise<void> {
 	await openTarget(url, { app: browser });
 }
 
-export async function openPath(_pi: ExtensionAPI, targetPath: string): Promise<void> {
+export async function openPath(targetPath: string): Promise<void> {
 	await openTarget(targetPath);
 }
 

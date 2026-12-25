@@ -50,7 +50,6 @@
 	},
 	"dependencies": {
 		"@modelcontextprotocol/client": "^2.3.1",
-		"@modelcontextprotocol/ext-apps": "^1.2.2",
 		"@xynogen/pix-pretty": "^4.0.0",
 		"@xynogen/pix-runtime": "^0.26.2",
 		"open": "^10.2.0",

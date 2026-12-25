@@ -136,35 +136,14 @@ export function parseExtSelectors(entries: string[]): {
 	return { extNames, narrowing };
 }
 
-/** Default max turns. undefined = unlimited (no turn limit). */
-let defaultMaxTurns: number | undefined;
-
 /** Normalize max turns. undefined or 0 = unlimited, otherwise minimum 1. */
 export function normalizeMaxTurns(n: number | undefined): number | undefined {
 	if (n == null || n === 0) return undefined;
 	return Math.max(1, n);
 }
 
-/** Get the default max turns value. undefined = unlimited. */
-export function getDefaultMaxTurns(): number | undefined {
-	return defaultMaxTurns;
-}
-/** Set the default max turns value. undefined or 0 = unlimited, otherwise minimum 1. */
-export function setDefaultMaxTurns(n: number | undefined): void {
-	defaultMaxTurns = normalizeMaxTurns(n);
-}
-
 /** Additional turns allowed after the soft limit steer message. */
-let graceTurns = 5;
-
-/** Get the grace turns value. */
-export function getGraceTurns(): number {
-	return graceTurns;
-}
-/** Set the grace turns value (minimum 1). */
-export function setGraceTurns(n: number): void {
-	graceTurns = Math.max(1, n);
-}
+const GRACE_TURNS = 5;
 
 /** Info about a tool event in the subagent. */
 export interface ToolActivity {
@@ -327,7 +306,7 @@ export function attachTurnLimit(
 	// window covers the reasoning phase too (usage.output includes reasoning
 	// tokens; a text-delta-only window makes t/s wildly high for thinking models).
 	let messageStartAt = 0;
-	const effectiveGrace = options.graceTurns ?? graceTurns;
+	const effectiveGrace = options.graceTurns ?? GRACE_TURNS;
 
 	const unsubscribe = session.subscribe((event: AgentSessionEvent) => {
 		if (event.type === "turn_end") {
@@ -535,7 +514,7 @@ export async function runAgent(
 	const configCwd = options.configCwd ?? effectiveCwd;
 
 	options.signal?.throwIfAborted();
-	const env = await detectEnv(options.pi, effectiveCwd);
+	const env = await detectEnv(effectiveCwd);
 	options.signal?.throwIfAborted();
 
 	// Get parent system prompt for append-mode agents
@@ -741,7 +720,7 @@ export async function runAgent(
 	options.onSessionCreated?.(session);
 
 	// Track turns for graceful max_turns enforcement via the shared helper.
-	const maxTurns = normalizeMaxTurns(options.maxTurns ?? agentConfig?.maxTurns ?? defaultMaxTurns);
+	const maxTurns = normalizeMaxTurns(options.maxTurns ?? agentConfig?.maxTurns);
 	const turnLimit = attachTurnLimit(session, {
 		maxTurns,
 		onTurnEnd: options.onTurnEnd,
@@ -844,14 +823,6 @@ export async function resumeAgent(
 		aborted: turnLimit.wasAborted(),
 		steered: turnLimit.wasSteered(),
 	};
-}
-
-/**
- * Send a steering message to a running subagent.
- * The message will interrupt the agent after its current tool execution.
- */
-export async function steerAgent(session: AgentSession, message: string): Promise<void> {
-	await session.steer(message);
 }
 
 /**

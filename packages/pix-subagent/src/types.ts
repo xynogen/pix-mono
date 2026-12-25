@@ -64,9 +64,6 @@ export interface AgentDetails {
 /** Agent type: any string name (built-in defaults or user-defined). */
 export type SubagentType = string;
 
-/** Names of the four embedded default agents. */
-export const DEFAULT_AGENT_NAMES = ["general", "Explore", "Plan", "Mentor"] as const;
-
 /** Unified agent configuration — used for both default and user-defined agents. */
 export interface AgentConfig {
 	name: string;

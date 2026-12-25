@@ -11,13 +11,7 @@ import {
 	AgentManager,
 } from "../src/agent-manager.ts";
 import type { RunOptions, RunResult } from "../src/agent-runner.ts";
-import {
-	getAgentConfig,
-	getAllTypes,
-	isDefaultsDisabled,
-	registerAgents,
-	setDefaultsDisabled,
-} from "../src/agent-types.ts";
+import { getAgentConfig, getAllTypes, registerAgents } from "../src/agent-types.ts";
 import registerPixSubagent from "../src/index.ts";
 import {
 	type AgentActivity,
@@ -76,12 +70,9 @@ function capture(
 }
 
 function saveRegistry() {
-	const disabled = isDefaultsDisabled();
 	const agents = new Map(getAllTypes().map((name) => [name, getAgentConfig(name) as AgentConfig]));
 	return () => {
-		setDefaultsDisabled(true);
 		registerAgents(agents);
-		setDefaultsDisabled(disabled);
 	};
 }
 
@@ -112,7 +103,6 @@ test("captures registered agent, control and utility render states", async () =>
 	try {
 		process.chdir(fixture.agentDir);
 		process.env.PI_CODING_AGENT_DIR = fixture.agentDir;
-		setDefaultsDisabled(false);
 		registerPixSubagent(host as never);
 		expect([...tools.keys()]).toEqual(["agent", "agent_control"]);
 		const agent = tools.get("agent")!;
@@ -557,7 +547,6 @@ test("captures the registered widget and status through same-component transitio
 		},
 	};
 	try {
-		setDefaultsDisabled(false);
 		registerAgents(new Map());
 		widget.setUICtx({
 			theme,
@@ -743,7 +732,6 @@ test("captures registered lifecycle delivery and consumption without a real runn
 	try {
 		process.chdir(fixture.agentDir);
 		process.env.PI_CODING_AGENT_DIR = fixture.agentDir;
-		setDefaultsDisabled(false);
 		registerPixSubagent(host as never);
 		hooks.get("session_start")?.({}, context);
 		const agent = tools.get("agent")!;

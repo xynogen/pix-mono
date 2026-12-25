@@ -12,7 +12,8 @@ import type { AgentToolUpdateCallback, ExtensionContext } from "@earendil-works/
 import { type CollapseState, tickCollapse } from "@xynogen/pix-runtime/collapse";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import type { FileView } from "@xynogen/pix-runtime/files";
-import { resolveBaseBackground } from "./ansi.ts";
+import { DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES } from "@xynogen/pix-runtime/host";
+import { truncateOutput } from "@xynogen/pix-runtime/output";
 import { collapsedCommandRow, commandPreview } from "./command-preview.ts";
 import { fileViewSummary, renderFileView } from "./file-view.ts";
 import { bodyLine, bodyText, frameToolResult, outputBodyRows, reuseText } from "./frame.ts";
@@ -27,6 +28,7 @@ import {
 import { renderBashOutput } from "./renderers.ts";
 import { getTextContent, isTextContent, setResultDetails } from "./result.ts";
 import { keepSgr } from "./sanitize.ts";
+import { normalizeLineEndings } from "./text.ts";
 import type { ToolContext } from "./tools/context.ts";
 import type {
 	BashParams,
@@ -130,7 +132,6 @@ export function registerShellTool(
 		},
 
 		renderCall(args: BashParams, theme: ThemeLike, renderCtx: RenderContextLike) {
-			resolveBaseBackground(theme);
 			const displayCmdRaw = (args.command ?? "").trim();
 			const text = reuseText(renderCtx.lastComponent, TextComponent);
 			const label = renderTitle(theme, name, renderCtx);
@@ -157,7 +158,6 @@ export function registerShellTool(
 			theme: ThemeLike,
 			renderCtx: RenderContextLike,
 		) {
-			resolveBaseBackground(theme);
 			const text = reuseText(renderCtx.lastComponent, TextComponent);
 			const d = result.details as Record<string, unknown> | undefined;
 			const isPartial = (_opt as { isPartial?: boolean } | undefined)?.isPartial === true;
@@ -284,6 +284,53 @@ export function gatedCancellation(action: string): {
 		outcome: "cancelled",
 		cancellationKind: "missing-password",
 		text: "Cancelled — Cancelled — no password entered.",
+	};
+}
+
+export function outputLineCount(output: string): number {
+	const normalized = normalizeLineEndings(output).replace(/^\n+|\n+$/g, "");
+	return normalized ? normalized.split("\n").length : 0;
+}
+
+/** Detail fields for a gated command whose credentials were rejected: the card shows stderr. */
+export function gatedRejectionFields(code: number, stderr: string) {
+	return {
+		outcome: "error" as const,
+		exitCode: code,
+		lineCount: outputLineCount(stderr),
+		_render: normalizeLineEndings(stderr),
+	};
+}
+
+/**
+ * Map a finished gated command to model text and detail fields. `header` leads the
+ * model text; `modelOutput` replaces the plain stdout+stderr join the card shows.
+ */
+export function gatedCommandOutput(
+	result: { stdout: string; stderr: string; code: number },
+	header: string,
+	modelOutput?: string,
+) {
+	const combined = [result.stdout, result.stderr].filter(Boolean).join("\n") || "(no output)";
+	const { text, truncated } = truncateOutput(modelOutput || combined);
+	const suffix = truncated
+		? `\n\n[Output truncated to ${DEFAULT_MAX_LINES} lines / ${DEFAULT_MAX_BYTES / 1024}KB]`
+		: "";
+	const rendered = normalizeLineEndings(combined)
+		.replace(/\n{3,}/g, "\n\n")
+		.replace(/^\n+|\n+$/g, "");
+	const failed = result.code !== 0;
+	return {
+		content: [{ type: "text" as const, text: `${header}\n\n${text}${suffix}` }],
+		fields: {
+			outcome: failed ? ("error" as const) : ("success" as const),
+			exitCode: result.code,
+			lineCount: outputLineCount(rendered),
+			truncated,
+			...(failed ? { errorKind: "exit-code" as const } : {}),
+			_render: rendered,
+		},
+		isError: failed,
 	};
 }
 

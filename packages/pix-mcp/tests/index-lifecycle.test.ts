@@ -5,7 +5,6 @@ const mocks = {
 	initializeMcp: mock(),
 	updateStatusBar: mock(),
 	flushMetadataCache: mock(),
-	initializeOAuth: mock().mockResolvedValue(undefined),
 	shutdownOAuth: mock().mockResolvedValue(undefined),
 	loadMcpConfig: mock((): any => ({ mcpServers: {} })),
 	loadMetadataCache: mock((): any => null),
@@ -46,7 +45,6 @@ mock.module("../src/init.ts", () => ({
 }));
 
 mock.module("../src/mcp-auth-flow.ts", () => ({
-	initializeOAuth: mocks.initializeOAuth,
 	shutdownOAuth: mocks.shutdownOAuth,
 }));
 
@@ -161,7 +159,6 @@ describe("mcpAdapter session lifecycle", () => {
 		}
 
 		mocks.initializeMcp.mockResolvedValue(createState());
-		mocks.initializeOAuth.mockResolvedValue(undefined);
 		mocks.shutdownOAuth.mockResolvedValue(undefined);
 		mocks.loadMcpConfig.mockReturnValue({ mcpServers: {} });
 		mocks.loadMetadataCache.mockReturnValue(null);
@@ -598,27 +595,6 @@ describe("mcpAdapter session lifecycle", () => {
 		} finally {
 			await handlers.get("session_shutdown")?.({});
 			consoleWarn.mockRestore();
-			consoleError.mockRestore();
-		}
-	});
-
-	it("renders OAuth initialization warnings through the session UI", async () => {
-		mocks.initializeOAuth.mockRejectedValue(new Error("auth store unavailable"));
-		const consoleError = spyOn(console, "error").mockImplementation(() => {});
-
-		try {
-			const { default: mcpAdapter } = await import("../src/index.ts");
-			const { api, handlers } = createPi();
-			mcpAdapter(api);
-			const setWidget = mock();
-
-			await handlers.get("session_start")?.({}, { hasUI: true, ui: { setWidget } });
-
-			expect(setWidget).toHaveBeenCalledWith("pix-transient-error", expect.any(Function), {
-				placement: "aboveEditor",
-			});
-			expect(consoleError).not.toHaveBeenCalled();
-		} finally {
 			consoleError.mockRestore();
 		}
 	});

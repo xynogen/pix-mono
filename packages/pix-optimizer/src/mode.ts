@@ -89,7 +89,6 @@ export function createMode<L extends string>(
 
 	pi.on("agent_start", async (_event, ctx) => syncStatus(ctx));
 	pi.on("agent_end", async (_event, ctx) => syncStatus(ctx));
-	pi.on("session_shutdown", async () => {});
 
 	async function run(value: string, ctx: ExtensionCommandContext): Promise<void> {
 		const resolved = config.resolve(value);

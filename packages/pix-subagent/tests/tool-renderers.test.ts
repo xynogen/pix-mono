@@ -12,7 +12,7 @@ import {
 const OK = padIcon(COLLAPSED_TOOL_GLYPH.success);
 const WARN = padIcon(COLLAPSED_TOOL_GLYPH.warning);
 const ERR = padIcon(COLLAPSED_TOOL_GLYPH.error);
-const STOP = padIcon("■");
+const STOP = padIcon("⊘");
 
 const theme = {
 	fg: (_color: string, text: string) => text,

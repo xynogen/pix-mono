@@ -2,8 +2,9 @@ import { expect, test } from "bun:test";
 import { CustomEditor, type KeybindingsManager } from "@earendil-works/pi-coding-agent";
 import type { EditorTheme, TUI } from "@earendil-works/pi-tui";
 import { installChips } from "@xynogen/pix-pretty/chips";
+import { attachEditorTrigger } from "@xynogen/pix-pretty/editor-trigger";
 import { captureRows, roleTheme, withUiFixture } from "../../../scripts/ui-capture.ts";
-import { attachPicker, pathToken } from "../src/editor.ts";
+import { pathToken } from "../src/editor.ts";
 
 test("real editor captures plain tokens and both picker/chip adapter orders", async () => {
 	const fixture = await withUiFixture();
@@ -29,10 +30,10 @@ test("real editor captures plain tokens and both picker/chip adapter orders", as
 		let completed = new Promise<void>((resolve) => {
 			notify = resolve;
 		});
-		attachPicker(
+		attachEditorTrigger(
 			plain,
 			tui,
-			async () => "a b/c.ts",
+			{ key: "@", label: "File", open: async () => pathToken("a b/c.ts") },
 			(message) => {
 				throw new Error(message);
 			},
@@ -46,10 +47,10 @@ test("real editor captures plain tokens and both picker/chip adapter orders", as
 		for (const pickerFirst of [false, true]) {
 			const editor = new CustomEditor(tui, theme, kb);
 			const picker = () =>
-				attachPicker(
+				attachEditorTrigger(
 					editor,
 					tui,
-					async () => "packages/my folder/",
+					{ key: "@", label: "File", open: async () => pathToken("packages/my folder/") },
 					(message) => {
 						throw new Error(message);
 					},

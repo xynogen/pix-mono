@@ -1,7 +1,7 @@
 /**
  * icon-persist.ts — disk persistence for the global icon mode.
  *
- * Reads/writes the icon mode via the unified pix.json config
+ * Reads the icon mode from the unified pix.json config
  * (`~/.pi/agent/pix.json` → `pretty.icons`). Kept separate from
  * icon-catalog.ts so the catalog resolver stays pure (no fs) and trivially
  * testable.
@@ -9,28 +9,12 @@
  * Precedence: env PRETTY_ICONS → pix.json pretty.icons → default ("nerd")
  */
 
-import { config, onConfigChange, updateConfig } from "@xynogen/pix-runtime/config";
+import { config, onConfigChange } from "@xynogen/pix-runtime/config";
 import { prettySection } from "@xynogen/pix-runtime/sections";
 import { ICON_MODES, type IconMode, setIconMode } from "./icon-catalog.ts";
 
 function isIconMode(m: string): m is IconMode {
 	return (ICON_MODES as readonly string[]).includes(m);
-}
-
-/** Read the persisted icon mode from pix.json, or undefined if unset/invalid. */
-export function loadIconMode(): IconMode | undefined {
-	try {
-		const mode = config(prettySection).icons;
-		if (mode == null) return undefined;
-		return isIconMode(mode) ? mode : undefined;
-	} catch {
-		return undefined;
-	}
-}
-
-/** Persist the icon mode to pix.json (`pretty.icons`). */
-export async function saveIconMode(mode: IconMode): Promise<void> {
-	await updateConfig(prettySection, { icons: mode });
 }
 
 /**

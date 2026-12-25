@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join, posix } from "node:path";
 import type { EditOperations, WriteOperations } from "@earendil-works/pi-coding-agent";
+import { getErrorMessage } from "./errors.ts";
 import { runBinary } from "./exec.ts";
 import { ioTimeoutMs } from "./io.ts";
 import { tempDir } from "./paths.ts";
@@ -113,7 +114,7 @@ export async function withSftp<T>(
 					opts.signal?.throwIfAborted();
 					if (
 						!/(?:^|\n)(?:Can.t ls: .* not found|.*: No such file or directory)\s*$/i.test(
-							error instanceof Error ? error.message : String(error),
+							getErrorMessage(error),
 						)
 					)
 						throw error;

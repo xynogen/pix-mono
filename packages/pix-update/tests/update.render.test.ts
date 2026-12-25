@@ -1,13 +1,13 @@
 import { expect, jest, spyOn, test } from "bun:test";
-import { FooterComponent, InteractiveMode } from "@earendil-works/pi-coding-agent";
+import { InteractiveMode } from "@earendil-works/pi-coding-agent";
 import { Container, getKeybindings } from "@earendil-works/pi-tui";
 import type { ConfirmUI } from "@xynogen/pix-pretty/confirm";
 import * as binaries from "@xynogen/pix-runtime/binaries";
 import * as exec from "@xynogen/pix-runtime/exec";
 import { captureRows, roleTheme, withUiFixture } from "../../../scripts/ui-capture.ts";
-import registerUpdate, { withSpinner } from "../src/update.ts";
+import registerUpdate from "../src/update.ts";
 
-test("captures actual update confirmation and fixed spinner footer statuses without a runner", async () => {
+test("captures actual update confirmation and cancellation without a runner", async () => {
 	const fixture = await withUiFixture();
 	jest.useFakeTimers();
 	const globals = globalThis as unknown as Record<symbol, unknown>;
@@ -66,47 +66,6 @@ test("captures actual update confirmation and fixed spinner footer statuses with
 		await pending;
 		expect(notices).toEqual([["Update cancelled.", "info"]]);
 		captures.cancelled = captureRows(chatContainer, { width: 80, surface: "component" });
-		const statuses = new Map<string, string>();
-		// ponytail: render the checked host footer with fixed observations, not a live session or host settings.
-		const footer = {
-			autoCompactEnabled: false,
-			session: {
-				state: {},
-				sessionManager: { getCwd: () => "/fixture", getSessionName: () => undefined },
-			},
-			getSessionStats: () => ({
-				usageTotals: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0 },
-				contextUsage: { contextWindow: 128000, percent: 0 },
-			}),
-			footerData: {
-				getGitBranch: () => undefined,
-				getAvailableProviderCount: () => 1,
-				getExtensionStatuses: () => statuses,
-			},
-		};
-		for (const fail of [false, true]) {
-			const work = withSpinner(
-				{
-					setStatus: (key, value) => {
-						if (value === undefined) statuses.delete(key);
-						else statuses.set(key, value);
-					},
-				},
-				"update",
-				"Checking Pi version",
-				async () => {
-					captures[fail ? "statusFailure" : "status"] = captureRows(
-						{ render: (width) => FooterComponent.prototype.render.call(footer as never, width) },
-						{ width: 80, surface: "component" },
-					);
-					if (fail) throw new Error("fixture failure");
-					return "done";
-				},
-			);
-			if (fail) await expect(work).rejects.toThrow("fixture failure");
-			else expect(await work).toBe("done");
-			expect(statuses.size).toBe(0);
-		}
 		expect(captures).toMatchSnapshot();
 	} finally {
 		component?.handleInput("\x1b");

@@ -6,6 +6,7 @@ import type {
 	ElicitResult,
 	JsonSchemaType,
 } from "@modelcontextprotocol/client";
+import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import type { ExtensionUIContext } from "@xynogen/pix-runtime/host";
 import open from "open";
@@ -189,7 +190,7 @@ async function collectField(
 		while (true) {
 			const displays = uniqueLabels(
 				choices.map((choice) =>
-					selected.has(choice.value) ? `✓ ${choice.display}` : choice.display,
+					selected.has(choice.value) ? `${icon("status.ok")} ${choice.display}` : choice.display,
 				),
 			);
 			const done = uniqueAction("Done", displays);

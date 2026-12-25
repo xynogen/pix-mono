@@ -188,7 +188,7 @@ test("ask self shell, questionnaire, preview, paging, and real chips", async () 
 		editor.focused = true;
 		editor.handleInput("\x16");
 		capture("image chip", editor);
-		editor.handleInput(`\x1b[200~${"line\n".repeat(12)}\x1b[201~`);
+		editor.handleInput(`\x1b[200~${"line\n".repeat(30)}\x1b[201~`);
 		capture("text and image chips", editor);
 		expect(states.join("\n")).toMatchSnapshot();
 	} finally {

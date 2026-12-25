@@ -112,6 +112,6 @@ image chip @80
 <accent>────────────────────────────────────────────────────────────────────────────────</accent>
 text and image chips @80
 <accent>────────────────────────────────────────────────────────────────────────────────</accent>
-<raw.blue+bold>▣︎ image</raw.blue+bold><raw.dim> #1</raw.dim> <raw.green+bold>▤︎ text</raw.green+bold><raw.dim> 13 lines</raw.dim> <cursor/><inverse> </inverse>                                      
+<raw.blue+bold>▣︎ image</raw.blue+bold><raw.dim> #1</raw.dim> <raw.green+bold>▤︎ text</raw.green+bold><raw.dim> 150 chars</raw.dim> <cursor/><inverse> </inverse>                                      
 <accent>────────────────────────────────────────────────────────────────────────────────</accent>"
 `;

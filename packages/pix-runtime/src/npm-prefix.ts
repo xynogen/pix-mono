@@ -10,6 +10,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { getErrorMessage } from "./errors.ts";
 import { runBinary } from "./exec.ts";
 
 export interface PrefixInstallResult {
@@ -46,6 +47,6 @@ export async function installIntoPrefix(
 		};
 	} catch (err) {
 		signal?.throwIfAborted();
-		return { ok: false, message: err instanceof Error ? err.message : String(err) };
+		return { ok: false, message: getErrorMessage(err) };
 	}
 }

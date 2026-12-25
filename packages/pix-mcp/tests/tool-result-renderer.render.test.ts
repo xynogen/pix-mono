@@ -101,7 +101,6 @@ test("registered MCP gateway and direct tools render their own shell", async () 
 			throw new Error("Live OAuth forbidden");
 		};
 		mock.module("../src/mcp-auth-flow.ts", () => ({
-			initializeOAuth: async () => {},
 			shutdownOAuth: async () => {},
 			authenticate: forbidden,
 			startAuth: forbidden,

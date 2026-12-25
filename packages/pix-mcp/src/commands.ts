@@ -156,7 +156,6 @@ function buildSharedConfigNoticeLines(
 
 export async function openMcpSetup(
 	_state: McpExtensionState,
-	pi: ExtensionAPI,
 	ctx: ExtensionContext,
 	configOverridePath?: string,
 	mode: "empty" | "setup" = "setup",
@@ -205,7 +204,7 @@ export async function openMcpSetup(
 			return { path, serverName: repoPrompt.serverName };
 		},
 		openPath: async (targetPath: string) => {
-			await openPath(pi, targetPath);
+			await openPath(targetPath);
 		},
 		markSetupCompleted: () => {
 			persistSetupCompleted(discovery.fingerprint);
@@ -339,7 +338,7 @@ export async function openMcpPanel(
 		mcpServers: { ...state.config.mcpServers, ...Object.fromEntries(disabled) },
 	};
 	if (Object.keys(config.mcpServers).length === 0) {
-		return openMcpSetup(state, pi, ctx, configOverridePath, "empty");
+		return openMcpSetup(state, ctx, configOverridePath, "empty");
 	}
 
 	const cache = loadMetadataCache();

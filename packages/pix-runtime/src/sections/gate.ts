@@ -1,3 +1,4 @@
+import { getErrorMessage } from "../errors.ts";
 import { defineSection, enumOrDefault, isPlainObject, toStringArray } from "../schema.ts";
 
 export type GateSeverity = "risky" | "dangerous" | "critical";
@@ -30,7 +31,7 @@ function regexError(pattern: string, flags?: string): string | undefined {
 		new RegExp(pattern, flags);
 		return undefined;
 	} catch (err) {
-		return err instanceof Error ? err.message : String(err);
+		return getErrorMessage(err);
 	}
 }
 

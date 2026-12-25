@@ -80,7 +80,7 @@ export async function initializeMcp(
 		consentManager,
 		uiServer: null,
 		completedUiSessions: [],
-		openBrowser: (url: string) => openUrl(pi, url, process.env.BROWSER),
+		openBrowser: (url: string) => openUrl(url, process.env.BROWSER),
 		ui,
 		// ponytail: pix-mcp sends `display` as a label string; Pi types it as boolean and only
 		// stores it. Retype McpExtensionState.sendMessage to Pi's payload to drop this cast.

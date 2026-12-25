@@ -19,8 +19,6 @@ import type { FileFinder } from "@ff-labs/fff-node";
 // language map and function signatures stay 1:1 with upstream pi-pretty.
 export type BundledLanguage = string;
 
-export type BundledTheme = string;
-
 // ---------------------------------------------------------------------------
 // Config
 // ---------------------------------------------------------------------------
@@ -39,8 +37,6 @@ export type FgTheme = {
 	// Optional raw-ANSI accessor exposed by Pi's theme for semantic foregrounds.
 	getFgAnsi?(key: string): string;
 };
-
-export type ImageProtocol = "iterm2" | "kitty" | "none";
 
 export type ToolTextContent = TextContent;
 
@@ -165,11 +161,6 @@ export type WriteParams = {
 	content?: string;
 };
 
-// Keep a reference to the upstream input types so the import stays meaningful
-// and future drift is visible at this seam.
-export type UpstreamEditToolInput = EditToolInput;
-export type UpstreamWriteToolInput = WriteToolInput;
-
 // A single old→new replacement extracted from an edit tool call (supports both
 // the single oldText/newText shape and the batched `edits[]` shape).
 export type EditOperation = { oldText: string; newText: string };
@@ -219,31 +210,6 @@ export type GrepResultDetails = {
 	literal?: boolean;
 	ignoreCase?: boolean;
 };
-
-export type RenderDetails =
-	| { _type: "readImage"; filePath: string; data: string; mimeType: string }
-	| {
-			_type: "readFile";
-			filePath: string;
-			content: string;
-			offset: number;
-			lineCount: number;
-	  }
-	| {
-			_type: "bashResult";
-			text: string;
-			exitCode: number | null;
-			command: string;
-	  }
-	| { _type: "lsResult"; text: string; path: string; entryCount: number; paths?: string[] }
-	| FindResultDetails
-	| GrepResultDetails
-	| EditInfoDetails
-	| MultiEditInfoDetails
-	| EditDiffDetails
-	| WriteDiffDetails
-	| WriteNewDetails
-	| WriteNoChangeDetails;
 
 // --- edit/write render detail payloads (stored on result.details) ---
 export type EditInfoDetails = {
@@ -296,9 +262,3 @@ export type EditDiffDetails = {
 	language: string | undefined;
 	filePath: string;
 };
-
-export interface PiPrettyDeps {
-	sdk: PiPrettySdk;
-	TextComponent: TextComponentCtor;
-	fffModule?: OptionalFffModule;
-}

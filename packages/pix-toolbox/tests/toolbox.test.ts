@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { KeybindingsManager, TUI_KEYBINDINGS } from "@earendil-works/pi-tui";
 import { getIconMode, icon, setIconMode } from "@xynogen/pix-pretty/icon-catalog";
 import { pixRuntime } from "@xynogen/pix-runtime/config";
 import { captureRows, roleTheme, withUiFixture } from "../../../scripts/ui-capture.ts";
@@ -261,7 +262,7 @@ function makeHost(
 						const view = build(
 							{ terminal: { rows: 40 }, requestRender() {} },
 							roleTheme(),
-							undefined,
+							new KeybindingsManager(TUI_KEYBINDINGS),
 							() => {},
 						);
 						view.handleInput("/");
@@ -400,7 +401,7 @@ describe("/pix → Tools", () => {
 									},
 								},
 								roleTheme(),
-								undefined,
+								new KeybindingsManager(TUI_KEYBINDINGS),
 								(value: null) => {
 									completed = true;
 									resolve(value);
@@ -456,7 +457,12 @@ describe("/pix → Tools", () => {
 			ui: {
 				notify() {},
 				async custom(f: (...a: unknown[]) => View) {
-					view = f({ terminal: { rows: 40 }, requestRender() {} }, theme, undefined, () => {});
+					view = f(
+						{ terminal: { rows: 40 }, requestRender() {} },
+						theme,
+						new KeybindingsManager(TUI_KEYBINDINGS),
+						() => {},
+					);
 					return null;
 				},
 			},
@@ -495,7 +501,7 @@ describe("/pix → Tools", () => {
 		expect(selected()).toContain(`→ ${icon("status.pending")}   ~ hunk`);
 		v.handleInput("\x05"); // ctrl+e
 		expect(host.getActive()).toContain("hunk");
-		expect(selected()).toContain(`→ ${icon("status.pending")}   ✓ hunk`);
+		expect(selected()).toContain(`→ ${icon("status.pending")}   ${icon("status.ok")} hunk`);
 		expect(selected()).toMatch(/deferrable enabled/);
 		v.handleInput("\x06"); // ctrl+f
 		expect(host.getActive()).not.toContain("hunk");

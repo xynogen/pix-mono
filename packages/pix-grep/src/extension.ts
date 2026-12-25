@@ -1,8 +1,7 @@
+import { builtinToolContext } from "@xynogen/pix-pretty/context";
 import { fffDestroy, fffEnsureFinder, fffState, getPiPrettyFffDir } from "@xynogen/pix-pretty/fff";
 import { showTransientMessage } from "@xynogen/pix-pretty/transient-error";
-import { Text } from "@xynogen/pix-pretty/tui";
 import type { OptionalFffModule } from "@xynogen/pix-pretty/types";
-import { linkedShortPath, viewportTextConstructor } from "@xynogen/pix-pretty/utils";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import { mkdirSync } from "@xynogen/pix-runtime/fs";
 import {
@@ -12,16 +11,13 @@ import {
 	type ExtensionContext,
 } from "@xynogen/pix-runtime/host";
 import { once } from "@xynogen/pix-runtime/once";
-import { homeDir, isHomeOrFsRoot } from "@xynogen/pix-runtime/paths";
+import { isHomeOrFsRoot } from "@xynogen/pix-runtime/paths";
 import { registerGrepTool } from "./grep.ts";
 
 export default function pixGrepExtension(pi: ExtensionAPI): void {
 	once(pi, "pix-grep", () => {
 		const createGrepTool = createGrepToolDefinition ?? createGrepToolFallback;
 		if (!createGrepTool) return;
-
-		const cwd = process.cwd();
-		const home = homeDir();
 
 		// ── FFF init ────────────────────────────────────────────────────────
 		// pix-grep owns the FFF session lifecycle. pix-find shares the same
@@ -62,11 +58,6 @@ export default function pixGrepExtension(pi: ExtensionAPI): void {
 			fffDestroy();
 		});
 
-		registerGrepTool(pi, createGrepTool, {
-			cwd,
-			sp: (p: string) => linkedShortPath(cwd, home, p),
-			TextComponent: viewportTextConstructor(Text),
-			fffState,
-		});
+		registerGrepTool(pi, createGrepTool, builtinToolContext());
 	});
 }

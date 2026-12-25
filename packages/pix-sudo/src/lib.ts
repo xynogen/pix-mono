@@ -5,11 +5,6 @@
 
 import { runBinary } from "@xynogen/pix-runtime/exec";
 import type { FileView } from "@xynogen/pix-runtime/files";
-import { DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES } from "@xynogen/pix-runtime/host";
-
-// Pi's own tool-output limits (50KB / 2000 lines), so every tool caps the same way.
-export const MAX_OUTPUT_BYTES = DEFAULT_MAX_BYTES;
-export const MAX_OUTPUT_LINES = DEFAULT_MAX_LINES;
 
 // ── sudo stderr filter ───────────────────────────────────────────────────────
 

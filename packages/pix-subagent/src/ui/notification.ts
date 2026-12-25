@@ -5,6 +5,7 @@
  * the bounded result preview and diagnostic retained in the message details.
  */
 
+import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import {
 	COLLAPSED_TOOL_GLYPH,
 	clickToggle,
@@ -33,15 +34,15 @@ export function formatNotificationLine(d: NotificationDetails, theme: Notificati
 	let statusText: string;
 	switch (d.status) {
 		case "completed":
-			marker = theme.fg("success", padIcon("✓"));
+			marker = theme.fg("success", padIcon(COLLAPSED_TOOL_GLYPH.success));
 			statusText = "completed";
 			break;
 		case "steered":
-			marker = theme.fg("success", padIcon("✓"));
+			marker = theme.fg("success", padIcon(COLLAPSED_TOOL_GLYPH.success));
 			statusText = "completed (steered)";
 			break;
 		case "stopped":
-			marker = theme.fg("muted", padIcon("■"));
+			marker = theme.fg("muted", padIcon(icon("status.blocked")));
 			statusText = "stopped";
 			break;
 		case "aborted":
@@ -49,7 +50,7 @@ export function formatNotificationLine(d: NotificationDetails, theme: Notificati
 			statusText = "aborted";
 			break;
 		case "error":
-			marker = theme.fg("error", padIcon("✗"));
+			marker = theme.fg("error", padIcon(COLLAPSED_TOOL_GLYPH.error));
 			statusText = "error";
 	}
 

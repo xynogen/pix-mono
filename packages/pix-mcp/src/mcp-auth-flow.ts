@@ -16,9 +16,6 @@ import {
 	clearTokens,
 	getAuthForUrl,
 	getOAuthState,
-	hasStoredTokens,
-	isTokenExpired,
-	type StoredTokens,
 	updateOAuthState,
 } from "./mcp-auth.ts";
 import {
@@ -506,81 +503,6 @@ export async function authenticate(
 }
 
 /**
- * Get a valid access token for a server, refreshing if necessary.
- *
- * @param serverName - The name of the MCP server
- * @param serverUrl - The URL of the MCP server
- * @returns The valid tokens or null if not authenticated
- */
-export async function getValidToken(
-	serverName: string,
-	serverUrl: string,
-): Promise<StoredTokens | null> {
-	// Check if we have valid tokens
-	const entry = await getAuthForUrl(serverName, serverUrl);
-	if (!entry?.tokens) {
-		return null;
-	}
-
-	// Check expiration
-	const expired = await isTokenExpired(serverName);
-	if (expired === false) {
-		return entry.tokens;
-	}
-
-	if (expired === true && entry.tokens.refreshToken) {
-		// Token is expired, try to refresh
-		logger.debug(`MCP Auth: Token expired for ${serverName}, attempting refresh`);
-
-		try {
-			// Create auth provider for token refresh
-			const authProvider = new McpOAuthProvider(
-				serverName,
-				serverUrl,
-				{},
-				{
-					onRedirect: async () => {},
-				},
-			);
-
-			const clientInfo = await authProvider.clientInformation();
-			if (!clientInfo) {
-				logger.debug(`MCP Auth: No client info for refresh for ${serverName}`);
-				return null;
-			}
-
-			const { auth: runSdkAuth } = await loadSdk();
-			const result = await runSdkAuth(authProvider, { serverUrl });
-			if (result !== "AUTHORIZED") {
-				return null;
-			}
-			const refreshed = await getAuthForUrl(serverName, serverUrl);
-			return refreshed?.tokens ?? null;
-		} catch (error) {
-			logger.warn(`MCP Auth: Token refresh failed for ${serverName}: ${getErrorMessage(error)}`);
-			return null;
-		}
-	}
-
-	// No expiration info or no refresh token, assume valid
-	return entry.tokens;
-}
-
-/**
- * Check the authentication status for a server.
- *
- * @param serverName - The name of the MCP server
- * @returns The current auth status
- */
-export async function getAuthStatus(serverName: string): Promise<AuthStatus> {
-	const hasTokens = await hasStoredTokens(serverName);
-	if (!hasTokens) return "not_authenticated";
-
-	const expired = await isTokenExpired(serverName);
-	return expired ? "expired" : "authenticated";
-}
-
-/**
  * Remove all OAuth credentials for a server.
  *
  * @param serverName - The name of the MCP server
@@ -618,12 +540,6 @@ export function supportsOAuth(definition: ServerEntry): boolean {
 	// OAuth is enabled when auth is not specified (auto-detect)
 	return definition.auth === undefined;
 }
-
-/**
- * Initialize the OAuth system on startup.
- * OAuth callback binding is lazy and starts from startAuth() only.
- */
-export async function initializeOAuth(): Promise<void> {}
 
 /**
  * Shutdown the OAuth system.

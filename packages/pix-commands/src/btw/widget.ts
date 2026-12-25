@@ -9,6 +9,10 @@
 
 import { rule } from "@xynogen/pix-pretty/frame";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
+import {
+	DEFAULT_LINGER_BASE_MS,
+	lingerWindows as scaleLinger,
+} from "@xynogen/pix-pretty/live-widget";
 import { dotJoin, widgetActivityRow, widgetTitle } from "@xynogen/pix-pretty/render-row";
 import { truncateToWidth } from "@xynogen/pix-pretty/tui";
 import {
@@ -58,16 +62,14 @@ const ERROR_STATUSES = new Set<BtwJobStatus>(["error", "stopped"]);
 // govern the transient above-editor line.
 export const OK_LINGER_SCALE = 3;
 export const ERROR_LINGER_SCALE = 9;
-/** Fallback base when no config delay is threaded in (pure-module/test use). */
-export const DEFAULT_LINGER_BASE_MS = 10_000;
+export { DEFAULT_LINGER_BASE_MS };
 
 /** Resolve the ok/error linger windows from a base collapse delay. */
 export function lingerWindows(baseMs: number = DEFAULT_LINGER_BASE_MS): {
 	ok: number;
 	error: number;
 } {
-	const base = baseMs > 0 ? baseMs : DEFAULT_LINGER_BASE_MS;
-	return { ok: base * OK_LINGER_SCALE, error: base * ERROR_LINGER_SCALE };
+	return scaleLinger(baseMs, OK_LINGER_SCALE, ERROR_LINGER_SCALE);
 }
 
 /** True while a finished job should still linger in the widget. */

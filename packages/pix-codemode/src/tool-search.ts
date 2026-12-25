@@ -1,4 +1,3 @@
-import { resolveBaseBackground } from "@xynogen/pix-pretty/ansi";
 import { bodyBlock, bodyColumn, frameToolResult } from "@xynogen/pix-pretty/frame";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import {
@@ -78,7 +77,6 @@ function toolTable(
 }
 
 export function renderToolSearchCall(args: Args, theme: ThemeLike, ctx: Context) {
-	resolveBaseBackground(theme);
 	const text = new Text("", 0, 0);
 	if (hideCollapsedToolCall(ctx.state, ctx.expanded, (value) => text.setText(value))) return text;
 	const limit = args.limit === undefined ? "" : ` ${theme.fg("muted", `(limit ${args.limit})`)}`;
@@ -99,7 +97,6 @@ export function renderToolSearchResult(
 	theme: ThemeLike,
 	ctx: Context,
 ) {
-	resolveBaseBackground(theme);
 	const body = getTextContent(result);
 	if (options.isPartial) return new Text("", 0, 0);
 	if (ctx.isError) return frameToolResult(bodyBlock(theme.fg("error", body)), theme, true);

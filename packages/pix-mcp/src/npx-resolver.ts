@@ -1,12 +1,10 @@
 // npx-resolver.ts - Resolve npx/npm exec binaries to avoid npm parent processes
 
-import { dirname, extname, join, resolve, sep } from "node:path";
-import { writeFileAtomicSync } from "@xynogen/pix-runtime/atomic-write";
+import { extname, join, resolve, sep } from "node:path";
 import { runBinarySync, spawnBinary } from "@xynogen/pix-runtime/exec";
 import {
 	closeSync,
 	existsSync,
-	mkdirSync,
 	openSync,
 	readdirSync,
 	readFileSync,
@@ -16,6 +14,7 @@ import {
 } from "@xynogen/pix-runtime/fs";
 import { ioTimeoutMs } from "@xynogen/pix-runtime/io";
 import { getAgentPath } from "./agent-dir.ts";
+import { loadVersionedCache, saveVersionedCache } from "./json-cache.ts";
 
 const CACHE_VERSION = 1;
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -389,38 +388,11 @@ function getNpxCachePath(): string {
 }
 
 function loadCache(): NpxCache | null {
-	const cachePath = getNpxCachePath();
-	if (!existsSync(cachePath)) return null;
-	try {
-		const raw = JSON.parse(readFileSync(cachePath, "utf-8"));
-		if (!raw || typeof raw !== "object") return null;
-		if (raw.version !== CACHE_VERSION) return null;
-		if (!raw.entries || typeof raw.entries !== "object") return null;
-		return raw as NpxCache;
-	} catch {
-		return null;
-	}
+	return loadVersionedCache<NpxCache>(getNpxCachePath(), CACHE_VERSION, "entries");
 }
 
 function saveCacheEntry(key: string, entry: NpxCacheEntry): void {
-	const cachePath = getNpxCachePath();
-	const dir = dirname(cachePath);
-	mkdirSync(dir, { recursive: true });
-
-	const merged: NpxCache = { version: CACHE_VERSION, entries: {} };
-	try {
-		if (existsSync(cachePath)) {
-			const existing = JSON.parse(readFileSync(cachePath, "utf-8")) as NpxCache;
-			if (existing && existing.version === CACHE_VERSION && existing.entries) {
-				merged.entries = { ...existing.entries };
-			}
-		}
-	} catch {
-		// Ignore parse errors
-	}
-
-	merged.entries[key] = entry;
-	writeFileAtomicSync(cachePath, JSON.stringify(merged, null, 2));
+	saveVersionedCache(getNpxCachePath(), CACHE_VERSION, "entries", { [key]: entry });
 }
 
 function safeRealpath(path: string): string {

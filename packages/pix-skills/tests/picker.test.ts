@@ -2,14 +2,9 @@ import { expect, test } from "bun:test";
 import { stripVTControlCharacters } from "node:util";
 import { CustomEditor, type KeybindingsManager } from "@earendil-works/pi-coding-agent";
 import { type EditorTheme, type TUI, visibleWidth } from "@earendil-works/pi-tui";
+import { attachEditorTrigger } from "@xynogen/pix-pretty/editor-trigger";
 import type { ThemeLike } from "@xynogen/pix-pretty/types";
-import {
-	attachSkillPicker,
-	expandSkillTokens,
-	type SkillItem,
-	SkillPicker,
-	skillToken,
-} from "../src/picker.ts";
+import { expandSkillTokens, type SkillItem, SkillPicker, skillToken } from "../src/picker.ts";
 
 test("submit swaps <skill> tokens for Pi skill blocks before the user text", async () => {
 	const errors: string[] = [];
@@ -107,12 +102,16 @@ test("boundary $ opens the picker, mid-word $ and cancel keep a literal $", asyn
 	);
 	let next: SkillItem | null = local[1]!;
 	let opens = 0;
-	attachSkillPicker(
+	attachEditorTrigger(
 		editor,
 		tui,
-		async () => {
-			opens++;
-			return next;
+		{
+			key: "$",
+			label: "Skill",
+			open: async () => {
+				opens++;
+				return next ? skillToken(next) : null;
+			},
 		},
 		() => {},
 	);

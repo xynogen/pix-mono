@@ -68,13 +68,6 @@ export function buildResponseText(answers: QuestionAnswer[], questions: Question
 
 // ── Scroll indicator ───────────────────────────────────────────────────
 
-export function scrollIndicator(index: number, total: number): string {
-	if (total <= 1) return "";
-	const pos = Math.round((index / (total - 1)) * 6);
-	const bar = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦"][pos] ?? "·";
-	return ` ${bar} ${index + 1}/${total}`;
-}
-
 export type { AnswerKind, OptionData, QuestionData };
 // Re-export sentinel constants so callers don't need to import schema directly
 export { SENTINEL_CHAT, SENTINEL_FREEFORM, SENTINEL_NEXT };

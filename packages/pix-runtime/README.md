@@ -242,6 +242,44 @@ also shows which packages use it.
 | **d** | reset the entry to automatic (removes it from `binary.json`) |
 | **r** | re-check all entries |
 
+## Other subpaths
+
+Import as `@xynogen/pix-runtime/<name>`.
+
+| Subpath | Purpose |
+|---|---|
+| `./abort` | abort subscription and cancellation checks |
+| `./action-tool` | merge several tools into one `action` tool |
+| `./ansi` | re-apply colors after ANSI resets |
+| `./ast` | lazy ast-grep loader and grammars |
+| `./atomic-write` | write files without partial results |
+| `./crypto` | `node:crypto` re-exports |
+| `./errors` | `getErrorMessage` |
+| `./files` | shared read/write/edit file operations |
+| `./fs` | filesystem surface for feature packages |
+| `./hashline` | hashline edit anchors |
+| `./host` | named re-exports of the Pi API (non-UI) |
+| `./icon-catalog` | semantic icon catalog |
+| `./lfid` | LLM-friendly IDs |
+| `./list-filter` | search line for list panels |
+| `./modal-frame` | modal box, paging and overlay sizing |
+| `./net` | DNS and free-port helpers |
+| `./nine-router` | 9Router endpoint and key from the environment |
+| `./npm-prefix` | install optional npm add-ons into a private prefix |
+| `./once` | per-instance activation guard |
+| `./output` | truncate tool output to Pi limits |
+| `./patch` | reversible class method patch |
+| `./path-access` | path access requests over the event bus |
+| `./pi-settings` | read and update Pi `settings.json` |
+| `./privileged-files` | file operations for privileged targets |
+| `./sftp` | SFTP transfers |
+| `./sysstat` | system statistics |
+| `./tab-bar` | tab and sub-tab bars |
+| `./tool-execution` | tool run lifecycle and failure results |
+| `./user-shell` | shell selection for user `!` commands |
+| `./utf8` | byte-budget string truncation |
+| `./which` | cross-platform executable lookup |
+
 ## Agent state and herdr notifications
 
 ### Agent-state coordinator

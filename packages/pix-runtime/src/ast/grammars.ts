@@ -20,12 +20,12 @@
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import { getErrorMessage } from "../errors.ts";
 import { installIntoPrefix, type PrefixInstallResult } from "../npm-prefix.ts";
 import { agentDir, importFile } from "../paths.ts";
 import { isBundled, loadEngine, parse, parseDynamic, type SgNode } from "./engine.ts";
 
 const require = createRequire(import.meta.url);
-const errorText = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
 /** Canonical language alias → its `@ast-grep/lang-*` package name. */
 const LANG_PACKAGE: Record<string, string> = {
@@ -148,7 +148,7 @@ export async function ensureLanguage(lang: string): Promise<GrammarResult> {
 					message: `${pkg} is installed, but napi's language registry is already initialized. Restart the agent to load newly installed grammars.`,
 				};
 	} catch (err) {
-		return { kind: "error", message: errorText(err) };
+		return { kind: "error", message: getErrorMessage(err) };
 	}
 }
 
@@ -211,6 +211,6 @@ export async function parseWithGrammar(
 		return { kind: "ok", root: parseDynamic(engine, lang, source) };
 	} catch (err) {
 		signal?.throwIfAborted();
-		return { kind: "error", message: errorText(err) };
+		return { kind: "error", message: getErrorMessage(err) };
 	}
 }

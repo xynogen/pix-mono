@@ -153,6 +153,14 @@ The package exposes its sub-modules via `exports`:
 @xynogen/pix-pretty/transient-error
 @xynogen/pix-pretty/grammar-consent
 @xynogen/pix-pretty/chips        (inline chip tags + editor/history chip renderer)
+@xynogen/pix-pretty/tui          (terminal UI surface: pi-tui components and Pi UI types)
+@xynogen/pix-pretty/tool-card    (shared call row and result card renderers)
+@xynogen/pix-pretty/command-card (result card for slash commands)
+@xynogen/pix-pretty/file-view    (file read/write/edit result bodies)
+@xynogen/pix-pretty/sanitize     (make untrusted text safe for the terminal)
+@xynogen/pix-pretty/markdown-transform (display transform for custom Markdown cards)
+@xynogen/pix-pretty/user-prompt  (blocking user prompt that reports blocked state)
+@xynogen/pix-pretty/overlay-lifecycle (exactly-once overlay completion)
 ```
 
 ## Install

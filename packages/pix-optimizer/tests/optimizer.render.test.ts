@@ -1,5 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
-import { Text } from "@earendil-works/pi-tui";
+import { KeybindingsManager, Text, TUI_KEYBINDINGS } from "@earendil-works/pi-tui";
 import * as icons from "@xynogen/pix-pretty/icon-catalog";
 import type { PackageSettings } from "@xynogen/pix-runtime";
 import { captureRows, roleTheme, withUiFixture } from "../../../scripts/ui-capture.ts";
@@ -71,7 +71,6 @@ test("actual optimizer overlay and pushed status without RTK initialization", as
 				},
 			} as never,
 			handles,
-			status,
 		);
 		if (!open) throw new Error("Optimizer settings did not register");
 		const ctx = {
@@ -103,7 +102,7 @@ test("actual optimizer overlay and pushed status without RTK initialization", as
 								},
 							},
 							roleTheme(),
-							undefined,
+							new KeybindingsManager(TUI_KEYBINDINGS),
 							resolve,
 						);
 					});

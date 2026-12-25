@@ -26,13 +26,9 @@ import {
 	writeText,
 } from "@xynogen/pix-runtime/files";
 import { globSync, mkdtempSync, readFileSync, rmSync, statSync } from "@xynogen/pix-runtime/fs";
-import { DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES } from "@xynogen/pix-runtime/host";
 import { expandHome, homeDir, tempDir } from "@xynogen/pix-runtime/paths";
 import { runSftp, sftpPath, withSftp } from "@xynogen/pix-runtime/sftp";
-
-// Pi's own tool-output limits (50KB / 2000 lines), so every tool caps the same way.
-export const MAX_OUTPUT_BYTES = DEFAULT_MAX_BYTES;
-export const MAX_OUTPUT_LINES = DEFAULT_MAX_LINES;
+import { shellQuote } from "@xynogen/pix-runtime/shell-quote";
 
 /**
  * True when the command text itself escalates privilege (sudo/su/doas/pkexec),
@@ -357,11 +353,6 @@ export function remoteCommand(command: string, sudo: boolean): string {
 	if (!sudo) return command;
 	const script = `echo ${SUDO_STARTED} >&2; exec sh -c "$1"`;
 	return `sudo -S -p '' -- sh -c ${shellQuote(script)} sh ${shellQuote(command)}`;
-}
-
-/** Single-quote a string for POSIX sh (wrap in quotes, escape embedded quotes). */
-export function shellQuote(value: string): string {
-	return `'${value.replace(/'/g, `'\\''`)}'`;
 }
 
 // ── Auth-failure detection ───────────────────────────────────────────────────

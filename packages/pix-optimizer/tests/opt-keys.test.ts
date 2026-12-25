@@ -10,9 +10,10 @@
 
 import { describe, expect, it } from "bun:test";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { KeybindingsManager, TUI_KEYBINDINGS } from "@earendil-works/pi-tui";
 import type { PackageSettings } from "@xynogen/pix-runtime";
 import { registerOptCommand } from "../src/opt.ts";
-import type { OptimizerHandle, OptimizerStatus, OptimizerTool } from "../src/status.ts";
+import type { OptimizerHandle, OptimizerTool } from "../src/status.ts";
 
 // ── Key fixtures ──────────────────────────────────────────────────────────────
 // Legacy = classic terminal bytes. Kitty = CSI-u / modifier-form sequences as
@@ -51,7 +52,7 @@ interface Driver {
 }
 
 /** Register /optimizer against a mock host and open its overlay. */
-async function openOverlay(): Promise<Driver> {
+async function openOverlay(keybindings = new KeybindingsManager(TUI_KEYBINDINGS)): Promise<Driver> {
 	const runs: Array<{ tool: string; value: string }> = [];
 	const mk = (name: OptimizerTool, current: string, values: string[]): OptimizerHandle => {
 		let cur = current;
@@ -94,7 +95,7 @@ async function openOverlay(): Promise<Driver> {
 		},
 	} as unknown as ExtensionAPI;
 
-	registerOptCommand(pi, handles, {} as OptimizerStatus);
+	registerOptCommand(pi, handles);
 	if (!open) throw new Error("Optimizer settings did not register");
 
 	const ctx = {
@@ -124,7 +125,7 @@ async function openOverlay(): Promise<Driver> {
 						bg: (_c: string, t: string) => t,
 						bold: (t: string) => t,
 					},
-					undefined,
+					keybindings,
 					() => {
 						closed = true;
 					},
@@ -237,5 +238,22 @@ describe("/optimizer overlay keys (guards)", () => {
 		const d = await openOverlay();
 		d.feed("\u001b[107;2u"); // shift+k
 		expect(d.selectedRow()).toBe(0);
+	});
+});
+
+describe("/optimizer overlay keys (user bindings)", () => {
+	it("follows tui.select.* rebinding", async () => {
+		const d = await openOverlay(
+			new KeybindingsManager(TUI_KEYBINDINGS, {
+				"tui.select.down": "ctrl+n",
+				"tui.select.cancel": "ctrl+g",
+			}),
+		);
+		d.feed("\x0e");
+		expect(d.selectedRow()).toBe(1);
+		d.feed(KEYS.down.legacy);
+		expect(d.selectedRow()).toBe(1);
+		d.feed("\x07");
+		expect(d.closed()).toBe(true);
 	});
 });

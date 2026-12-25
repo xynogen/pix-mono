@@ -69,7 +69,6 @@ interface PublishEvent {
 type TransportState = "starting" | "ready" | "failed" | "stopped";
 
 const MAX_OPEN = 32;
-const STDERR_CAP = 8 * 1024;
 // A server that never answers must not hang a tool call. $/cancelRequest is
 // only advisory, so both deadlines are enforced locally.
 export const INIT_TIMEOUT_MS = 15_000;
@@ -190,8 +189,6 @@ export class LspTransport {
 	/** Insertion-ordered open URIs for LRU eviction. */
 	private readonly openOrder: string[] = [];
 	private readonly openLanguage = new Map<string, string>();
-	private pullCapable = false;
-	private stderr = "";
 	private exitReason: string | undefined;
 	private ewmaMs = 0;
 	private requestTimeoutMs = REQUEST_TIMEOUT_MS;
@@ -245,11 +242,8 @@ export class LspTransport {
 	}
 
 	private wire(_options: StartOptions): void {
-		this.child.stderr?.on("data", (chunk: Buffer) => {
-			if (this.stderr.length < STDERR_CAP) {
-				this.stderr = (this.stderr + chunk.toString()).slice(0, STDERR_CAP);
-			}
-		});
+		// Drain: an unread pipe would block the server.
+		this.child.stderr?.resume();
 		this.child.on("exit", (code, signal) => {
 			this.exitReason = `exited (code=${code ?? "null"} signal=${signal ?? "null"})`;
 			if (this.stateValue !== "stopped") this.stateValue = "failed";
@@ -291,7 +285,6 @@ export class LspTransport {
 		})) as {
 			capabilities?: {
 				positionEncoding?: string;
-				diagnosticProvider?: unknown;
 				textDocumentSync?: number | { change?: number };
 			};
 		};
@@ -300,7 +293,6 @@ export class LspTransport {
 		if (encoding && encoding !== "utf-16") {
 			throw new Error(`LSP ${this.serverId}: server selected unsupported encoding ${encoding}`);
 		}
-		this.pullCapable = Boolean(result.capabilities?.diagnosticProvider);
 		const sync = result.capabilities?.textDocumentSync;
 		// TextDocumentSyncKind.Incremental = 2.
 		this.incrementalSync = (typeof sync === "number" ? sync : sync?.change) === 2;
@@ -542,10 +534,6 @@ export class LspTransport {
 		}
 	}
 
-	isPullCapable(): boolean {
-		return this.pullCapable;
-	}
-
 	updateEwma(elapsedMs: number): void {
 		this.ewmaMs = this.ewmaMs === 0 ? elapsedMs : this.ewmaMs * 0.75 + elapsedMs * 0.25;
 	}
@@ -556,10 +544,6 @@ export class LspTransport {
 
 	state(): TransportState {
 		return this.stateValue;
-	}
-
-	stderrTail(): string {
-		return this.stderr;
 	}
 
 	async stop(): Promise<void> {

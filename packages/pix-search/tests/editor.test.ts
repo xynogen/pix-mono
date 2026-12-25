@@ -12,9 +12,10 @@ import {
 	visibleWidth,
 } from "@earendil-works/pi-tui";
 import { registerChips as registerInlineChips } from "@xynogen/pix-pretty/chips";
+import { atTokenStart, attachEditorTrigger } from "@xynogen/pix-pretty/editor-trigger";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import { dirIcon, fileIcon } from "@xynogen/pix-pretty/icons";
-import { atStartsMention, attachPicker, pathToken } from "../src/editor.ts";
+import { pathToken } from "../src/editor.ts";
 import registerSearch from "../src/extension.ts";
 
 test.each([
@@ -62,7 +63,7 @@ test.each([
 	expect(editor.getExpandedText?.()).toBe(`<paste>${pasted}</paste> `);
 	expect(editor.render(100).join("\n")).toContain("text");
 	editor.handleInput("@");
-	await Promise.resolve();
+	await Bun.sleep(0);
 	expect(picks).toBe(1);
 	expect(editor.getExpandedText?.()).toBe(`<paste>${pasted}</paste> <path>src/index.ts</path> `);
 	let rendered = editor.render(100).join("\n");
@@ -71,7 +72,7 @@ test.each([
 	expect(rendered).toContain(icon("paste.text"));
 	selection = "packages/my folder/";
 	editor.handleInput("@");
-	await Promise.resolve();
+	await Bun.sleep(0);
 	expect(editor.getExpandedText?.()).toEndWith("<path>packages/my folder/</path> ");
 	rendered = editor.render(100).join("\n");
 	expect(rendered).toContain(`${dirIcon()}@my folder/`);
@@ -85,7 +86,7 @@ test.each([
 	editor.handleInput("\x1b[200~");
 	editor.handleInput("@");
 	editor.handleInput("\x1b[201~");
-	await Promise.resolve();
+	await Bun.sleep(0);
 	expect(picks).toBe(2);
 	expect(editor.getExpandedText?.()).toEndWith(" @");
 });
@@ -96,10 +97,10 @@ test("search alone inserts a plain <path> token", async () => {
 	const editor = new CustomEditor(tui, theme, {
 		matches: () => false,
 	} as unknown as KeybindingsManager);
-	attachPicker(
+	attachEditorTrigger(
 		editor,
 		tui,
-		async () => "a b/c.ts",
+		{ key: "@", label: "File", open: async () => pathToken("a b/c.ts") },
 		() => {},
 	);
 	editor.handleInput("@");
@@ -121,12 +122,16 @@ test("picker cancellation and failure keep the typed @", async () => {
 		matches: () => false,
 	} as unknown as KeybindingsManager);
 	let fail = false;
-	attachPicker(
+	attachEditorTrigger(
 		editor,
 		tui,
-		async () => {
-			if (fail) throw new Error("picker unavailable");
-			return null;
+		{
+			key: "@",
+			label: "File",
+			open: async () => {
+				if (fail) throw new Error("picker unavailable");
+				return null;
+			},
 		},
 		(message) => errors.push(message),
 	);
@@ -143,18 +148,18 @@ test("picker cancellation and failure keep the typed @", async () => {
 });
 
 test("@ at line start begins a mention", () => {
-	expect(atStartsMention("")).toBe(true);
+	expect(atTokenStart("")).toBe(true);
 });
 
 test("@ after a space begins a mention", () => {
-	expect(atStartsMention("look at ")).toBe(true);
+	expect(atTokenStart("look at ")).toBe(true);
 });
 
 test("@ after a newline-adjacent tab begins a mention", () => {
-	expect(atStartsMention("foo\t")).toBe(true);
+	expect(atTokenStart("foo\t")).toBe(true);
 });
 
 test("@ mid-word (e.g. email) does not begin a mention", () => {
-	expect(atStartsMention("me")).toBe(false);
-	expect(atStartsMention("user@")).toBe(false);
+	expect(atTokenStart("me")).toBe(false);
+	expect(atTokenStart("user@")).toBe(false);
 });

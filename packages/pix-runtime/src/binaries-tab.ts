@@ -9,6 +9,7 @@ import { Input, matchesKey, truncateToWidth, visibleWidth } from "@earendil-work
 import { ensureTool, type ToolStatus } from "./binaries/ensure.ts";
 import { listTools, type ToolLookup, toolVersion } from "./binaries/resolve.ts";
 import { readBinaryStore, setBinaryChoice, syncBinaryStore } from "./binaries/store.ts";
+import { getErrorMessage } from "./errors.ts";
 import { type IconKey, icon } from "./icon-catalog.ts";
 import { ListFilter } from "./list-filter.ts";
 
@@ -123,8 +124,7 @@ export function createBinariesTab(opts: BinariesTabOptions) {
 			},
 		})
 			.catch((err: unknown) => {
-				if (status?.color !== "error")
-					status = { text: err instanceof Error ? err.message : String(err), color: "error" };
+				if (status?.color !== "error") status = { text: getErrorMessage(err), color: "error" };
 			})
 			.finally(() => {
 				installing.delete(row.name);
@@ -140,7 +140,7 @@ export function createBinariesTab(opts: BinariesTabOptions) {
 				? { text: `${name} → ${value} (saved to binary.json)`, color: "success" }
 				: { text: `${name} → automatic (saved to binary.json)`, color: "success" };
 		} catch (err) {
-			status = { text: err instanceof Error ? err.message : String(err), color: "error" };
+			status = { text: getErrorMessage(err), color: "error" };
 		}
 		refresh();
 	};
@@ -240,7 +240,7 @@ export function createBinariesTab(opts: BinariesTabOptions) {
 					body.push("", theme.fg("dim", "  Other platforms (not used here)"));
 				}
 				const sel = i === selected;
-				const cursor = sel ? theme.fg("accent", "→") : " ";
+				const cursor = sel ? theme.fg("accent", icon("cursor")) : " ";
 				const soft = row.optional && row.state === "missing";
 				// Color = priority: red/yellow rows need action, healthy rows read plain,
 				// optional and other-platform rows recede.

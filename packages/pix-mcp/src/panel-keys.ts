@@ -43,3 +43,11 @@ export function createPanelKeys(keybindings?: PanelKeybindings): PanelKeys {
 		selectConfirm: (data) => matchesKey(data, Key.return),
 	};
 }
+
+/** Adapt the panel keys to `ModalPager.handleInput`'s keybinding matcher. */
+export function pagerKeys(keys: PanelKeys): { matches(data: string, action: string): boolean } {
+	return {
+		matches: (data, action) =>
+			action === "tui.select.pageUp" ? keys.selectPageUp(data) : keys.selectPageDown(data),
+	};
+}

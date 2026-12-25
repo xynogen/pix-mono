@@ -29,7 +29,6 @@ import {
 	resolveInput,
 	resolveString,
 	shellPrelude,
-	shellQuote,
 	unsupportedRefs,
 } from "../src/lib.ts";
 
@@ -733,12 +732,6 @@ describe("allRefsIn / shellPrelude", () => {
 	});
 	test("empty keys yields empty prelude", () => {
 		expect(shellPrelude([], reg)).toBe("");
-	});
-});
-
-describe("shellQuote", () => {
-	test("escapes embedded single quotes", () => {
-		expect(shellQuote("a'b")).toBe(`'a'\\''b'`);
 	});
 });
 

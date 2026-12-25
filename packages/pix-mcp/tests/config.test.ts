@@ -367,8 +367,7 @@ describe("config discovery", () => {
 			},
 		});
 
-		const { previewCompatibilityImports, previewSharedServerEntry, getGenericGlobalConfigPath } =
-			await importConfig();
+		const { previewCompatibilityImports, previewSharedServerEntry } = await importConfig();
 
 		const importsPreview = previewCompatibilityImports(["cursor", "codex"]);
 		expect(importsPreview.path).toBe(join(home, ".pi", "agent", "mcp.json"));
@@ -376,11 +375,15 @@ describe("config discovery", () => {
 		expect(importsPreview.diffText).toContain("+++ after");
 		expect(importsPreview.diffText).toContain('+     "codex"');
 
-		const sharedPreview = previewSharedServerEntry(getGenericGlobalConfigPath(), "repoprompt", {
-			command: "/tmp/repoprompt_cli",
-			args: [],
-			lifecycle: "lazy",
-		});
+		const sharedPreview = previewSharedServerEntry(
+			join(home, ".config", "mcp", "mcp.json"),
+			"repoprompt",
+			{
+				command: "/tmp/repoprompt_cli",
+				args: [],
+				lifecycle: "lazy",
+			},
+		);
 		expect(sharedPreview.existed).toBe(false);
 		expect(sharedPreview.diffText).toContain('+   "mcpServers": {');
 		expect(sharedPreview.diffText).toContain('+     "repoprompt": {');

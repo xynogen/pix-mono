@@ -1,9 +1,9 @@
 import { config } from "@xynogen/pix-runtime/config";
 import { prettySection } from "@xynogen/pix-runtime/sections";
 
-export function envInt(name: string, fallback: number): number {
+export function envInt(name: string, fallback: number, min = 1): number {
 	const v = Number.parseInt(process.env[name] ?? "", 10);
-	return Number.isFinite(v) && v > 0 ? v : fallback;
+	return Number.isFinite(v) && v >= min ? v : fallback;
 }
 
 // Precedence for numeric config: env var → pix.json → hardcoded default

@@ -40,7 +40,7 @@ function register(pi: ExtensionAPI) {
 		ste: ste(pi, status),
 	};
 
-	registerOptCommand(pi, handles, status);
+	registerOptCommand(pi, handles);
 
 	// Strip model-guidance warnings injected by pi-lens into tool_result content.
 	// These strings (BLIND WRITE, THRASHING) are directives for the LLM, not

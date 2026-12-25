@@ -17,7 +17,7 @@
 import { basename } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { CustomEditor } from "@earendil-works/pi-coding-agent";
-import { CURSOR_MARKER, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
+import { CURSOR_MARKER, type Editor, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import { BOLD, FG_BLUE, FG_DIM, FG_GREEN, FG_YELLOW, RST } from "./ansi.ts";
 import { icon } from "./icon-catalog.ts";
 import { dirIcon, fileIcon } from "./icons.ts";
@@ -192,7 +192,7 @@ export function renderHistoryChips(markdown: string): string {
 }
 
 /** Patch one editor instance; order-independent with other instance patchers (pix-search). */
-export function installChips(editor: CustomEditor): void {
+export function installChips(editor: Editor): void {
 	// SAFETY: Pi's TS-private members remain runtime properties on CustomEditor.
 	const pi = editor as unknown as PiEditor;
 	pi.expandPasteMarkers = (text) => expandChips(text, pi.pastes);

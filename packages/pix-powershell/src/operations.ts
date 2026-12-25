@@ -12,6 +12,7 @@
  *     the tool output so it stays visible.
  */
 
+import { PLAIN_TEXT_PREAMBLE } from "@xynogen/pix-runtime/user-shell";
 export interface ShellExecOptions {
 	onData: (data: Buffer) => void;
 	signal?: AbortSignal;
@@ -26,9 +27,6 @@ export interface ShellOperations {
 		options: ShellExecOptions,
 	): Promise<{ exitCode: number | null }>;
 }
-
-/** Guarded: `$PSStyle` exists only in PowerShell 7.2+. */
-export const PLAIN_TEXT_PREAMBLE = "if ($PSStyle) { $PSStyle.OutputRendering = 'PlainText' }\n";
 
 export const LEGACY_REWRITE_NOTE =
 	"[pix-powershell] Windows PowerShell 5.1: rewrote && / || as $? checks\n";

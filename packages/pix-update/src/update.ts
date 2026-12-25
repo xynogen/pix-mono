@@ -2,7 +2,6 @@ import { stripVTControlCharacters } from "node:util";
 import { confirmOverlay } from "@xynogen/pix-pretty/confirm";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import { openProgress, type ProgressHandle } from "@xynogen/pix-pretty/progress";
-import { SPINNER } from "@xynogen/pix-pretty/widget-format";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import { runBinary } from "@xynogen/pix-runtime/exec";
 import type { ExtensionAPI, ExtensionCommandContext } from "@xynogen/pix-runtime/host";
@@ -10,17 +9,6 @@ import { ioTimeoutMs } from "@xynogen/pix-runtime/io";
 // ─── Pure logic (exported for tests) ─────────────────────────────────────────
 
 export const PACKAGE_NAME = "@earendil-works/pi-coding-agent";
-
-// Canonical pix-mono installer. Re-running it is idempotent (Pi install + opt-in
-// prompts), so it doubles as the extension updater: it refreshes every
-// @xynogen/pix-* package from npm.
-export const PIX_INSTALL_URL =
-	"https://raw.githubusercontent.com/xynogen/pix-mono/main/scripts/install.sh";
-export const PIX_UNINSTALL_URL =
-	"https://raw.githubusercontent.com/xynogen/pix-mono/main/scripts/uninstall.sh";
-// README upgrade path: uninstall then reinstall, so stale/renamed packages from
-// breaking changes are cleared before the fresh install.
-export const PIX_INSTALL_COMMAND = `curl -fsSL ${PIX_UNINSTALL_URL} | sh && curl -fsSL ${PIX_INSTALL_URL} | sh`;
 
 const TRANSIENT_PATTERNS = [
 	/eai_again/i,
@@ -76,38 +64,6 @@ export function stalePackages(output: string): string[] {
 			/(\S+) is still (\S+) \(registry reports ([^)]+)\)/g,
 		),
 	].map(([, source, ver, target]) => `${source} is still ${ver} (registry reports ${target})`);
-}
-
-export { SPINNER } from "@xynogen/pix-pretty/widget-format";
-
-// 250ms (not 80ms): with up to 3 concurrent spinners during updateAll, a fast
-// cadence floods the TUI render queue and starves keystroke echo (typed chars
-// render out of order). 250ms still animates smoothly for a multi-minute op.
-const SPINNER_INTERVAL_MS = 250;
-
-type StatusUI = { setStatus(key: string, text: string | undefined): void };
-
-// Ticks a spinner status line while `work` runs; always clears it after.
-// `key` must be unique per concurrent caller — updateAll runs two of these in
-// parallel, so a shared key would let one clear the other's line.
-export async function withSpinner<T>(
-	ui: StatusUI,
-	key: string,
-	label: string,
-	work: () => Promise<T>,
-): Promise<T> {
-	let frame = 0;
-	ui.setStatus(key, `${SPINNER[0]} ${label}`);
-	const timer = setInterval(() => {
-		frame = (frame + 1) % SPINNER.length;
-		ui.setStatus(key, `${SPINNER[frame]} ${label}`);
-	}, SPINNER_INTERVAL_MS);
-	try {
-		return await work();
-	} finally {
-		clearInterval(timer);
-		ui.setStatus(key, undefined);
-	}
 }
 
 /** Result shape shared with Pi's pi.exec (tests inject a fake). */

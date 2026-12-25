@@ -107,24 +107,6 @@ export function resolveLevel(arg: string): Level | null {
 	return resolveLevelGeneric(arg, LEVELS, LEVEL_NUMBERS, STOP_ALIASES);
 }
 
-/**
- * Help text shown when /opt ponytail is run with no argument.
- */
-export function buildHelp(current: Level): string {
-	const statusLine = current === "off" ? "off" : `${STATUS_LABELS[current]} (${current})`;
-	return [
-		`Ponytail mode: ${statusLine}`,
-		"",
-		"Usage: /optimizer ponytail <level>",
-		"  1  lite   - prefer simple solutions",
-		"  2  full   - the ladder enforced (default)",
-		"  3  ultra  - YAGNI extremist",
-		"  0  off    - disable (aliases: off, stop, quit)",
-		"",
-		"  config    - open settings dialog",
-	].join("\n");
-}
-
 // ── Pi extension ────────────────────────────────────────────────────────────
 
 export function ponytail(pi: ExtensionAPI, status: OptimizerStatus): OptimizerHandle {

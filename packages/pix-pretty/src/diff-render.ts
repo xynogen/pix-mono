@@ -11,21 +11,12 @@ import { config } from "@xynogen/pix-runtime/config";
 import { prettySection } from "@xynogen/pix-runtime/sections";
 import * as Diff from "diff";
 import { BG_BASE, BOLD, FG_DIM, FG_GREEN, FG_LNUM, FG_RED, FG_RULE, RST } from "./ansi.ts";
-import { MAX_HL_CHARS, MAX_RENDER_LINES, WORD_DIFF_MIN_SIM } from "./config.ts";
+import { envInt, MAX_HL_CHARS, MAX_RENDER_LINES, WORD_DIFF_MIN_SIM } from "./config.ts";
 import type { DiffLine, ParsedDiff } from "./diff.ts";
 import { BODY_PAD, bodyLine } from "./frame.ts";
 import { hlBlock } from "./highlight.ts";
 import type { BundledLanguage, FgTheme } from "./types.ts";
 import { terminalWidth } from "./utils.ts";
-
-// ---------------------------------------------------------------------------
-// Env-overridable color/threshold helpers (mirror pi-diff)
-// ---------------------------------------------------------------------------
-
-function envInt(name: string, fallback: number): number {
-	const v = Number.parseInt(process.env[name] ?? "", 10);
-	return Number.isFinite(v) ? v : fallback;
-}
 
 // ---------------------------------------------------------------------------
 // Diff-specific ANSI. Theme-backed colors are resolved per render; these
@@ -47,10 +38,10 @@ const DIVIDER = `${FG_RULE}│${RST}`;
 // Terminal bounds + thresholds
 // ---------------------------------------------------------------------------
 
-const MAX_PREVIEW_LINES = envInt("PRETTY_MAX_PREVIEW_LINES", 80);
+const MAX_PREVIEW_LINES = envInt("PRETTY_MAX_PREVIEW_LINES", 80, 0);
 
-const SPLIT_MIN_WIDTH = envInt("DIFF_SPLIT_MIN_WIDTH", dc.splitMinWidth || 150);
-const SPLIT_MIN_CODE_WIDTH = envInt("DIFF_SPLIT_MIN_CODE_WIDTH", dc.splitMinCodeWidth || 60);
+const SPLIT_MIN_WIDTH = envInt("DIFF_SPLIT_MIN_WIDTH", dc.splitMinWidth || 150, 0);
+const SPLIT_MIN_CODE_WIDTH = envInt("DIFF_SPLIT_MIN_CODE_WIDTH", dc.splitMinCodeWidth || 60, 0);
 const SPLIT_MAX_WRAP_RATIO = 0.2;
 const SPLIT_MAX_WRAP_LINES = 8;
 
@@ -233,7 +224,7 @@ function wrapAnsi(s: string, w: number, maxRows = adaptiveWrapRows(), fillBg = "
 }
 
 /** Dense diagonal stripe fill for empty filler cells. */
-function stripes(w: number, _rowOffset: number): string {
+function stripes(w: number): string {
 	return BG_BASE + FG_STRIPE + "╱".repeat(w) + RST;
 }
 
@@ -671,7 +662,6 @@ export async function renderSplit(
 
 	let lI = 0;
 	let rI = 0;
-	let stripeRow = 0;
 
 	type HalfResult = { gutter: string; contGutter: string; bodyRows: string[] };
 
@@ -685,7 +675,7 @@ export async function renderSplit(
 			const gw2 = nw + 2;
 			const gPat = FG_STRIPE + "╱".repeat(gw2) + RST;
 			const g = ` ${gPat}${FG_RULE}│${RST} `;
-			return { gutter: g, contGutter: g, bodyRows: [stripes(cw, stripeRow)] };
+			return { gutter: g, contGutter: g, bodyRows: [stripes(cw)] };
 		}
 		if (line.type === "sep") {
 			const gap = line.newNum;
@@ -772,10 +762,9 @@ export async function renderSplit(
 			const rg = row === 0 ? rResult.gutter : rResult.contGutter;
 			// A missing body row means this side has no content at this visual row
 			// (other side wrapped longer, or the side is empty) — always hatch it.
-			const lb = lResult.bodyRows[row] ?? stripes(cw, stripeRow);
-			const rb = rResult.bodyRows[row] ?? stripes(cw, stripeRow);
+			const lb = lResult.bodyRows[row] ?? stripes(cw);
+			const rb = rResult.bodyRows[row] ?? stripes(cw);
 			out.push(`${lg}${lb}${DIVIDER}${rg}${rb}${RST}`);
-			stripeRow++;
 		}
 	}
 

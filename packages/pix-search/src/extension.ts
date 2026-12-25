@@ -6,14 +6,13 @@
  * ranked by fuzzy score + git recency, with a live preview of the selection.
  */
 
+import { installEditorTrigger } from "@xynogen/pix-pretty/editor-trigger";
 import { warnBinaryMissing } from "@xynogen/pix-pretty/tool-status";
-import { showTransientMessage } from "@xynogen/pix-pretty/transient-error";
-import { CustomEditor } from "@xynogen/pix-pretty/tui";
 import { topLevelDirs } from "@xynogen/pix-runtime/fs";
 import type { ExtensionAPI } from "@xynogen/pix-runtime/host";
 import { once } from "@xynogen/pix-runtime/once";
 import { isHomeOrFsRoot } from "@xynogen/pix-runtime/paths";
-import { attachPicker } from "./editor.ts";
+import { pathToken } from "./editor.ts";
 import { FilePicker } from "./picker.ts";
 import { withDirectories } from "./rank.ts";
 import { loadRecency, type RecencyMap } from "./recency.ts";
@@ -68,23 +67,13 @@ function register(pi: ExtensionAPI): void {
 				{ overlay: true, overlayOptions: { anchor: "center", width: "60%", maxHeight: "60%" } },
 			);
 
-		const previous = ctx.ui.getEditorComponent();
-		ctx.ui.setEditorComponent((tui, theme, kb) => {
-			const editor = previous?.(tui, theme, kb) ?? new CustomEditor(tui, theme, kb);
-			// ponytail: cursor access requires CustomEditor. Keep other editors intact;
-			// add a public cursor adapter if a non-CustomEditor integration is needed.
-			if (editor instanceof CustomEditor) {
-				attachPicker(editor, tui, openPicker, (message) =>
-					showTransientMessage(ctx.ui, message, "error"),
-				);
-			} else {
-				showTransientMessage(
-					ctx.ui,
-					"pix-search: @ picker requires a CustomEditor; existing editor kept.",
-					"warning",
-				);
-			}
-			return editor;
+		installEditorTrigger(ctx.ui, "pix-search", {
+			key: "@",
+			label: "File",
+			open: async () => {
+				const path = await openPicker();
+				return path ? pathToken(path) : null;
+			},
 		});
 	});
 }

@@ -422,23 +422,6 @@ export function collapsedSkillRow(details: SkillResultDetails): {
 	}
 }
 
-export function formatCollapsedSkillResult(details: SkillResultDetails): string {
-	switch (details.mode) {
-		case "list":
-			return `${details.count} skills`;
-		case "search":
-			return `${details.count} matches for “${details.query}”`;
-		case "description":
-			return dotJoin([details.name, "description"]);
-		case "instructions":
-			return dotJoin([details.name, `${details.lines} instruction lines`]);
-		case "reference":
-			return dotJoin([details.name, "reference", humanSize(details.bytes)]);
-		case "copy":
-			return dotJoin(["copied", details.output, humanSize(details.bytes)]);
-	}
-}
-
 export function formatRemoteSkillSearchSummary(
 	query: string,
 	results: RemoteSkillSearchResult[],

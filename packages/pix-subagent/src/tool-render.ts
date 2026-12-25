@@ -66,7 +66,7 @@ function statusMark(status: string, theme: Theme): string {
 		case "background":
 			return theme.fg("accent", padIcon(icon("status.running")));
 		case "stopped":
-			return theme.fg("muted", padIcon("■"));
+			return theme.fg("muted", padIcon(icon("status.blocked")));
 		case "aborted":
 		case "warning":
 		case "already-finished":
@@ -310,7 +310,7 @@ export function renderAgentUtilityResult(
 			details.status === "stopped"
 				? row.replace(
 						theme.fg("warning", padIcon(COLLAPSED_TOOL_GLYPH.warning)),
-						theme.fg("dim", padIcon("■")),
+						theme.fg("dim", padIcon(icon("status.blocked"))),
 					)
 				: row,
 			0,
@@ -331,7 +331,7 @@ export function renderAgentUtilityResult(
 		return new Text(
 			row.replace(
 				theme.fg("success", padIcon(COLLAPSED_TOOL_GLYPH.success)),
-				theme.fg("dim", padIcon("■")),
+				theme.fg("dim", padIcon(icon("status.blocked"))),
 			),
 			0,
 			0,
@@ -403,7 +403,7 @@ export function agentFinishedParts(
 			status = "steered (turn limit)";
 			break;
 		case "stopped":
-			marker = theme.fg("muted", padIcon("■"));
+			marker = theme.fg("muted", padIcon(icon("status.blocked")));
 			status = "stopped";
 			break;
 		case "aborted":

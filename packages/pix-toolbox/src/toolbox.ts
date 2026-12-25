@@ -411,7 +411,7 @@ function register(pi: ExtensionAPI): void {
 
 				// Marker + color per state. The text tag keeps state readable without color.
 				const LOOK: Record<ToolState, { mark: string; color: "success" | "accent" | "warning" }> = {
-					enabled: { mark: "✓", color: "success" },
+					enabled: { mark: icon("status.ok"), color: "success" },
 					deferred: { mark: "~", color: "accent" },
 					disabled: { mark: "#", color: "warning" },
 				};
@@ -587,7 +587,7 @@ function register(pi: ExtensionAPI): void {
 							maxHeight: terminalModalHeight(tui.terminal.rows),
 							minHeight: MIN_MODAL_HEIGHT,
 							header: [
-								theme.fg(accent, theme.bold("🧰  Toolbox")),
+								theme.fg(accent, theme.bold(`${icon("tools")}  Toolbox`)),
 								...tabBar(inner),
 								search.line(theme, inner, shown, internal.items.filter(inTab).length),
 								"",
@@ -611,14 +611,17 @@ function register(pi: ExtensionAPI): void {
 							tui.requestRender?.();
 							return;
 						}
-						if (search.typing && !matchesKey(data, Key.up) && !matchesKey(data, Key.down)) {
+						const nav =
+							keybindings.matches(data, "tui.select.up") ||
+							keybindings.matches(data, "tui.select.down");
+						if (search.typing && !nav) {
 							search.handleInput(data);
 							applyFilter(search.query);
 							pager.followSelection();
-						} else if (matchesKey(data, Key.up) || matchesKey(data, Key.down)) {
+						} else if (nav) {
 							list.handleInput?.(data);
 							pager.followSelection();
-						} else if (matchesKey(data, Key.escape)) {
+						} else if (keybindings.matches(data, "tui.select.cancel")) {
 							if (!search.clear()) {
 								done(null);
 								return;
@@ -628,7 +631,10 @@ function register(pi: ExtensionAPI): void {
 							search.open();
 						} else if (isSubTabKey(data)) {
 							switchTab();
-						} else if (matchesKey(data, Key.space) || matchesKey(data, Key.enter)) {
+						} else if (
+							matchesKey(data, Key.space) ||
+							keybindings.matches(data, "tui.select.confirm")
+						) {
 							setSelected("cycle");
 						} else if (matchesKey(data, Key.ctrl("e"))) {
 							setSelected("enabled");
