@@ -17,6 +17,7 @@ import {
 	type ClassifierOptions,
 	type ClassifierResult,
 	formatUserAgent,
+	type Model,
 	type RefreshModelsContext,
 } from "@xynogen/pix-data/ai";
 import type { ExtensionAPI } from "@xynogen/pix-runtime/host";
@@ -71,6 +72,24 @@ const COMPAT = {
 	maxTokensField: "max_tokens",
 } as const;
 
+function routerThinkingLevelMap(
+	model: RouterModel,
+): Model<"openai-completions">["thinkingLevelMap"] {
+	const levels = model.thinking_levels;
+	if (!Array.isArray(levels) || !levels.every((level) => typeof level === "string")) return;
+
+	const efforts = ["minimal", "low", "medium", "high", "xhigh", "max"] as const;
+	const map = Object.fromEntries(
+		efforts.map((level) => {
+			const wire = level === "minimal" && levels.includes("min") ? "min" : level;
+			return [level, levels.includes(wire) ? wire : null];
+		}),
+	);
+	if (model.capabilities?.thinkingCanDisable === false) map.off = null;
+	else if (levels.includes("none")) map.off = "none";
+	if (Object.values(map).some((value) => value !== null)) return map;
+}
+
 /** Router metadata is first-party; name patterns cover only fields the router omits. */
 export function toModelConfig(model: RouterModel) {
 	const id = model.id ?? "";
@@ -86,10 +105,13 @@ export function toModelConfig(model: RouterModel) {
 			contextWindow: getContextWindow(model),
 		};
 	}
+	const reasoning = getReasoning(model);
+	const thinkingLevelMap = reasoning ? routerThinkingLevelMap(model) : undefined;
 	return {
 		id,
 		name: getModelName(model),
-		reasoning: getReasoning(model),
+		reasoning,
+		...(thinkingLevelMap && { thinkingLevelMap }),
 		input: getInputTypes(model),
 		cost: ZERO_COST,
 		contextWindow: getContextWindow(model),

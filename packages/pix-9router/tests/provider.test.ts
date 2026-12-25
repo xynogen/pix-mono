@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { getSupportedThinkingLevels } from "@xynogen/pix-data/ai";
 import type { RouterModel } from "../src/data.ts";
 import {
 	classifySystemOne,
@@ -144,7 +145,7 @@ describe("getMaxTokens", () => {
 describe("getReasoning", () => {
 	it("keeps the project thinking default available for cached GPT reasoning models", () => {
 		for (const id of ["cx/gpt-6.1-sol", "cx/gpt-5.4", "gpt-5"]) {
-			expect(toModelConfig({ id }).reasoning).toBe(true);
+			expect(toModelConfig({ id })).toHaveProperty("reasoning", true);
 		}
 		expect(getReasoning({ id: "cx/gpt-4.1" })).toBe(false);
 	});
@@ -226,6 +227,73 @@ describe("toModelConfig", () => {
 		expect(config.type).toBeUndefined();
 		expect((config as any).compat).toBeDefined();
 		expect(config.contextWindow).toBe(1_000_000);
+	});
+});
+
+describe("router thinking levels", () => {
+	function chatModel(
+		thinking_levels?: string[] | null,
+		thinkingCanDisable?: boolean,
+		reasoning = true,
+	) {
+		const routerModel = {
+			id: "router-model",
+			capabilities: { reasoning, thinkingCanDisable },
+			thinking_levels,
+		};
+		const config = toModelConfig(routerModel);
+		if (config.type === "classifier") throw new Error("Expected chat model");
+		return {
+			...config,
+			api: "openai-completions" as const,
+			provider: "9router",
+			baseUrl: "https://router.dev/v1",
+		};
+	}
+
+	it("exposes xhigh and max for Opus without enabling off", () => {
+		const model = chatModel(["low", "medium", "high", "xhigh", "max"], false);
+		expect(getSupportedThinkingLevels(model)).toEqual(["low", "medium", "high", "xhigh", "max"]);
+	});
+
+	it("does not expose unlisted efforts for Kimi or Gemini", () => {
+		expect(getSupportedThinkingLevels(chatModel(["low", "high", "max"], false))).toEqual([
+			"low",
+			"high",
+			"max",
+		]);
+		expect(getSupportedThinkingLevels(chatModel(["low", "medium", "high"], false))).toEqual([
+			"low",
+			"medium",
+			"high",
+		]);
+	});
+
+	it("leaves off to Pi when the router does not advertise a wire value or disallow it", () => {
+		for (const thinkingCanDisable of [true, undefined]) {
+			const model = chatModel(["low", "high"], thinkingCanDisable);
+			expect(getSupportedThinkingLevels(model)).toEqual(["off", "low", "high"]);
+		}
+	});
+
+	it("keeps recognized options when a new effort is also advertised", () => {
+		const model = chatModel(["none", "min", "high", "xhigh", "max", "ultra"], true);
+		expect(model).toHaveProperty("thinkingLevelMap", {
+			off: "none",
+			minimal: "min",
+			low: null,
+			medium: null,
+			high: "high",
+			xhigh: "xhigh",
+			max: "max",
+		});
+	});
+
+	it("keeps Pi defaults for missing, empty or unrecognized lists and non-reasoning models", () => {
+		for (const levels of [undefined, null, [], ["ultra"]]) {
+			expect(chatModel(levels)).not.toHaveProperty("thinkingLevelMap");
+		}
+		expect(chatModel(["low", "high"], true, false)).not.toHaveProperty("thinkingLevelMap");
 	});
 });
 
