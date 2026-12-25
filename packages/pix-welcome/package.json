@@ -1,6 +1,6 @@
 {
 	"name": "@xynogen/pix-welcome",
-	"version": "0.2.21",
+	"version": "0.2.22",
 	"description": "Pi extension — welcome banner with startup health checks",
 	"type": "module",
 	"main": "src/index.ts",
@@ -46,7 +46,7 @@
 		"@earendil-works/pi-tui": "*"
 	},
 	"dependencies": {
-		"@xynogen/pix-pretty": "^3.0.2",
-		"@xynogen/pix-runtime": "^0.26.1"
+		"@xynogen/pix-pretty": "^4.0.0",
+		"@xynogen/pix-runtime": "^0.26.2"
 	}
 }

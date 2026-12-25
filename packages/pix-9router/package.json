@@ -1,6 +1,6 @@
 {
 	"name": "@xynogen/pix-9router",
-	"version": "0.10.0",
+	"version": "0.10.1",
 	"description": "Pi extension — 9Router model provider",
 	"type": "module",
 	"main": "src/index.ts",
@@ -44,6 +44,6 @@
 	},
 	"dependencies": {
 		"@xynogen/pix-data": "^0.6.3",
-		"@xynogen/pix-runtime": "^0.26.1"
+		"@xynogen/pix-runtime": "^0.26.2"
 	}
 }

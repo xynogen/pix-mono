@@ -49,8 +49,8 @@
 	},
 	"dependencies": {
 		"@xterm/headless": "^6.0.0",
-		"@xynogen/pix-pretty": "^3.4.0",
-		"@xynogen/pix-runtime": "^0.26.1",
+		"@xynogen/pix-pretty": "^4.0.0",
+		"@xynogen/pix-runtime": "^0.26.2",
 		"node-pty": "^1.1.0"
 	},
 	"peerDependencies": {
