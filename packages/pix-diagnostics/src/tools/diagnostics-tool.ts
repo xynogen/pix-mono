@@ -11,16 +11,11 @@
 
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { StringEnum } from "@xynogen/pix-data/ai";
-import {
-	bodyBlock,
-	fadeRulePaint,
-	frameToolResult,
-	rule,
-	titleBlock,
-} from "@xynogen/pix-pretty/frame";
-import { hideCollapsedToolCall, renderRow, renderTitle } from "@xynogen/pix-pretty/render-row";
+import { bodyBlock, fadeRulePaint, rule, titleBlock } from "@xynogen/pix-pretty/frame";
+import { dotJoin, hideCollapsedToolCall, renderTitle } from "@xynogen/pix-pretty/render-row";
+import { resultCardRenderer } from "@xynogen/pix-pretty/tool-card";
 import { Text, type Theme } from "@xynogen/pix-pretty/tui";
-import { type CollapseState, tickCollapse } from "@xynogen/pix-runtime/collapse";
+import type { CollapseState } from "@xynogen/pix-runtime/collapse";
 import { defineTool } from "@xynogen/pix-runtime/host";
 import { truncateOutput } from "@xynogen/pix-runtime/output";
 import { Type } from "typebox";
@@ -170,34 +165,20 @@ export function diagnosticsTool(deps: DiagnosticsToolDeps) {
 			return titleBlock(title, `${src} ${count}`.trim());
 		},
 
-		renderResult(result, options, theme, context) {
-			const t = theme as Theme;
-			const text = result.content.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n");
-			const details = result.details as DiagnosticsDetails | undefined;
-			const isError = context.isError || details?.outcome === "error";
-			const body = resultBody(text, t);
-			if (options.isPartial) return body;
-			if (!details) return frameToolResult(body, theme, isError);
-			if (tickCollapse("lsp", context.state as CollapseState, context.invalidate, context.expanded))
-				return new Text(
-					renderRow(
-						t,
-						"lsp · diagnostics",
-						`${details.files} files`,
-						[
-							`${details.findings} findings`,
-							details.unconfirmed ? `${details.unconfirmed} unconfirmed` : "",
-							details.unavailable ? `${details.unavailable} unavailable` : "",
-						]
-							.filter(Boolean)
-							.join(" · "),
-						isError ? "error" : "success",
-					),
-					0,
-					0,
-				);
-			return frameToolResult(body, theme, isError);
-		},
+		renderResult: resultCardRenderer<DiagnosticsDetails>({
+			tool: "lsp",
+			row: ({ d }) =>
+				d && {
+					title: "lsp · diagnostics",
+					target: `${d.files} files`,
+					meta: dotJoin([
+						`${d.findings} findings`,
+						!!d.unconfirmed && `${d.unconfirmed} unconfirmed`,
+						!!d.unavailable && `${d.unavailable} unavailable`,
+					]),
+				},
+			body: ({ text, theme }) => resultBody(text, theme as Theme),
+		}),
 
 		async execute(_id, params, signal) {
 			const source = params.source as "session" | "lsp";

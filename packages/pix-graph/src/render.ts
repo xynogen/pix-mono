@@ -1,25 +1,14 @@
 /** Rendering for the `graph` tool: call line, live build progress, query trees and results. */
 
-import {
-	bodyText,
-	expandHint,
-	frameToolResult,
-	glyphBody,
-	moreText,
-	titleBlock,
-} from "@xynogen/pix-pretty/frame";
+import { bodyText, expandHint, glyphBody, moreText, titleBlock } from "@xynogen/pix-pretty/frame";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
-import {
-	dotJoin,
-	hideCollapsedToolCall,
-	renderRow,
-	renderTitle,
-} from "@xynogen/pix-pretty/render-row";
+import { dotJoin, hideCollapsedToolCall, renderTitle } from "@xynogen/pix-pretty/render-row";
 import { pluralize } from "@xynogen/pix-pretty/text";
-import { Text, type ToolRenderResultOptions } from "@xynogen/pix-pretty/tui";
+import { type ResultCardInput, resultCardRenderer } from "@xynogen/pix-pretty/tool-card";
+import { type Component, Text, type ToolRenderResultOptions } from "@xynogen/pix-pretty/tui";
 import type { RenderContextLike, ThemeLike, ToolResultLike } from "@xynogen/pix-pretty/types";
 import { formatDuration, SPINNER } from "@xynogen/pix-pretty/widget-format";
-import { type CollapseState, tickCollapse } from "@xynogen/pix-runtime/collapse";
+import type { CollapseState } from "@xynogen/pix-runtime/collapse";
 import type { BuildProgress } from "./pipeline.ts";
 
 const BAR_WIDTH = 20;
@@ -156,23 +145,18 @@ export function renderGraphCall(args: unknown, theme: ThemeLike, context: Render
 	return titleBlock(title, target);
 }
 
-export function renderGraphResult(
-	result: ToolResultLike,
-	options: ToolRenderResultOptions,
-	theme: ThemeLike,
-	context: RenderContextLike,
-) {
-	const text = result.content.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n");
-	const details = result.details as GraphResultDetails | undefined;
-	const t = theme;
-	if (details?.outcome === "running") {
-		return new Text(renderBuildProgress(details, t), 0, 0);
-	}
-	const isError = context.isError || details?.outcome === "error";
-	let component: { render(width: number): readonly string[]; invalidate(): void };
+function graphBody({
+	d: details,
+	text,
+	isError,
+	theme: t,
+	ctx: context,
+	options,
+}: ResultCardInput<GraphResultDetails>): Component {
 	if (isError) {
-		component = glyphBody(t.fg("error", icon("status.error")), t.fg("error", text));
-	} else if (details?.impact || details?.summary) {
+		return glyphBody(t.fg("error", icon("status.error")), t.fg("error", text));
+	}
+	if (details?.impact || details?.summary) {
 		// Rows are plain; bodyText puts the whole list in the body column once.
 		const rows: string[] = [];
 		if (details.impact) {
@@ -215,27 +199,30 @@ export function renderGraphResult(
 		}
 		if (options.expanded) rows.push(t.fg("dim", text));
 		else rows.push(expandHint(t, context));
-		component = new Text(bodyText(rows.join("\n"), t), 0, 0);
-	} else if (details?.query) {
-		component = new Text(bodyText(renderQuery(details.query, t), t), 0, 0);
-	} else if (details?.action === "build") {
-		component = glyphBody(t.fg("success", icon("status.done")), text);
-	} else {
-		component = new Text(bodyText(text, t), 0, 0);
+		return new Text(bodyText(rows.join("\n"), t), 0, 0);
 	}
-	if (options.isPartial) return component;
-	if (!details) return frameToolResult(component, theme, isError);
-	if (tickCollapse("graph", context.state as CollapseState, context.invalidate, context.expanded))
-		return new Text(
-			renderRow(
-				t,
-				`graph · ${details.action}`,
-				"",
-				isError ? "failed" : "done",
-				isError ? "error" : "success",
-			),
-			0,
-			0,
-		);
-	return frameToolResult(component, theme, isError);
+	if (details?.query) {
+		return new Text(bodyText(renderQuery(details.query, t), t), 0, 0);
+	}
+	if (details?.action === "build") {
+		return glyphBody(t.fg("success", icon("status.done")), text);
+	}
+	return new Text(bodyText(text, t), 0, 0);
+}
+
+const graphCard = resultCardRenderer<GraphResultDetails>({
+	tool: "graph",
+	row: ({ d, isError }) => d && { title: `graph · ${d.action}`, meta: isError ? "failed" : "done" },
+	body: graphBody,
+});
+
+export function renderGraphResult(
+	result: ToolResultLike,
+	options: ToolRenderResultOptions,
+	theme: ThemeLike,
+	context: RenderContextLike,
+) {
+	const details = result.details as GraphResultDetails | undefined;
+	if (details?.outcome === "running") return new Text(renderBuildProgress(details, theme), 0, 0);
+	return graphCard(result, options, theme, context);
 }

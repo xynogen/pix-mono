@@ -8,11 +8,10 @@
 
 import { relative, resolve } from "node:path";
 import { StringEnum } from "@xynogen/pix-data/ai";
-import { frameToolResult, glyphBody } from "@xynogen/pix-pretty/frame";
+import { glyphBody } from "@xynogen/pix-pretty/frame";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
-import { renderCall, renderRow } from "@xynogen/pix-pretty/render-row";
-import { Text, type Theme } from "@xynogen/pix-pretty/tui";
-import { type CollapseState, tickCollapse } from "@xynogen/pix-runtime/collapse";
+import { renderCall } from "@xynogen/pix-pretty/render-row";
+import { resultCardRenderer } from "@xynogen/pix-pretty/tool-card";
 import { defineTool } from "@xynogen/pix-runtime/host";
 import { Type } from "typebox";
 import type { Disposition, DispositionStore } from "../dispositions.ts";
@@ -51,43 +50,25 @@ export function markTool(deps: MarkToolDeps) {
 			(args) => `mark ${String(args.op ?? "")}`.trimEnd(),
 		),
 
-		renderResult(result, options, theme, context) {
-			const t = theme as Theme;
-			const text = result.content.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n");
-			const details = result.details as
-				| {
-						outcome?: string;
-						count?: number;
-						cleared?: number;
-						disposition?: string;
-				  }
-				| undefined;
-			const isError = context.isError || details?.outcome === "error";
-			const glyph = isError ? icon("status.error") : icon("status.done");
-			const role = isError ? "error" : "success";
-			const body = glyphBody(t.fg(role, glyph), text);
-			if (options.isPartial) return body;
-			if (!details) return frameToolResult(body, theme, isError);
-			if (tickCollapse("lsp", context.state as CollapseState, context.invalidate, context.expanded))
-				return new Text(
-					renderRow(
-						t,
-						"lsp · mark",
-						"",
-						isError
-							? "failed"
-							: details.count !== undefined
-								? `${details.count} marks`
-								: details.cleared !== undefined
-									? `${details.cleared} cleared`
-									: `marked ${details.disposition ?? "done"}`,
-						isError ? "error" : "success",
-					),
-					0,
-					0,
-				);
-			return frameToolResult(body, theme, isError);
-		},
+		renderResult: resultCardRenderer<{ count?: number; cleared?: number; disposition?: string }>({
+			tool: "lsp",
+			row: ({ d, isError }) =>
+				d && {
+					title: "lsp · mark",
+					meta: isError
+						? "failed"
+						: d.count !== undefined
+							? `${d.count} marks`
+							: d.cleared !== undefined
+								? `${d.cleared} cleared`
+								: `marked ${d.disposition ?? "done"}`,
+				},
+			body: ({ text, isError, theme }) =>
+				glyphBody(
+					theme.fg(isError ? "error" : "success", icon(isError ? "status.error" : "status.done")),
+					text,
+				),
+		}),
 
 		async execute(_id, params) {
 			const op = params.op as "set" | "list" | "clear";

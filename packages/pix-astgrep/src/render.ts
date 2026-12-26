@@ -1,12 +1,12 @@
 /** render.ts — the shared `ast` card: call title per action, one result renderer for all actions. */
 
-import { frameToolResult, glyphBody, titleBlock } from "@xynogen/pix-pretty/frame";
+import { glyphBody, titleBlock } from "@xynogen/pix-pretty/frame";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
-import { hideCollapsedToolCall, renderRow, renderTitle } from "@xynogen/pix-pretty/render-row";
-import { getTextContent } from "@xynogen/pix-pretty/result";
-import { Text, type Theme, type ToolRenderResultOptions } from "@xynogen/pix-pretty/tui";
-import type { RenderContextLike, ThemeLike, ToolResultLike } from "@xynogen/pix-pretty/types";
-import { type CollapseState, tickCollapse } from "@xynogen/pix-runtime/collapse";
+import { hideCollapsedToolCall, renderTitle } from "@xynogen/pix-pretty/render-row";
+import { resultCardRenderer } from "@xynogen/pix-pretty/tool-card";
+import { Text, type Theme } from "@xynogen/pix-pretty/tui";
+import type { RenderContextLike, ThemeLike } from "@xynogen/pix-pretty/types";
+import type { CollapseState } from "@xynogen/pix-runtime/collapse";
 
 /** `renderCall` for one action: `rest` builds the dim argument text after the title. */
 export function astCall<A>(action: string, rest: (args: A, t: Theme) => string) {
@@ -21,28 +21,13 @@ export function astCall<A>(action: string, rest: (args: A, t: Theme) => string) 
 
 /** `renderResult` for one action: collapsed row, else status glyph and the text output. */
 export function astResult(action: string) {
-	return (
-		result: ToolResultLike,
-		options: ToolRenderResultOptions,
-		theme: ThemeLike,
-		context: RenderContextLike,
-	) => {
-		const text = getTextContent(result);
-		const details = result.details as { outcome?: string } | undefined;
-		const isError = context.isError || details?.outcome === "error";
-		const role = isError ? "error" : "success";
-		if (
-			!options.isPartial &&
-			tickCollapse("ast", context.state as CollapseState, context.invalidate, options.expanded)
-		)
-			return new Text(
-				renderRow(theme, `ast · ${action}`, "", `${text.split("\n").length} lines`, role),
-				0,
-				0,
-			);
-		const glyph = isError ? icon("status.error") : icon("status.ok");
-		const body = glyphBody(theme.fg(role, glyph), text);
-		if (options.isPartial) return body;
-		return frameToolResult(body, theme, isError);
-	};
+	return resultCardRenderer({
+		tool: "ast",
+		row: ({ text }) => ({ title: `ast · ${action}`, meta: `${text.split("\n").length} lines` }),
+		body: ({ text, isError, theme }) =>
+			glyphBody(
+				theme.fg(isError ? "error" : "success", icon(isError ? "status.error" : "status.ok")),
+				text,
+			),
+	});
 }

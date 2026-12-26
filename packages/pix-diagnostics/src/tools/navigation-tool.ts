@@ -13,11 +13,12 @@
 
 import { relative, resolve } from "node:path";
 import { StringEnum } from "@xynogen/pix-data/ai";
-import { frameToolResult, glyphBody, titleBlock } from "@xynogen/pix-pretty/frame";
+import { glyphBody, titleBlock } from "@xynogen/pix-pretty/frame";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
-import { hideCollapsedToolCall, renderRow, renderTitle } from "@xynogen/pix-pretty/render-row";
+import { hideCollapsedToolCall, renderTitle } from "@xynogen/pix-pretty/render-row";
+import { resultCardRenderer } from "@xynogen/pix-pretty/tool-card";
 import { Text, type Theme } from "@xynogen/pix-pretty/tui";
-import { type CollapseState, tickCollapse } from "@xynogen/pix-runtime/collapse";
+import type { CollapseState } from "@xynogen/pix-runtime/collapse";
 import { readFileSync } from "@xynogen/pix-runtime/fs";
 import { defineTool } from "@xynogen/pix-runtime/host";
 import { truncateStringToBytes } from "@xynogen/pix-runtime/utf8";
@@ -142,30 +143,16 @@ export function navigationTool(deps: NavigationToolDeps) {
 			return titleBlock(title, `${op} ${target}`.trim());
 		},
 
-		renderResult(result, options, theme, context) {
-			const t = theme as Theme;
-			const text = result.content.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n");
-			const details = result.details as NavigationDetails | undefined;
-			const isError = context.isError || details?.outcome === "error";
-			const glyph = isError ? icon("status.error") : icon("status.done");
-			const role = isError ? "error" : "success";
-			const body = glyphBody(t.fg(role, glyph), text);
-			if (options.isPartial) return body;
-			if (!details) return frameToolResult(body, theme, isError);
-			if (tickCollapse("lsp", context.state as CollapseState, context.invalidate, context.expanded))
-				return new Text(
-					renderRow(
-						t,
-						"lsp · navigate",
-						details.operation,
-						`${details.results} results`,
-						isError ? "error" : "success",
-					),
-					0,
-					0,
-				);
-			return frameToolResult(body, theme, isError);
-		},
+		renderResult: resultCardRenderer<NavigationDetails>({
+			tool: "lsp",
+			row: ({ d }) =>
+				d && { title: "lsp · navigate", target: d.operation, meta: `${d.results} results` },
+			body: ({ text, isError, theme }) =>
+				glyphBody(
+					theme.fg(isError ? "error" : "success", icon(isError ? "status.error" : "status.done")),
+					text,
+				),
+		}),
 
 		async execute(_id, params, signal) {
 			const operation = params.operation as NavigationOperation;

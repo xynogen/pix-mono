@@ -1,8 +1,8 @@
-import { bodyText, frameToolResult } from "@xynogen/pix-pretty/frame";
-import { dotJoin, renderCall, renderRow } from "@xynogen/pix-pretty/render-row";
+import { bodyText } from "@xynogen/pix-pretty/frame";
+import { dotJoin, renderCall } from "@xynogen/pix-pretty/render-row";
+import { resultCardRenderer } from "@xynogen/pix-pretty/tool-card";
 import { reportToolStatus, type ToolStatusUI } from "@xynogen/pix-pretty/tool-status";
 import { Text } from "@xynogen/pix-pretty/tui";
-import { type CollapseState, tickCollapse } from "@xynogen/pix-runtime/collapse";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import { runBinary } from "@xynogen/pix-runtime/exec";
 import type { ExtensionAPI } from "@xynogen/pix-runtime/host";
@@ -385,22 +385,6 @@ function commentCount(results: HunkOperationResult[]): number {
 	return listed ?? results.filter((result) => result.action === "comment" && result.ok).length;
 }
 
-function renderSummary(details: HunkResultDetails, theme: HunkTheme): string {
-	const actions = details.results.map((result) => result.action);
-	const comments = commentCount(details.results);
-	const meta = dotJoin([
-		`${details.results.length} ops`,
-		comments > 0 && `${comments} comment${comments === 1 ? "" : "s"}`,
-	]);
-	return renderRow(
-		theme,
-		"hunk",
-		actionSummary(actions),
-		meta,
-		details.outcome === "error" ? "error" : "success",
-	);
-}
-
 function resultTarget(result: HunkOperationResult): string {
 	const data = object(result.data);
 	const value = object(data?.result) ?? data;
@@ -440,6 +424,24 @@ function renderExpanded(details: HunkResultDetails, theme: HunkTheme): string {
 	return bodyText([summary, ...errors].join("\n"), theme);
 }
 
+const renderHunkResult = resultCardRenderer<HunkResultDetails>({
+	tool: "hunk",
+	row: ({ d }) => {
+		if (!d) return undefined;
+		const comments = commentCount(d.results);
+		return {
+			title: "hunk",
+			target: actionSummary(d.results.map((result) => result.action)),
+			meta: dotJoin([
+				`${d.results.length} ops`,
+				comments > 0 && `${comments} comment${comments === 1 ? "" : "s"}`,
+			]),
+		};
+	},
+	body: ({ d, text, theme }) =>
+		new Text(d ? renderExpanded(d, theme) : bodyText(text, theme), 0, 0),
+});
+
 export default function registerHunk(pi: ExtensionAPI, runner: HunkRunner = runHunk): void {
 	once(pi, "pix-hunk", () => register(pi, runner));
 }
@@ -475,30 +477,7 @@ function register(pi: ExtensionAPI, runner: HunkRunner = runHunk): void {
 			() => "",
 			(args) => actionSummary(((args.ops as ToolOp[] | undefined) ?? []).map((op) => op.action)),
 		),
-		renderResult(result, options, theme, context) {
-			const text = new Text("", 0, 0);
-			const details = result.details as HunkResultDetails | undefined;
-			if (!details) {
-				text.setText(
-					bodyText(
-						result.content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n"),
-						theme,
-					),
-				);
-				return options.isPartial ? text : frameToolResult(text, theme, context.isError);
-			}
-			const collapsed =
-				!options.isPartial &&
-				tickCollapse("hunk", context.state as CollapseState, context.invalidate, options.expanded);
-			if (collapsed) {
-				text.setText(renderSummary(details, theme as HunkTheme));
-				return text;
-			}
-			text.setText(renderExpanded(details, theme as HunkTheme));
-			return options.isPartial
-				? text
-				: frameToolResult(text, theme, context.isError || details.outcome === "error");
-		},
+		renderResult: renderHunkResult,
 		async execute(_toolCallId, params, signal, _onUpdate, ctx) {
 			const ops = params.ops as ToolOp[];
 			const results: HunkOperationResult[] = [];
