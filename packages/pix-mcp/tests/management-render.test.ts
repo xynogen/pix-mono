@@ -96,3 +96,20 @@ test("management errors preserve actionable diagnostics", () => {
 	expect(rows).toContain("not_connected");
 	expect(rows).toContain("Use mcp connect demo to retry");
 });
+
+test("results marked as errors keep their message", () => {
+	for (const details of [
+		{ mode: "connect", error: "connect_failed", server: "demo" },
+		{ mode: "call", error: "server_backoff", server: "demo" },
+		{ error: "init_failed" },
+	]) {
+		const result = { content: [{ type: "text" as const, text: "the diagnostic" }], details };
+		const rows = renderMcpToolResult(result, { expanded: false, isPartial: false }, theme, {
+			...context,
+			isError: true,
+		})
+			.render(100)
+			.join("\n");
+		expect(rows, details.error).toContain("the diagnostic");
+	}
+});
