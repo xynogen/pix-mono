@@ -388,10 +388,21 @@ export function buildModelsDevIndex(source: ModelGrepModel[]): Map<string, Model
 	return index;
 }
 
+// Derived indexes, keyed on the identity of the arrays `getCached()` returns: it
+// hands back the same array until a load replaces it. Entries are shared between
+// lookups, so callers must not mutate them.
+const modelsDevIndexes = new WeakMap<ModelGrepModel[], Map<string, ModelsDevModel>>();
+
 export function lookupModelsDev(_provider: string, id: string): ModelsDevModel | undefined {
 	// Provider prefix differs between Pi routing (cc/ds/openrouter) and modelgrep
 	// (anthropic/tencent), so join on the model slug only via the normalized index.
-	return findInIndex(id, buildModelsDevIndex(modelgrep.getCached()));
+	const source = modelgrep.getCached();
+	let index = modelsDevIndexes.get(source);
+	if (!index) {
+		index = buildModelsDevIndex(source);
+		modelsDevIndexes.set(source, index);
+	}
+	return findInIndex(id, index);
 }
 
 /**
@@ -560,12 +571,15 @@ function codingScore(bench: NonNullable<ModelGrepModel["benchmarks"]>): number |
 	return h == null ? null : Math.round(clamp01to100(FALLBACK_SLOPE * h + FALLBACK_INTERCEPT));
 }
 
-function buildBenchIndex(): Map<string, BenchmarkEntry> {
+function buildBenchIndex(
+	models: ModelGrepModel[],
+	bench: BenchLMRawEntry[],
+): Map<string, BenchmarkEntry> {
 	const index = new Map<string, BenchmarkEntry>();
 	// BenchLM lookup table: normalized benchlm name → entry, indexed in source
-	// order (highest score first when ties exist). Built once per call.
+	// order (highest score first when ties exist).
 	const benchlmByNorm = new Map<string, BenchLMRawEntry[]>();
-	for (const b of benchlm.getCached()) {
+	for (const b of bench) {
 		const k = normalizeBenchlmName(b.model);
 		if (!k) continue;
 		const arr = benchlmByNorm.get(k) ?? [];
@@ -575,7 +589,7 @@ function buildBenchIndex(): Map<string, BenchmarkEntry> {
 
 	// Rank by our computed score (desc); unscored sink to the bottom, holding
 	// source order among themselves.
-	const scored = modelgrep.getCached().map((g) => {
+	const scored = models.map((g) => {
 		const fromAA = g.benchmarks ? codingScore(g.benchmarks) : null;
 		const score = fromAA ?? lookupBenchlmScore(g, benchlmByNorm);
 		return { g, score };
@@ -664,6 +678,19 @@ export function benchScoreColor(
 	return "error";
 }
 
+let benchCache:
+	| {
+			models: ModelGrepModel[];
+			bench: BenchLMRawEntry[];
+			index: Map<string, BenchmarkEntry>;
+	  }
+	| undefined;
+
 export function lookupBenchmark(modelName: string): BenchmarkEntry | undefined {
-	return findInIndex(modelName, buildBenchIndex());
+	const models = modelgrep.getCached();
+	const bench = benchlm.getCached();
+	if (benchCache?.models !== models || benchCache.bench !== bench) {
+		benchCache = { models, bench, index: buildBenchIndex(models, bench) };
+	}
+	return findInIndex(modelName, benchCache.index);
 }

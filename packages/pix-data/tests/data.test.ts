@@ -538,3 +538,71 @@ describe("formatCost", () => {
 		expect(formatCost(undefined, undefined)).toBeUndefined();
 	});
 });
+
+// ── index reuse and invalidation ─────────────────────────────────────────────
+
+describe("lookup index cache", () => {
+	const catalog = () => [mg("x/cached-model", { ctx: 1000 })];
+	const scores = (overallScore: number) => [{ rank: 1, model: "Cached Model", overallScore }];
+	let models: ReturnType<typeof spyOn<typeof modelgrep, "getCached">>;
+	let bench: ReturnType<typeof spyOn<typeof benchlm, "getCached">>;
+
+	beforeEach(() => {
+		models = spyOn(modelgrep, "getCached").mockReturnValue(catalog());
+		bench = spyOn(benchlm, "getCached").mockReturnValue(scores(50));
+	});
+	afterEach(() => {
+		models.mockRestore();
+		bench.mockRestore();
+	});
+
+	it("reuses both indexes while the sources are unchanged", () => {
+		const b = lookupBenchmark("cached-model");
+		const m = lookupModelsDev("x", "cached-model");
+		expect(b).toBeDefined();
+		expect(m).toBeDefined();
+		expect(lookupBenchmark("cached-model")).toBe(b);
+		expect(lookupModelsDev("x", "cached-model")).toBe(m);
+	});
+
+	it("rebuilds the benchmark index when benchlm changes", () => {
+		expect(lookupBenchmark("cached-model")?.overallScore).toBe(50);
+		bench.mockReturnValue(scores(70));
+		expect(lookupBenchmark("cached-model")?.overallScore).toBe(70);
+	});
+
+	it("rebuilds the benchmark index when modelgrep changes", () => {
+		expect(lookupBenchmark("cached-model")?.inputPrice).toBeNull();
+		models.mockReturnValue([mg("x/cached-model", { in: 3 })]);
+		expect(lookupBenchmark("cached-model")?.inputPrice).toBe(3);
+	});
+
+	it("rebuilds the models index when modelgrep changes", () => {
+		expect(lookupModelsDev("x", "cached-model")?.limit?.context).toBe(1000);
+		models.mockReturnValue([mg("x/cached-model", { ctx: 2000 })]);
+		expect(lookupModelsDev("x", "cached-model")?.limit?.context).toBe(2000);
+	});
+});
+
+describe("DataSource.getCached identity", () => {
+	it("returns the same array until a load replaces it", async () => {
+		const cachePath = `${tempDir()}/pix-data-identity-${process.pid}-${Date.now()}.json`;
+		try {
+			await writeFile(cachePath, JSON.stringify({ ts: Date.now(), data: ["a"] }));
+			const source = new DataSource<string[]>({
+				label: "test",
+				url: "https://example.test/data",
+				cachePath,
+				parse: (raw) => raw as string[],
+				parseCache: (data) => data as string[],
+				empty: [],
+			});
+			const first = source.getCached();
+			expect(source.getCached()).toBe(first);
+			await source.get();
+			expect(source.getCached()).not.toBe(first);
+		} finally {
+			await rm(cachePath, { force: true });
+		}
+	});
+});
