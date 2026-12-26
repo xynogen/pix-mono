@@ -329,16 +329,7 @@ export class AgentManager {
 
 				detach();
 
-				if (options.isBackground) {
-					endActivity?.();
-					this.runningBackground--;
-					try {
-						this.onComplete?.(record);
-					} catch {
-						/* ignore completion side-effect errors */
-					}
-					this.drainQueue();
-				}
+				if (options.isBackground) this.completeBackground(record, endActivity);
 				return responseText;
 			})
 			.catch((err) => {
@@ -351,17 +342,29 @@ export class AgentManager {
 
 				detach();
 
-				if (options.isBackground) {
-					endActivity?.();
-					this.runningBackground--;
-					this.onComplete?.(record);
-					this.drainQueue();
-				}
+				if (options.isBackground) this.completeBackground(record, endActivity);
 				return "";
 			});
 
 		this.inFlight.add(id);
 		record.promise = promise.finally(() => this.inFlight.delete(id));
+	}
+
+	/** Release a settled background run's slot, report it, and start the next. */
+	private completeBackground(record: AgentRecord, endActivity: (() => void) | undefined) {
+		endActivity?.();
+		this.runningBackground--;
+		this.notifyComplete(record);
+		this.drainQueue();
+	}
+
+	/** A throwing callback must not stall the queue or reject the run promise. */
+	private notifyComplete(record: AgentRecord) {
+		try {
+			this.onComplete?.(record);
+		} catch {
+			/* ignore completion side-effect errors */
+		}
 	}
 
 	/** Start queued agents up to the concurrency limit. */
@@ -380,7 +383,7 @@ export class AgentManager {
 				record.status = "error";
 				record.error = getErrorMessage(err);
 				this.finalize(record);
-				this.onComplete?.(record);
+				this.notifyComplete(record);
 			}
 		}
 	}
@@ -480,6 +483,8 @@ export class AgentManager {
 			this.queue = this.queue.filter((q) => q.id !== id);
 			record.status = "stopped";
 			this.finalize(record);
+			// A running agent reports through its settling promise; a queued one has none.
+			this.notifyComplete(record);
 			return true;
 		}
 
@@ -496,19 +501,19 @@ export class AgentManager {
 	 * on its next tool-call boundary, produces a final summary, and completes
 	 * through the normal path — so the result still fires back to the parent.
 	 * Returns "steered" when the message was injected, "queued" when the session
-	 * isn't ready yet (delivered on session start), or "not-running" otherwise.
-	 * A queued agent has produced nothing to summarize, so it's plain-aborted.
+	 * isn't ready yet (delivered on session start), "stopped" when the agent was
+	 * still queued (nothing to summarize, so it's plain-aborted), or "not-running".
 	 *
 	 * `ponytail:` a halted agent that stalls and never answers runs to its turn
 	 * cap. If a force-timeout is needed, steer with a deadline here and call
 	 * abort() when it lapses.
 	 */
-	requestStop(id: string): "steered" | "queued" | "not-running" {
+	requestStop(id: string): "steered" | "queued" | "stopped" | "not-running" {
 		const record = this.agents.get(id);
 		if (!record) return "not-running";
 		if (record.status === "queued") {
 			this.abort(id);
-			return "not-running";
+			return "stopped";
 		}
 		if (record.status !== "running") return "not-running";
 

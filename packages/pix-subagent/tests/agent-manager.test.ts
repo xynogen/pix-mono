@@ -6,6 +6,9 @@
  */
 
 import { afterEach, describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { type AgentSession, createEventBus } from "@earendil-works/pi-coding-agent";
 import {
 	__resetAgentRunnersForTests,
@@ -17,6 +20,7 @@ import {
 	type OnAgentStart,
 } from "../src/agent-manager.ts";
 import type { ResumeResult, RunResult } from "../src/agent-runner.ts";
+import { createAgentSteerTool } from "../src/tools.ts";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -263,7 +267,7 @@ describe("AgentManager", () => {
 	});
 
 	// requestStop on a queued agent has nothing to summarize → plain abort
-	test("requestStop() on queued agent → not-running, aborted", async () => {
+	test("requestStop() on queued agent → stopped, aborted", async () => {
 		const calls = installFakeRunAgent();
 		manager = new AgentManager(undefined, 1);
 
@@ -274,7 +278,7 @@ describe("AgentManager", () => {
 		});
 
 		expect(manager.getRecord(queuedId)?.status).toBe("queued");
-		expect(manager.requestStop(queuedId)).toBe("not-running");
+		expect(manager.requestStop(queuedId)).toBe("stopped");
 		expect(manager.getRecord(queuedId)?.status).toBe("stopped");
 
 		calls[0]!.resolve();
@@ -1015,5 +1019,77 @@ describe("AgentManager", () => {
 		await finish(calls, DEFAULT_MAX_RETAINED, 1);
 		expect(manager.getRecord(b)).toBeUndefined();
 		expect(manager.getRecord(a)?.result).toBe("a2");
+	});
+});
+
+describe("completion callback and queued stop", () => {
+	const bg = (description: string) => ({ description, isBackground: true });
+	const tick = () => new Promise((r) => setTimeout(r, 10));
+	const throwing: OnAgentComplete = () => {
+		throw new Error("callback boom");
+	};
+
+	test("throwing onComplete on a failed run still drains the queue once", async () => {
+		const calls = installFakeRunAgent();
+		manager = new AgentManager(throwing, 1);
+		const first = manager.spawn(pi, ctx, "general", "1", bg("first"));
+		const second = manager.spawn(pi, ctx, "general", "2", bg("second"));
+		const third = manager.spawn(pi, ctx, "general", "3", bg("third"));
+		const run = manager.getRecord(first)!.promise!;
+
+		calls[0]!.reject(new Error("kaboom"));
+		await expect(run).resolves.toBe("");
+		expect(manager.getRecord(second)?.status).toBe("running");
+		// A double decrement would free a second slot.
+		expect(manager.getRecord(third)?.status).toBe("queued");
+	});
+
+	test("throwing onComplete on a failed queued start keeps draining", async () => {
+		const calls = installFakeRunAgent();
+		manager = new AgentManager(throwing, 1);
+		const first = manager.spawn(pi, ctx, "general", "1", bg("first"));
+		const dir = mkdtempSync(join(tmpdir(), "subagent-"));
+		const broken = manager.spawn(pi, ctx, "general", "2", { ...bg("broken"), cwd: dir });
+		const last = manager.spawn(pi, ctx, "general", "3", bg("last"));
+		rmSync(dir, { recursive: true });
+		const run = manager.getRecord(first)!.promise!;
+
+		calls[0]!.resolve();
+		await expect(run).resolves.toBe("done");
+		expect(manager.getRecord(broken)?.status).toBe("error");
+		expect(manager.getRecord(last)?.status).toBe("running");
+	});
+
+	test("stopping a queued agent fires onComplete once", async () => {
+		const calls = installFakeRunAgent();
+		const completed: string[] = [];
+		manager = new AgentManager((record) => completed.push(record.id), 1);
+		manager.spawn(pi, ctx, "general", "1", bg("first"));
+		const queued = manager.spawn(pi, ctx, "general", "2", bg("second"));
+
+		manager.requestStop(queued);
+		manager.abort(queued);
+		calls[0]!.resolve();
+		await tick();
+		expect(completed.filter((id) => id === queued)).toHaveLength(1);
+	});
+
+	test("stop action reports a queued agent as stopped before it started", async () => {
+		installFakeRunAgent();
+		manager = new AgentManager(undefined, 1);
+		manager.spawn(pi, ctx, "general", "1", bg("first"));
+		const queued = manager.spawn(pi, ctx, "general", "2", bg("second"));
+
+		const result = await createAgentSteerTool(manager).execute(
+			"call",
+			{ agent_id: queued, action: "stop" },
+			undefined,
+			undefined,
+			{} as never,
+		);
+		expect((result.details as { outcome: string }).outcome).toBe("stopped");
+		expect(result.content[0]?.type === "text" && result.content[0].text).toContain(
+			"stopped before it started",
+		);
 	});
 });

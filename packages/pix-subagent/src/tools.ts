@@ -22,7 +22,7 @@ import { lookupBenchmark } from "@xynogen/pix-data";
 import { commandPreview } from "@xynogen/pix-pretty/command-preview";
 import { bodyText, frameToolResult, glyphBody, titleBlock } from "@xynogen/pix-pretty/frame";
 import { hideCollapsedToolCall, renderCall, renderTitle } from "@xynogen/pix-pretty/render-row";
-import { getTextContent } from "@xynogen/pix-pretty/result";
+import { getTextContent, makeErrorResult } from "@xynogen/pix-pretty/result";
 import { Text, truncateToWidth } from "@xynogen/pix-pretty/tui";
 import { describeActivity, formatContext } from "@xynogen/pix-pretty/widget-format";
 import { type CollapseState, tickCollapse } from "@xynogen/pix-runtime/collapse";
@@ -321,7 +321,8 @@ export function createAgentControlTool(
 					ctx,
 				);
 			}
-			if (!params.agent_id) return textResult(`Missing required 'agent_id' for ${params.action}.`);
+			if (!params.agent_id)
+				return makeErrorResult(`Missing required 'agent_id' for ${params.action}.`, undefined);
 			if (params.action === "result") {
 				return result.execute(
 					toolCallId,
@@ -539,7 +540,7 @@ export function createAgentTool(
 				const resolved = resolveModel(resolvedConfig.modelInput, ctx.modelRegistry);
 				if (typeof resolved === "string") {
 					// Model not found — return error to planner so it can re-pick
-					if (resolvedConfig.modelFromParams) return textResult(resolved);
+					if (resolvedConfig.modelFromParams) return makeErrorResult(resolved, undefined);
 					// Config-specified but unavailable: silent fallback to parent
 				} else {
 					model = resolved;
@@ -550,7 +551,7 @@ export function createAgentTool(
 
 			if (subagentType === "Mentor" && model && ctx.model) {
 				const rejected = mentorGuard(model.id, ctx.model.id, modelName);
-				if (rejected) return textResult(rejected);
+				if (rejected) return makeErrorResult(rejected, undefined);
 			}
 
 			const { thinking, inheritContext, isolated } = resolvedConfig;
@@ -590,6 +591,19 @@ export function createAgentTool(
 				);
 			}
 
+			// [] is a real restriction (no tools); only omission means unrestricted.
+			const allowedTools = params.allowed_tools as string[] | undefined;
+			const unknownTools = unknownToolNames(pi, allowedTools);
+			if (unknownTools.length > 0) {
+				if (unknownTools.length === allowedTools?.length) {
+					return makeErrorResult(
+						`No agent launched: every name in allowed_tools is unknown (${unknownTools.join(", ")}).`,
+						undefined,
+					);
+				}
+				detailBase.tags.push(`(unknown tool names ignored: ${unknownTools.join(", ")})`);
+			}
+
 			const launch: AgentLaunch = {
 				pi,
 				ctx,
@@ -606,10 +620,7 @@ export function createAgentTool(
 					inheritContext,
 					thinkingLevel: thinking,
 					invocation: agentInvocation,
-					allowedToolNames: filterAllowedTools(
-						params.allowed_tools as string[] | undefined,
-						detailBase.tags,
-					),
+					allowedToolNames: allowedTools,
 				},
 			};
 			if (isBackground) return launchBackground(launch, agentInvocation.remind === true);
@@ -682,33 +693,32 @@ async function resumeAgent(
 ) {
 	const existing = manager.getRecord(id);
 	if (!existing)
-		return textResult(
+		return makeErrorResult(
 			`Agent not found: "${id}". Only the last ${DEFAULT_MAX_RETAINED} finished agents are kept per session; older ones are evicted.`,
+			undefined,
 		);
-	if (!existing.session) return textResult(`Agent "${id}" has no active session to resume.`);
+	if (!existing.session)
+		return makeErrorResult(`Agent "${id}" has no active session to resume.`, undefined);
 	const record = await manager.resume(id, prompt, signal);
-	if (!record) return textResult(`Failed to resume agent "${id}".`);
+	if (!record) return makeErrorResult(`Failed to resume agent "${id}".`, undefined);
 	if (record === "busy")
 		return textResult(
 			`Agent "${id}" is still running (or still stopping). Use steer to redirect it, or wait for it to finish, then resume.`,
 		);
-	return textResult(
-		record.result?.trim() || record.error?.trim() || "No output.",
-		buildDetails(detailBase, record),
-	);
+	return runResult(record, buildDetails(detailBase, record));
 }
 
-/** Valid subset of `allowed_tools`; unknown names become a tag, not an error. */
-function filterAllowedTools(
-	rawAllowed: string[] | undefined,
-	tags: string[],
-): string[] | undefined {
-	if (!rawAllowed) return undefined;
-	const knownSet = new Set([...BUILTIN_TOOL_NAMES]);
-	const unknown = rawAllowed.filter((t) => !knownSet.has(t));
-	if (unknown.length > 0) tags.push(`(unknown tool names ignored: ${unknown.join(", ")})`);
-	const valid = rawAllowed.filter((t) => knownSet.has(t));
-	return valid.length > 0 ? valid : undefined;
+/** Inline result of a finished run; a run that ended in "error" is a failed call. */
+function runResult(record: { result?: string; error?: string } | undefined, details: AgentDetails) {
+	const text = record?.result?.trim() || record?.error?.trim() || "No output.";
+	return details.status === "error" ? makeErrorResult(text, details) : textResult(text, details);
+}
+
+/** `allowed_tools` names that are neither built-in nor registered by an extension. */
+function unknownToolNames(pi: AgentLaunch["pi"], allowed: string[] | undefined): string[] {
+	if (!allowed?.length) return [];
+	const known = new Set([...BUILTIN_TOOL_NAMES, ...pi.getAllTools().map((tool) => tool.name)]);
+	return allowed.filter((name) => !known.has(name));
 }
 
 /** Background mode: spawn and return immediately. */
@@ -729,7 +739,7 @@ function launchBackground(launch: AgentLaunch, remind: boolean) {
 			...callbacks,
 		});
 	} catch (err) {
-		return textResult(getErrorMessage(err));
+		return makeErrorResult(getErrorMessage(err), undefined);
 	}
 
 	agentActivity.set(id, state);
@@ -816,7 +826,7 @@ async function runForeground(
 		});
 	} catch (err) {
 		if (progress) clearInterval(progress);
-		return textResult(getErrorMessage(err));
+		return makeErrorResult(getErrorMessage(err), undefined);
 	}
 
 	agentActivity.set(id, state);
@@ -848,8 +858,8 @@ async function runForeground(
 
 	agentActivity.delete(id);
 
-	return textResult(
-		finalRecord?.result?.trim() || finalRecord?.error?.trim() || "No output.",
+	return runResult(
+		finalRecord,
 		buildDetails(
 			detailBase,
 			finalRecord ?? {
@@ -926,7 +936,7 @@ export function createAgentResultTool(
 			const id = params.agent_id as string;
 			const record = manager.getRecord(id);
 			if (!record) {
-				return textResult(
+				return makeErrorResult(
 					`Agent not found: "${id}". Only the last ${DEFAULT_MAX_RETAINED} finished agents are kept per session (older ones are evicted), or the ID is wrong.`,
 					{
 						_type: "agent-result",
@@ -1053,7 +1063,7 @@ export function createAgentSteerTool(manager: AgentManager) {
 				outcome,
 			});
 			const record = manager.getRecord(id);
-			if (!record) return textResult(`Agent not found: "${id}".`, details("not-found"));
+			if (!record) return makeErrorResult(`Agent not found: "${id}".`, details("not-found"));
 
 			// ── stop action ───────────────────────────────────────────
 			if (action === "stop") {
@@ -1064,6 +1074,12 @@ export function createAgentSteerTool(manager: AgentManager) {
 				// hard-killing mid-task and losing every partial finding.
 				if (!force) {
 					const outcome = manager.requestStop(id);
+					if (outcome === "stopped") {
+						return textResult(
+							`Agent "${id}" was queued and has been stopped before it started.`,
+							details("stopped"),
+						);
+					}
 					if (outcome === "not-running") {
 						const existing = record.result ?? "";
 						return textResult(
@@ -1106,7 +1122,7 @@ export function createAgentSteerTool(manager: AgentManager) {
 			// ── steer action: inject message ──────────────────────────
 			const message = params.message as string | undefined;
 			if (!message) {
-				return textResult(
+				return makeErrorResult(
 					"Missing required 'message' parameter for steer action.",
 					details("invalid"),
 				);
@@ -1117,7 +1133,10 @@ export function createAgentSteerTool(manager: AgentManager) {
 					await record.session.steer(message);
 					return textResult(`Steering message delivered to agent "${id}".`, details("delivered"));
 				} catch (err) {
-					return textResult(`Failed to steer agent: ${getErrorMessage(err)}`, details("error"));
+					return makeErrorResult(
+						`Failed to steer agent: ${getErrorMessage(err)}`,
+						details("error"),
+					);
 				}
 			}
 
