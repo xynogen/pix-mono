@@ -247,6 +247,7 @@ function register(pi: ExtensionAPI): void {
 				label: hit.severity.toUpperCase(),
 				detail: `${hit.reason} — ${p}`,
 				tier: SEVERITY_TIER[hit.severity],
+				pathMatch: { rule: hit, path: p },
 			});
 		}
 
@@ -304,12 +305,12 @@ function register(pi: ExtensionAPI): void {
 
 		if (canAutoApprove(command, autoApprove, breaker)) return undefined;
 
-		// No UI: auto-block block+ severity, pass anything lower.
+		// No UI: auto-block dangerous+ severity, pass anything lower.
 		if (!ctx.hasUI) {
-			if (highest.tier >= SEVERITY_TIER.block) {
+			if (highest.tier >= SEVERITY_TIER.dangerous) {
 				return {
 					block: true,
-					reason: `[${highest.label}] ${highest.detail} (no UI, auto-blocked)${sshInfoSteer}`,
+					reason: `[${highest.label}] ${highest.detail} (no UI, auto-blocked). This needs user approval and no UI is available: report back or use a safer command. Do not try to bypass the gate.${sshInfoSteer}`,
 				};
 			}
 			return undefined;
@@ -317,32 +318,25 @@ function register(pi: ExtensionAPI): void {
 
 		// Single concern → use existing targeted dialog. Multiple → merged.
 		let decision: GateDecision;
+		const pathMatch = concerns.length === 1 ? concerns[0]?.pathMatch : undefined;
 		if (concerns.length === 1 && cmdHit) {
 			decision = await promptGateDecision(ctx.ui, cmdHit, {
 				events: pi.events,
 				source: "gate",
 				message: `${highest.label} command approval required`,
 			});
-		} else if (concerns.length === 1 && !cmdHit) {
-			// Single path hit — reuse path dialog
-			const ph = candidates
-				.map((p) => ({ p, h: classifyPath(p, opFor(p), pathRules) }))
-				.find((x) => x.h?.severity !== "info" && x.h);
-			if (ph?.h) {
-				decision = await promptPathDecision(
-					ctx.ui,
-					ph.h as NonNullable<typeof ph.h>,
-					"bash read",
-					ph.p,
-					{
-						events: pi.events,
-						source: "gate",
-						message: `${highest.label} path approval required`,
-					},
-				);
-			} else {
-				return undefined;
-			}
+		} else if (pathMatch) {
+			decision = await promptPathDecision(
+				ctx.ui,
+				pathMatch.rule,
+				`${toolName} ${opFor(pathMatch.path)}`,
+				pathMatch.path,
+				{
+					events: pi.events,
+					source: "gate",
+					message: `${highest.label} path approval required`,
+				},
+			);
 		} else {
 			decision = await promptMergedGateDecision(ctx.ui, concerns, {
 				events: pi.events,

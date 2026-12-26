@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { createEventBus } from "@earendil-works/pi-coding-agent";
+import { getKeybindings } from "@earendil-works/pi-tui";
 import { setUnattendedMode } from "@xynogen/pix-runtime";
+import { roleTheme } from "../../../scripts/ui-capture.ts";
 import registerGate from "../src/index.ts";
 
 afterEach(() => {
@@ -162,6 +164,54 @@ describe("file tool path gate", () => {
 	test("grep in src passes", async () => {
 		const { result, dialogs } = await run("grep", { pattern: "x", path: "src" });
 		expect([result, dialogs]).toEqual([undefined, 0]);
+	});
+});
+
+describe("shell path dialog label", () => {
+	/** Pass the command to the gate only (never run it) and return the dialog text. */
+	async function dialogText(toolName: string, command: string): Promise<string> {
+		const handlers: Array<(event: any, ctx: any) => Promise<unknown>> = [];
+		registerGate({
+			events: createEventBus(),
+			registerCommand() {},
+			on(event: string, handler: (event: any, ctx: any) => Promise<unknown>) {
+				if (event === "tool_call") handlers.push(handler);
+			},
+		} as never);
+		let text = "";
+		const ctx = {
+			hasUI: true,
+			ui: {
+				custom: (factory: (...args: any[]) => any) =>
+					new Promise((resolve) => {
+						const tui = { requestRender() {}, terminal: { rows: 24 } };
+						const dialog = factory(tui, roleTheme(), getKeybindings(), resolve);
+						text = dialog.render(100).join("\n");
+						dialog.handleInput("\x1b");
+					}),
+				notify() {},
+				theme: { fg: (_color: string, value: string) => value },
+			},
+		};
+		for (const handler of handlers) await handler({ toolName, input: { command } }, ctx);
+		return text;
+	}
+
+	test("a write redirect to authorized_keys shows WRITE", async () => {
+		const text = await dialogText("bash", "echo x >> ~/.ssh/authorized_keys");
+		expect(text).toContain("BASH WRITE ~/.ssh/authorized_keys");
+	});
+
+	test("a read of a guarded path shows READ", async () => {
+		const text = await dialogText("bash", "cat ~/.ssh/id_rsa");
+		expect(text).toContain("BASH READ ~/.ssh/id_rsa");
+	});
+
+	test("a non-bash shell tool shows its own name", async () => {
+		for (const tool of ["proc", "powershell"]) {
+			const text = await dialogText(tool, "echo x >> ~/.ssh/authorized_keys");
+			expect(text).toContain(`${tool.toUpperCase()} WRITE ~/.ssh/authorized_keys`);
+		}
 	});
 });
 

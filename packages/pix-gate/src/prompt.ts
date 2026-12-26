@@ -28,6 +28,8 @@ export interface Concern {
 	detail: string;
 	/** Highest severity tier (for dialog behavior). "critical" > "block" > "dangerous" > "warn" > "risky". */
 	tier: number;
+	/** Set on path concerns only: what matched, for the single-path dialog. */
+	pathMatch?: { rule: PathRule; path: string };
 }
 
 export type GatePromptUI = ExtensionContext["ui"];

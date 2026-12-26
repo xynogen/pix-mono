@@ -22,9 +22,11 @@ Intercepts every tool call and classifies it against severity rules before it ru
 
 | Tier | Examples | Behavior |
 |---|---|---|
-| `critical` | force-push to main, recursive delete, `dd` to disk | hard-block (non-interactive) / 15s auto-deny dialog (TUI) |
-| `dangerous` | destructive git, `chmod 777`, `curl … \| sh` | 30s auto-deny confirmation |
+| `critical` | recursive delete of `/`, `$HOME` or a system directory, `dd` to disk | hard-block (non-interactive) / 15s auto-deny dialog (TUI) |
+| `dangerous` | destructive git (including force-push), recursive delete, `chmod 777`, `curl … \| sh` | 30s auto-deny confirmation |
 | `risky` | — | 60s allow-first dialog; silently passes non-interactive |
+
+Without a UI, shell commands of tier `dangerous` and above are blocked and lower tiers pass, unless a session mode or `autoApprove` pattern already allows them. File tools block every `block` and `warn` path without a UI.
 
 **Privileged auth redirect** — bash `sudo`/`ssh` can't have their password/passphrase auto-typed, so they are hard-blocked and redirected to the dedicated tool (`sudo_run`/`ssh_run`) with no bypass, but *only when that tool is installed* (pix-sudo/pix-ssh are opt-in; without them the bash form is the only path and passes through). This is **guarding** (stop + redirect); the softer **steering** of non-privileged stand-ins (`cat`→`read`, `grep`→`grep`, …) lives in [`pix-nudge`](https://www.npmjs.com/package/@xynogen/pix-nudge).
 
