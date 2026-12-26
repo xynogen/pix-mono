@@ -1,5 +1,10 @@
 import { describe, expect, it } from "bun:test";
-import { getTextContent, makeActionResult, setResultDetails } from "../src/result.ts";
+import {
+	getTextContent,
+	makeActionResult,
+	makeErrorResult,
+	setResultDetails,
+} from "../src/result.ts";
 
 it("makeActionResult prefers the error, then the lines, then '<action> ok'", () => {
 	const base = { action: "add", ok: true, lines: [] as string[] };
@@ -12,6 +17,14 @@ it("makeActionResult prefers the error, then the lines, then '<action> ok'", () 
 	const failed = makeActionResult({ ...base, ok: false, lines: ["x"], error: "boom" });
 	expect(failed.content[0]?.text).toBe("boom");
 	expect(failed.isError).toBe(true);
+});
+
+it("makeErrorResult marks the result as failed and keeps details", () => {
+	expect(makeErrorResult("boom", { code: 1 })).toEqual({
+		content: [{ type: "text", text: "boom" }],
+		details: { code: 1 },
+		isError: true,
+	});
 });
 
 it("extracts ordered text blocks without trimming whitespace or mutating mixed content", () => {

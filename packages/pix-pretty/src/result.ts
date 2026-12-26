@@ -36,6 +36,14 @@ export function makeTextResult<TDetails>(
 	};
 }
 
+/** A failed tool result: the model and the card both see an error, and `details` survive. */
+export function makeErrorResult<TDetails>(
+	text: string,
+	details: TDetails,
+): ToolResultLike<TDetails> {
+	return { ...makeTextResult(text, details), isError: true };
+}
+
 /** Details of an action tool (download, proc): an outcome plus model-facing lines or an error. */
 export interface ActionResultDetails {
 	action: string;

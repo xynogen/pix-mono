@@ -7,7 +7,7 @@
  * text, and the body.
  */
 
-import { Box, Markdown } from "@earendil-works/pi-tui";
+import { Box, type Component, Markdown, Text } from "@earendil-works/pi-tui";
 import { type CollapseState, tickCollapse } from "@xynogen/pix-runtime/collapse";
 import { bodyLine, bodyText, frameToolResult, moreLines, reuseText } from "./frame.ts";
 import {
@@ -19,7 +19,7 @@ import {
 } from "./render-row.ts";
 import { getTextContent } from "./result.ts";
 import { fadeRowsOf } from "./text.ts";
-import { getMarkdownTheme } from "./tui.ts";
+import { getMarkdownTheme, type ToolRenderResultOptions } from "./tui.ts";
 import type {
 	RenderContextLike,
 	TextComponentCtor,
@@ -94,6 +94,71 @@ export function toolCardRenderer<D = Record<string, unknown>, S extends RenderSt
 		}
 		const framed = spec.body({ d, result, text, theme, ctx, isPartial });
 		return framed === "framed" || isPartial ? text : completed();
+	};
+}
+
+export interface ResultCardInput<D> {
+	d: D | undefined;
+	/** Joined text content of the result. */
+	text: string;
+	/** The host error flag, or a failure recorded as `details.outcome === "error"`. */
+	isError: boolean;
+	theme: ThemeLike;
+	ctx: RenderContextLike;
+	options: ToolRenderResultOptions;
+}
+
+export interface ResultCardRow {
+	title: string;
+	target?: string;
+	meta?: string;
+	/** Default: `error` for a failed call, else `success`. */
+	status?: CollapsedToolStatus;
+}
+
+export interface ResultCardSpec<D> {
+	/** Tool name: the collapse key. */
+	tool: string;
+	/** Collapsed row. Return undefined to keep this result open. */
+	row(input: ResultCardInput<D>): ResultCardRow | undefined;
+	body(input: ResultCardInput<D>): Component;
+}
+
+/** `renderResult` for a tool whose body is a component: bare while partial, then collapsed or framed. */
+export function resultCardRenderer<D>(spec: ResultCardSpec<D>) {
+	return (
+		result: ToolResultLike,
+		options: ToolRenderResultOptions,
+		theme: ThemeLike,
+		ctx: RenderContextLike,
+	): Component => {
+		// SAFETY: the renderer receives the tool's own details; the spec types them as D.
+		const d = (result.details ?? undefined) as (D & { outcome?: unknown }) | undefined;
+		const isError = ctx.isError || d?.outcome === "error";
+		const input = { d, text: getTextContent(result), isError, theme, ctx, options };
+		if (options.isPartial) return spec.body(input);
+		const row = spec.row(input);
+		if (
+			row &&
+			tickCollapse(
+				spec.tool,
+				ctx.state as CollapseState,
+				ctx.invalidate,
+				options.expanded || ctx.expanded,
+			)
+		) {
+			const status = row.status ?? (isError ? "error" : "success");
+			return {
+				render: (width) =>
+					new Text(
+						renderRow(theme, row.title, row.target ?? "", row.meta, status, width),
+						0,
+						0,
+					).render(width),
+				invalidate() {},
+			};
+		}
+		return frameToolResult(spec.body(input), theme, isError);
 	};
 }
 
