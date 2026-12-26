@@ -90,6 +90,8 @@ class McpPanel {
 	private dirty = false;
 	private confirmingDiscard = false;
 	private discardSelected = 1;
+	/** The exit awaiting discard confirmation; null when Escape asked (keep then saves). */
+	private pendingExit: McpPanelResult | null = null;
 	private importNotice: string | null = null;
 	private authNotice: string | null = null;
 	private authInFlight: string | null = null;
@@ -250,28 +252,27 @@ class McpPanel {
 		return { changes, toolNames, cancelled: false };
 	}
 
+	/** Leave without saving; ask first when that would lose toggles. */
+	private exit(result: McpPanelResult): void {
+		if (!this.dirty) {
+			this.done(result);
+			return;
+		}
+		this.pendingExit = result;
+		this.confirmingDiscard = true;
+		this.discardSelected = 1;
+	}
+
 	private requestAdd(): void {
-		this.done({
-			cancelled: false,
-			changes: new Map<string, true | string[] | false>(),
-			wantsAdd: true,
-		});
+		this.exit({ cancelled: false, changes: new Map(), wantsAdd: true });
 	}
 
 	private requestEdit(serverName: string): void {
-		this.done({
-			cancelled: false,
-			changes: new Map<string, true | string[] | false>(),
-			wantsEdit: serverName,
-		});
+		this.exit({ cancelled: false, changes: new Map(), wantsEdit: serverName });
 	}
 
 	private requestDelete(serverName: string): void {
-		this.done({
-			cancelled: false,
-			changes: new Map<string, true | string[] | false>(),
-			wantsDelete: serverName,
-		});
+		this.exit({ cancelled: false, changes: new Map(), wantsDelete: serverName });
 	}
 
 	handleInput(data: string): void {
@@ -285,7 +286,7 @@ class McpPanel {
 
 		// Global shortcuts — always work, even during desc search
 		if (matchesKey(data, "ctrl+c")) {
-			this.done({ cancelled: true, changes: new Map() });
+			this.exit({ cancelled: true, changes: new Map() });
 			return;
 		}
 
@@ -537,20 +538,23 @@ class McpPanel {
 			return;
 		}
 		const discardChar = printableChar(data)?.toLowerCase();
-		if (matchesKey(data, "escape") || discardChar === "n") {
+		const confirm = this.keys.selectConfirm(data);
+		// With a pending exit, the second button declines instead of saving.
+		const decline =
+			matchesKey(data, "escape") ||
+			discardChar === "n" ||
+			(confirm && this.discardSelected === 1 && this.pendingExit !== null);
+		if (decline) {
 			this.confirmingDiscard = false;
+			this.pendingExit = null;
 			return;
 		}
-		if (this.keys.selectConfirm(data)) {
-			if (this.discardSelected === 0) {
-				this.done({ cancelled: true, changes: new Map() });
-			} else {
-				this.done(this.buildResult());
-			}
+		if (discardChar === "y" || (confirm && this.discardSelected === 0)) {
+			this.done(this.pendingExit ?? { cancelled: true, changes: new Map() });
 			return;
 		}
-		if (discardChar === "y") {
-			this.done({ cancelled: true, changes: new Map() });
+		if (confirm) {
+			this.done(this.buildResult());
 			return;
 		}
 		if (matchesKey(data, "left") || matchesKey(data, "right") || matchesKey(data, "tab")) {
@@ -711,10 +715,11 @@ class McpPanel {
 				this.discardSelected === 0
 					? inverse(bold(fg(t.error, "  Discard  ")))
 					: fg(t.hint, "  Discard  ");
+			const keepLabel = this.pendingExit ? "  Keep editing  " : "  Keep & Close  ";
 			const keepBtn =
 				this.discardSelected === 1
-					? inverse(bold(fg(t.success, "  Keep & Close  ")))
-					: fg(t.hint, "  Keep & Close  ");
+					? inverse(bold(fg(t.success, keepLabel)))
+					: fg(t.hint, keepLabel);
 			footer.push(row(`Discard unsaved changes?  ${discardBtn}   ${keepBtn}`));
 		} else {
 			const directCount = this.servers.reduce(

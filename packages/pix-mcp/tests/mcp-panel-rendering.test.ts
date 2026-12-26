@@ -212,3 +212,90 @@ describe("mcp-panel Pi server fields", () => {
 		panel.dispose();
 	});
 });
+
+describe("mcp-panel unsaved toggles", () => {
+	const UP = "\x1b[A";
+	const DOWN = "\x1b[B";
+	const ENTER = "\r";
+	const ESC = "\x1b";
+	const CTRL_C = "\x03";
+	const cancel = { cancelled: true, changes: new Map() };
+	const action = (extra: Partial<McpPanelResult>) => ({
+		cancelled: false,
+		changes: new Map(),
+		...extra,
+	});
+
+	// Each exit starts with the cursor on the server row.
+	const exits: { name: string; keys: string[]; result: McpPanelResult }[] = [
+		{ name: "add", keys: [UP, ENTER], result: action({ wantsAdd: true }) },
+		{ name: "edit", keys: ["\x05"], result: action({ wantsEdit: "atlassian" }) },
+		{ name: "delete", keys: ["\x04"], result: action({ wantsDelete: "atlassian" }) },
+		{ name: "ctrl+c", keys: [CTRL_C], result: cancel },
+	];
+
+	function open(dirty: boolean) {
+		const config = createConfig();
+		const done = mock<(result: McpPanelResult) => void>();
+		const panel = createMcpPanel(
+			config,
+			createCache(config),
+			new Map(),
+			createCallbacks(),
+			{ requestRender: () => {} },
+			done,
+		);
+		const press = (...keys: string[]) => {
+			for (const key of keys) panel.handleInput(key);
+		};
+		const text = () => stripAnsi(panel.render(120).join("\n"));
+		press(DOWN);
+		if (dirty) press(" ");
+		return { done, press, text };
+	}
+
+	for (const { name, keys, result } of exits) {
+		it(`${name} exits at once when nothing changed`, () => {
+			const { done, press } = open(false);
+			press(...keys);
+			expect(done.mock.calls).toEqual([[result]]);
+		});
+
+		it(`${name} asks before discarding toggles, then performs the action`, () => {
+			for (const confirm of [["y"], ["\t", ENTER]]) {
+				const { done, press, text } = open(true);
+				press(...keys);
+				expect(done).not.toHaveBeenCalled();
+				expect(text()).toContain("Discard unsaved changes?");
+				press(...confirm);
+				expect(done.mock.calls).toEqual([[result]]);
+			}
+		});
+
+		it(`${name} declined returns to the panel with toggles kept`, () => {
+			for (const decline of ["n", ESC, ENTER]) {
+				const { done, press, text } = open(true);
+				press(...keys, decline);
+				expect(done).not.toHaveBeenCalled();
+				expect(text()).not.toContain("Discard unsaved changes?");
+				expect(text()).toContain("(unsaved)");
+				// The pending action is gone: Escape asks about closing again.
+				press(ESC, "y");
+				expect(done.mock.calls).toEqual([[cancel]]);
+			}
+		});
+
+		it(`${name} then ctrl+c closes the panel`, () => {
+			const { done, press } = open(true);
+			press(...keys, CTRL_C);
+			expect(done.mock.calls).toEqual([[cancel]]);
+		});
+	}
+
+	it("ctrl+s saves without asking", () => {
+		const { done, press } = open(true);
+		press("\x13");
+		expect(done).toHaveBeenCalledTimes(1);
+		expect(done.mock.calls[0]?.[0].changes.get("atlassian")).toBe(true);
+	});
+});
