@@ -125,10 +125,7 @@ function register(pi: ExtensionAPI): void {
 		);
 	}
 
-	pi.on("session_start", async (_event, ctx) => {
-		ui = ctx.ui;
-		watchProcDir();
-		if (mgr.foreign().length > 0) poller.start();
+	async function askOrphans(ctx: ExtensionContext): Promise<void> {
 		const orphans = await mgr.findOrphans();
 		if (orphans.length === 0) return;
 		const title = `${orphans.length} orphaned process group(s) from a previous session`;
@@ -163,6 +160,19 @@ function register(pi: ExtensionAPI): void {
 			poller.start();
 			await tick();
 		}
+	}
+
+	pi.on("session_start", async (_event, ctx) => {
+		ui = ctx.ui;
+		watchProcDir();
+		if (mgr.foreign().length > 0) poller.start();
+		const asked = askOrphans(ctx);
+		if (ctx.mode !== "rpc") return asked;
+		// RPC answers no command until session_start returns, and ACP clients show no dialog
+		// before that: waiting here would deadlock the session.
+		void asked.catch((error) =>
+			ctx.ui.notify(`Orphaned process check failed: ${String(error)}`, "error"),
+		);
 	});
 
 	pi.on("session_shutdown", async () => {
