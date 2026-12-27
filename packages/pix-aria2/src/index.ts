@@ -241,7 +241,7 @@ function register(pi: ExtensionAPI): void {
 		label: "Download",
 		renderShell: "self",
 		description:
-			"Fast, resumable file downloads via an auto-managed aria2 daemon. Actions: add <url> (returns a dl-* handle), list (active downloads + progress), pause/resume/rm <handle>. Multi-connection and resumable by default; a live progress widget shows active transfers.",
+			"Fast, resumable file downloads via an auto-managed aria2 daemon. Actions: add <url> (returns a dl-* handle), list (active downloads + progress), pause/resume/rm <handle>. Multi-connection and resumable by default; a progress widget shows active transfers in the Pi terminal only.",
 		promptSnippet: "Download files fast and resumably via aria2 (add/list/pause/resume/rm)",
 		parameters: Type.Object({
 			action: ActionSchema,

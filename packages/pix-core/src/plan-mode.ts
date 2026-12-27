@@ -275,6 +275,11 @@ export default function registerPlanMode(pi: ExtensionAPI): void {
 		});
 	});
 
+	// RPC hosts drop the status badge, so repeat the mode at each run.
+	pi.on("before_agent_start", (_event, ctx) => {
+		if (enabled && ctx.mode === "rpc") ctx.ui.notify("Plan mode is active.");
+	});
+
 	pi.on("tool_call", async (event, ctx) => {
 		if (!enabled) return;
 		if (!isToolCallEventType("edit", event) && !isToolCallEventType("write", event)) return;

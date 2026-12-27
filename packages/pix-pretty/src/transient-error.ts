@@ -38,6 +38,7 @@ export type TransientErrorUI = {
 		content: WidgetFactory | undefined,
 		options?: { placement?: "aboveEditor" | "belowEditor" },
 	): void;
+	notify?(message: string, type?: TransientMessageLevel): void;
 };
 
 /** Show newest runtime message above the editor (on top of the prompt bar), then remove it after 30 seconds. */
@@ -49,9 +50,12 @@ export function showTransientMessage(
 	const previous = timers.get(ui);
 	if (previous) clearTimeout(previous);
 
+	// The TUI builds the widget at once; RPC drops component widgets without calling this.
+	let built = false;
 	ui.setWidget(
 		WIDGET_KEY,
 		(_tui, theme) => {
+			built = true;
 			const detail = plainLine(message).replace(/\s+/g, " ").trim();
 			const fadeTheme = {
 				fg: theme.fg.bind(theme),
@@ -80,6 +84,7 @@ export function showTransientMessage(
 		},
 		{ placement: "aboveEditor" },
 	);
+	if (!built && level !== "info") ui.notify?.(plainLine(message), level);
 
 	const timer = setTimeout(() => {
 		if (timers.get(ui) !== timer) return;

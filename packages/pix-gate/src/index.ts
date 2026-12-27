@@ -291,7 +291,9 @@ function notifyApproved(ctx: ExtensionContext, highest: Concern): void {
 				: "accent";
 	ctx.ui.notify(
 		`${highest.icon} ` +
-			ctx.ui.theme.fg(severityColor, `Approved ${highest.label.toLowerCase()} command`),
+			(ctx.mode === "rpc"
+				? `Approved ${highest.label.toLowerCase()} command`
+				: ctx.ui.theme.fg(severityColor, `Approved ${highest.label.toLowerCase()} command`)),
 		"info",
 	);
 }
@@ -309,7 +311,7 @@ async function decideConcerns(
 	// They fall through to the interactive dialog (or the no-UI block below).
 	if (breaker && unattendedGateDecision(pi.events, highest.tier) === "allow") {
 		ctx.ui.notify(
-			`${icon("status.blocked")} ${ctx.ui.theme.fg("error", "CIRCUIT BREAKER")} — refused even under YOLO; confirm manually`,
+			`${icon("status.blocked")} ${ctx.mode === "rpc" ? "CIRCUIT BREAKER" : ctx.ui.theme.fg("error", "CIRCUIT BREAKER")} — refused even under YOLO; confirm manually`,
 			"error",
 		);
 	}

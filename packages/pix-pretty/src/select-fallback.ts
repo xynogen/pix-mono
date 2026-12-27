@@ -14,6 +14,7 @@ import type { OverlayChoice, OverlayConfig, OverlayResult, SudoConfig } from "./
 import { stripEscapes } from "./sanitize.ts";
 
 export interface SelectUI {
+	notify?(message: string, type?: "info" | "warning" | "error"): void;
 	select?(
 		title: string,
 		options: string[],
@@ -92,6 +93,9 @@ export async function selectOverlay(
 	if (choice === undefined) {
 		// The host reports a timeout and a dismissal the same way.
 		const timedOut = timeout !== undefined && performance.now() - startedAt >= timeout;
+		// Paseo keeps the card after Pi's timer ends, and a late "Allow" does nothing.
+		if (timedOut)
+			ui.notify?.(`Permission request expired and was denied: ${config.title}`, "warning");
 		return { action: timedOut ? "timeout" : "denied" };
 	}
 	if (!approveVals.includes(choice)) return { action: "denied", choice };

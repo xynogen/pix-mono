@@ -139,9 +139,12 @@ export default function registerUnattended(pi: ExtensionAPI): void {
 	});
 
 	// Every turn: prepend the awareness banner while a mode is active.
-	pi.on("before_agent_start", (event) => {
+	pi.on("before_agent_start", (event, ctx) => {
 		const banner = unattendedBanner(pi.events);
 		if (!banner) return undefined;
+		// RPC hosts drop the status badge, so repeat the mode at each run.
+		if (ctx?.mode === "rpc")
+			ctx.ui.notify(`${getUnattendedMode(pi.events).toUpperCase()} mode is active.`, "warning");
 		const existing = (event as { systemPrompt?: string }).systemPrompt ?? "";
 		return { systemPrompt: `${banner}\n\n${existing}` };
 	});

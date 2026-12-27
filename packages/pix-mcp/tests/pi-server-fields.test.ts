@@ -230,7 +230,7 @@ describe("Pi mcp.json server fields", () => {
 			expect(seen).toEqual(["Bearer t1|1", "Bearer t2|null"]);
 			token = undefined;
 			await expect(providerFetch("https://a")).rejects.toThrow(
-				'MCP server "s" needs a github login. Run /login github.',
+				'MCP server "s" needs a github login. Run /login github in a Pi terminal.',
 			);
 		} finally {
 			globalThis.fetch = realFetch;

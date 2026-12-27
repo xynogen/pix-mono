@@ -217,7 +217,7 @@ function resolveInvocation(params: AgentParams, ctx: AgentLaunch["ctx"]) {
 		maxTurns: effectiveMaxTurns,
 		isolated,
 		inheritContext,
-		remind: isBackground && params.remind === true,
+		remind: isBackground && params.remind === true && ctx.mode !== "rpc",
 	};
 
 	const detailBase: DetailBase = {

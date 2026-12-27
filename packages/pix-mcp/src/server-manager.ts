@@ -464,7 +464,7 @@ export class McpServerManager {
 			const token = await this.providerToken?.(auth.provider);
 			if (!token) {
 				throw new Error(
-					`MCP server "${serverName}" needs a ${auth.provider} login. Run /login ${auth.provider}.`,
+					`MCP server "${serverName}" needs a ${auth.provider} login. Run /login ${auth.provider} in a Pi terminal.`,
 				);
 			}
 			const headers = new Headers(init?.headers);

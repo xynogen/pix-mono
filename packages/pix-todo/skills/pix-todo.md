@@ -5,7 +5,7 @@ disable-model-invocation: true
 ---
 # todo — durable task list
 
-The list survives context compaction, so it is the record of what is left. The widget shows it beside the conversation.
+The list survives context compaction, so it is the record of what is left. The widget shows it beside the conversation. The tool exists only where that widget can show, not in RPC/ACP clients.
 
 ## Input
 

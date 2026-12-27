@@ -237,7 +237,7 @@ function registerSession(pi: ExtensionAPI, state: TodoState, hideTool: () => voi
 		state.ui?.setWidget?.(WIDGET_KEY, undefined);
 		Object.assign(state, createState(), { ui: ctx.ui });
 		// Other hosts cannot show the checklist.
-		if (ctx.mode !== "tui") return hideTool();
+		if (ctx.mode === "rpc") return hideTool();
 		const entries = ctx.sessionManager.getEntries() as Array<{
 			type: string;
 			customType?: string;

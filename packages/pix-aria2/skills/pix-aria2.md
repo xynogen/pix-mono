@@ -23,7 +23,7 @@ Backed by a managed aria2 daemon. Multi-connection and resumable by default.
 ## Pattern
 
 1. `add` the URL, note the handle.
-2. Do not poll with `bash sleep`. The progress widget is live; read `list` when you actually need a status.
+2. Do not poll with `bash sleep`. The progress widget shows only in the Pi terminal; read `list` when you need a status, and report it in other clients.
 3. `pause` instead of `rm` when the transfer may continue; `rm` drops the job.
 
 ## Do not
