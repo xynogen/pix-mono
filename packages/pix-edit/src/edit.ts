@@ -29,6 +29,7 @@ import {
 	editPath,
 	editSchema,
 	editText,
+	existingPath,
 	type HashParams,
 	prepareEditArguments,
 } from "@xynogen/pix-runtime/files";
@@ -132,10 +133,13 @@ export function registerEditTool(
 			let result: ToolResultLike;
 			try {
 				if (!fp) throw new Error("path must be a nonempty string");
-				const absolutePath = editPath(fp, toolCtx?.cwd || cwd);
+				const base = toolCtx?.cwd || cwd;
+				const absolutePath = existingPath(fp, base);
 				const applied = await editText(absolutePath, params, undefined, sig);
 				operations = applied.ops;
-				const text = `Edited ${fp}: ${operations.length} operations.`;
+				// Name the real file when another spelling of the path matched.
+				const edited = absolutePath === editPath(fp, base) ? fp : absolutePath;
+				const text = `Edited ${edited}: ${operations.length} operations.`;
 				result = {
 					content: [
 						{

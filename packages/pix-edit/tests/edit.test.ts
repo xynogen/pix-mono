@@ -549,7 +549,41 @@ describe("hashline acceptance", () => {
 			edits: [edit],
 		});
 		expect(prepareHashArguments({ path: "x", edits: edit })).toEqual({ path: "x", edits: [edit] });
-		expect(editPath("@a\u202fb.ts", tempDir())).toBe(join(tempDir(), "a b.ts"));
+		const cwd = tempDir();
+		for (const name of ["@types/a.d.ts", "会議\u3000メモ.md", "a\u202fb.ts"])
+			expect(editPath(name, cwd)).toBe(join(cwd, name));
+	});
+
+	it("edits the file named as written before any other spelling, and names a fallback", async () => {
+		const cwd = await mkdtemp(join(tempDir(), "edit-path-"));
+		const { pi, tool } = capturePi();
+		registerEditTool(pi, noopFactory, { ...makeToolContext(), cwd }, noopTrack);
+		const edit = (path: string) =>
+			executeTool(
+				tool,
+				"id",
+				{ path, edits: [{ oldText: "old", newText: "new" }] },
+				undefined,
+				undefined,
+				{ cwd },
+			);
+		for (const name of ["@a.ts", "a.ts", "x\u3000y.md", "x y.md", "shot 1\u202fPM.txt"])
+			await writeFile(join(cwd, name), "old");
+
+		expect((await edit("@a.ts")).isError).not.toBe(true);
+		expect(await readFile(join(cwd, "@a.ts"), "utf8")).toBe("new");
+		expect(await readFile(join(cwd, "a.ts"), "utf8")).toBe("old");
+
+		expect((await edit("x\u3000y.md")).isError).not.toBe(true);
+		expect(await readFile(join(cwd, "x y.md"), "utf8")).toBe("old");
+
+		const plain = await edit("x\u00a0y.md");
+		expect(JSON.stringify(plain.content)).toContain(join(cwd, "x y.md"));
+		expect(await readFile(join(cwd, "x y.md"), "utf8")).toBe("new");
+
+		expect((await edit("shot 1 PM.txt")).isError).not.toBe(true);
+		expect(await readFile(join(cwd, "shot 1\u202fPM.txt"), "utf8")).toBe("new");
+		expect((await edit("@missing.ts")).isError).toBe(true);
 	});
 });
 

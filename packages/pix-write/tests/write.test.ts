@@ -1,4 +1,6 @@
 import { describe, expect, it } from "bun:test";
+import { mkdtemp, readdir } from "node:fs/promises";
+import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { visibleWidth } from "@earendil-works/pi-tui";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
@@ -10,6 +12,7 @@ import {
 	makeToolContext,
 } from "@xynogen/pix-pretty/test-utils";
 import type { ThemeLike } from "@xynogen/pix-pretty/types";
+import { tempDir } from "@xynogen/pix-runtime/paths";
 import { registerWriteTool } from "../src/write";
 
 const noopFactory = () => ({ execute: async () => ({ content: [], details: undefined }) });
@@ -140,4 +143,17 @@ describe("registerWriteTool", () => {
 		expect(render({ collapsed: true }, true).at(-1)).toBe(`[error]${"─".repeat(80)}[/error]`);
 		expect(render({}, false, true)).toEqual([expect.stringContaining(diagnostic)]);
 	});
+});
+
+it("creates the file exactly as named, keeping a leading @ and Unicode spaces", async () => {
+	const cwd = await mkdtemp(join(tempDir(), "write-path-"));
+	const { pi, tool } = capturePi();
+	registerWriteTool(pi, noopFactory, { ...makeToolContext(), cwd }, noopTrack);
+	const execute = tool.execute as (...args: unknown[]) => Promise<{ isError?: boolean }>;
+	const names = ["@a.ts", "x\u3000y.md"];
+	for (const path of names) {
+		const result = await execute("id", { path, content: "new" }, undefined, undefined, { cwd });
+		expect(result.isError).not.toBe(true);
+	}
+	expect((await readdir(cwd)).sort()).toEqual(names.sort());
 });

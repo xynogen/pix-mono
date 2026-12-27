@@ -1,4 +1,4 @@
-import { constants } from "node:fs";
+import { constants, lstatSync } from "node:fs";
 import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -255,8 +255,9 @@ export function checkArgs(
 	}
 }
 
+/** Resolve a tool path exactly as written: a leading `@` and Unicode spaces are part of the name. */
 export function editPath(path: string, cwd: string): string {
-	let value = path.replace(/[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g, " ").replace(/^@/, "");
+	let value = path;
 	if (
 		process.platform === "win32" &&
 		value.startsWith("/") &&
@@ -272,6 +273,36 @@ export function editPath(path: string, cwd: string): string {
 	value = expandHome(value);
 	if (value.startsWith("file://")) value = fileURLToPath(value);
 	return resolve(cwd, value);
+}
+
+/**
+ * The existing file a path names: as written first, then the spellings Pi's `read` also tries
+ * (macOS AM/PM space, NFD, curly apostrophe, then plain spaces). Falls back to the path as written.
+ * Never use it to create a file.
+ */
+export function existingPath(path: string, cwd: string): string {
+	const given = path.startsWith("file://") ? fileURLToPath(path) : path;
+	const plain = given.replace(/[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g, " ");
+	const candidates = [given, plain].flatMap((name) => {
+		const decomposed = name.normalize("NFD");
+		return [
+			name,
+			name.replace(/ (AM|PM)\./gi, "\u202F$1."),
+			decomposed,
+			name.replace(/'/g, "\u2019"),
+			decomposed.replace(/'/g, "\u2019"),
+		].map((spelling) => editPath(spelling, cwd));
+	});
+	const found = candidates.find((candidate) => {
+		try {
+			lstatSync(candidate);
+			return true;
+		} catch (error) {
+			// Denied or failing is not absent: stop here so the edit reports the real reason.
+			return (error as NodeJS.ErrnoException).code !== "ENOENT";
+		}
+	});
+	return found ?? editPath(path, cwd);
 }
 
 function applyHashEdits(bytes: Buffer, input: unknown) {
