@@ -62,6 +62,18 @@ function safeRead(p: string, maxBytes?: number): string | null {
 	}
 }
 
+/**
+ * SOP for hosts other than the TUI. pix-display renders `::card` and friends only in the
+ * TUI; an ACP client shows them as raw text. Mermaid stays, as many clients render it.
+ */
+export function sopWithoutDirectives(sop: string): string {
+	return sop.replace(
+		/^## 8\. Display Directives\n[\s\S]*?^(\*\*Diagrams\.\*\*[\s\S]*?)^Rules:\n[\s\S]*?(?=^---$)/m,
+		(_section, diagrams: string) =>
+			`## 8. Diagrams\n\n${diagrams.replace(" A few named values: `::bar`.", "")}`,
+	);
+}
+
 /** Wrap file content in a labelled XML tag for provenance + idempotency. */
 function wrap(tag: string, content: string): string {
 	return `<${tag}>\n${content}\n</${tag}>`;
@@ -71,7 +83,7 @@ export default function registerPrompts(pi: ExtensionAPI): void {
 	// Resolve own SOP.md once at load time (path is static).
 	const ownSopMdPath = resolveOwnSopMd();
 
-	pi.on("before_agent_start", async (event) => {
+	pi.on("before_agent_start", async (event, ctx) => {
 		const existing = event.systemPrompt ?? "";
 		const cwd = process.cwd();
 
@@ -117,8 +129,9 @@ export default function registerPrompts(pi: ExtensionAPI): void {
 		for (const { tag, path, maxBytes } of sources) {
 			if (prompt.includes(`<${tag}>`)) continue;
 			if (prompt.includes(`path="${path}"`)) continue; // host already injected it
-			const content = safeRead(path, maxBytes);
-			if (!content) continue;
+			const raw = safeRead(path, maxBytes);
+			if (!raw) continue;
+			const content = path === ownSopMdPath && ctx.mode !== "tui" ? sopWithoutDirectives(raw) : raw;
 			prompt = prompt ? `${prompt}\n\n${wrap(tag, content)}` : wrap(tag, content);
 		}
 

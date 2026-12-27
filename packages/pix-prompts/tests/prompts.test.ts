@@ -5,14 +5,16 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { tempDir } from "@xynogen/pix-runtime/paths";
 import registerPrompts, { resolveOwnSopMd } from "../src/prompts.ts";
 
-type Handler = (event: { systemPrompt?: string }) => Promise<{ systemPrompt?: string } | undefined>;
+type Result = Promise<{ systemPrompt?: string } | undefined>;
+type Handler = (event: { systemPrompt?: string }, ctx?: { mode: string }) => Result;
 
 /** Minimal fake pi that captures the before_agent_start handler. */
 function fakePi(): { pi: ExtensionAPI; getHandler: () => Handler } {
 	let handler: Handler | undefined;
 	const pi = {
 		on(event: string, fn: Handler) {
-			if (event === "before_agent_start") handler = fn;
+			if (event === "before_agent_start")
+				handler = (value, ctx = { mode: "tui" }) => fn(value, ctx);
 		},
 	} as unknown as ExtensionAPI;
 	return {
@@ -62,6 +64,19 @@ describe("pix-prompts host-aware injection", () => {
 		registerPrompts(pi);
 		const result = await getHandler()({ systemPrompt: "BASE" });
 		expect(result?.systemPrompt).toMatch(/<pix-agent-sop>\n# Agent Operating Specification/);
+	});
+
+	it("sends display directives only to the TUI", async () => {
+		const { pi, getHandler } = fakePi();
+		registerPrompts(pi);
+		const tui = await getHandler()({ systemPrompt: "BASE" });
+		expect(tui?.systemPrompt).toContain("::card");
+		const rpc = (await getHandler()({ systemPrompt: "BASE" }, { mode: "rpc" }))?.systemPrompt ?? "";
+		expect(rpc).not.toMatch(/::(card|bar|stacked|fold|image)|:badge|:spark/);
+		expect(rpc).toContain("## 7. Code Style");
+		expect(rpc).toContain("## 8. Diagrams");
+		expect(rpc).toContain("sequenceDiagram");
+		expect(rpc).toContain("Gather first.");
 	});
 
 	it("injects a repo directive file the host has NOT already injected", async () => {
