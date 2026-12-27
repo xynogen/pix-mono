@@ -1,5 +1,11 @@
 import { checkArgs } from "@xynogen/pix-runtime/files";
-import { MAX_HEADER_LENGTH, MAX_LABEL_LENGTH, type Params, ParamsSchema } from "./schema.ts";
+import {
+	MAX_HEADER_LENGTH,
+	MAX_LABEL_LENGTH,
+	type Params,
+	ParamsSchema,
+	type RpcParamsSchema,
+} from "./schema.ts";
 
 const FIX = "Fix: resend the call with only these fields corrected.";
 
@@ -21,7 +27,7 @@ function askFix(path: string, problem: string, value: unknown): string {
 	if (/\.options\.\d+$/.test(path))
 		return `${problem}; each option is {label, description, preview?}`;
 	if (/^questions\.\d+$/.test(path))
-		return `${problem}; each question is {question, header, options, multiSelect?}`;
+		return `${problem}; each question is {question, header, options} plus only the fields in the tool schema`;
 	return problem;
 }
 
@@ -46,16 +52,20 @@ function bundledSubsetRows(params: Params): string[] {
  * fails with a few lines that name the field, its length and limit, and the fix.
  * Never truncates silently: an over-long header or label is the model's to shorten.
  */
-export function prepareAskArguments(input: unknown): Params {
+export function prepareAskArguments(
+	input: unknown,
+	schema: typeof ParamsSchema | typeof RpcParamsSchema = ParamsSchema,
+): Params {
 	const object = input && typeof input === "object" && !Array.isArray(input);
 	const args = (object ? { ...input } : input) as Record<string, unknown>;
 	if (object) {
 		args.questions = parseJson(args.questions);
 		if (Array.isArray(args.questions)) args.questions = args.questions.map(parseJson);
 	}
-	checkArgs("ask_user", ParamsSchema, args, askFix, FIX);
+	checkArgs("ask_user", schema, args, askFix, FIX);
 	const params = args as Params;
-	const bundled = bundledSubsetRows(params);
+	// The fix for a bundle is multiSelect, which only the TUI schema has.
+	const bundled = schema === ParamsSchema ? bundledSubsetRows(params) : [];
 	if (bundled.length) throw new Error(["ask_user: bad arguments", ...bundled, FIX].join("\n"));
 	return params;
 }

@@ -62,6 +62,25 @@ const QuestionsSchema = Type.Array(QuestionSchema, {
 
 export const ParamsSchema = Type.Object({ questions: QuestionsSchema });
 
+// Outside the TUI the host has single-select dialogs only: no checkboxes, preview or tabs.
+export const RpcParamsSchema = Type.Object({
+	questions: Type.Array(
+		Type.Object(
+			{
+				question: QuestionSchema.properties.question,
+				header: QuestionSchema.properties.header,
+				options: Type.Array(Type.Omit(OptionSchema, ["preview"]), {
+					minItems: MIN_OPTIONS,
+					maxItems: MAX_OPTIONS,
+					description: "2-4 options. 'Type something.' is auto-appended.",
+				}),
+			},
+			{ additionalProperties: false },
+		),
+		{ minItems: 1, maxItems: 1, description: "Exactly 1 single-select question" },
+	),
+});
+
 export type OptionData = Static<typeof OptionSchema>;
 export type QuestionData = Static<typeof QuestionSchema>;
 export type Params = Static<typeof ParamsSchema>;
