@@ -294,7 +294,7 @@ describe("/pix network timeout", () => {
 	it("exposes and updates the shared timeout row", async () => {
 		const d = await openOverlay();
 		d.behaviour();
-		for (let i = 0; i < 4; i++) d.feed(KEYS.down.legacy);
+		for (let i = 0; i < 5; i++) d.feed(KEYS.down.legacy);
 		expect(d.cursorLine()).toContain("timeout (sec)");
 		expect(d.timeoutValue()).toBe(30);
 		d.feed(KEYS.right.legacy);

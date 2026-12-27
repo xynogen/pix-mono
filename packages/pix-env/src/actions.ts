@@ -89,7 +89,7 @@ export async function writeEnv(
 				body: [
 					`File: ${path}`,
 					`Variable: ${params.name}`,
-					"The value is masked and never shown to the agent.",
+					"The value is never shown to the agent.",
 				],
 				accent: "warning",
 				choices: [

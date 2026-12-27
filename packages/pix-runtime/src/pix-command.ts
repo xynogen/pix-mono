@@ -200,6 +200,14 @@ const SETTINGS: SettingRow<unknown>[] = [
 	}),
 	row({
 		section: "Gate",
+		label: "RPC password",
+		handle: gateSection,
+		values: ["desktop", "client"],
+		read: (v) => v.passwordInput,
+		patch: (value) => ({ passwordInput: value as "desktop" | "client" }),
+	}),
+	row({
+		section: "Gate",
 		label: "Guardrails",
 		handle: gateSection,
 		values: ["on", "off"],

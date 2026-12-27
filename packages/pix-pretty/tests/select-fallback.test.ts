@@ -159,3 +159,18 @@ test("confirm asks through select", async () => {
 		),
 	).toBe(false);
 });
+
+test("password uses the client input only after the opt-in", async () => {
+	const config: SudoConfig = { mode: "sudo", title: "Root" };
+	const ui = { ...rpcUI((o) => o[0]), input: async () => "hunter2" };
+	const dialog: SecretDialog = {
+		tool: () => "zenity",
+		ask: async () => ({ action: "cancelled" }),
+	};
+	const choices = [{ value: "yes", label: "Allow", description: "" }];
+	const run = (inClient: boolean) =>
+		selectOverlay(ui, config, choices, ["yes"], { ...dialog, inClient: () => inClient });
+
+	expect(await run(false)).toEqual({ action: "denied" });
+	expect(await run(true)).toEqual({ action: "approved", password: "hunter2", choice: "yes" });
+});
