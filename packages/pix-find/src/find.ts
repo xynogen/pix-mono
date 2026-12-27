@@ -81,7 +81,7 @@ export function fffGlobQuery(
 	};
 }
 
-export const TOP_LEVEL_NOTICE =
+const TOP_LEVEL_NOTICE =
 	"Home or filesystem root: top-level folders only. Pass one as `path` to search inside it.";
 
 export function registerFindTool(

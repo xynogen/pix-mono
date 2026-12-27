@@ -58,7 +58,7 @@ export interface NavigationRequest {
 	signal?: AbortSignal;
 }
 
-export interface NavigationLocation {
+interface NavigationLocation {
 	kind: "location";
 	filePath: string;
 	line: number;
@@ -67,12 +67,12 @@ export interface NavigationLocation {
 	endCharacter?: number;
 }
 
-export interface NavigationHover {
+interface NavigationHover {
 	kind: "hover";
 	text: string;
 }
 
-export interface NavigationSymbol {
+interface NavigationSymbol {
 	kind: "symbol";
 	name: string;
 	symbolKind: number;
@@ -81,7 +81,7 @@ export interface NavigationSymbol {
 	character?: number;
 }
 
-export interface NavigationEdit {
+interface NavigationEdit {
 	kind: "edit";
 	filePath: string;
 	line: number;
@@ -91,7 +91,7 @@ export interface NavigationEdit {
 	newText: string;
 }
 
-export interface NavigationCall {
+interface NavigationCall {
 	kind: "call";
 	name: string;
 	filePath: string;
@@ -148,7 +148,7 @@ function unavailableReason(result: Exclude<ResolveResult, { kind: "ok" }>): stri
  * counter id. The manager only stores and hands it back to `clearTimer`, so an
  * empty marker interface is the honest shape here.
  */
-export interface TimerHandle {
+interface TimerHandle {
 	readonly __timer?: unique symbol;
 }
 
@@ -689,7 +689,7 @@ interface RawTextEdit {
 }
 
 /** Flatten a WorkspaceEdit (from rename) into one NavigationEdit per text edit. */
-export function mapWorkspaceEdit(raw: unknown): NavigationEdit[] {
+function mapWorkspaceEdit(raw: unknown): NavigationEdit[] {
 	const edit = (raw ?? {}) as RawWorkspaceEdit;
 	const out: NavigationEdit[] = [];
 	const push = (uri: string, edits: RawTextEdit[] | undefined): void => {
@@ -718,7 +718,7 @@ interface RawCallItem {
 }
 
 /** Map incoming/outgoing call items into NavigationCall results. */
-export function mapCalls(raw: unknown, outgoing: boolean): NavigationCall[] {
+function mapCalls(raw: unknown, outgoing: boolean): NavigationCall[] {
 	if (!Array.isArray(raw)) return [];
 	const out: NavigationCall[] = [];
 	for (const item of raw as RawCallItem[]) {

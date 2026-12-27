@@ -28,7 +28,7 @@ import { DEFAULT_AGENTS } from "./default-agents.ts";
 import { detectEnv } from "./env.ts";
 import { resolveModel } from "./model-resolver.ts";
 import { buildAgentPrompt, type PromptExtras } from "./prompts.ts";
-import type { SubagentType, ThinkingLevel } from "./types.ts";
+import type { AgentConfig, EnvInfo, SubagentType, ThinkingLevel } from "./types.ts";
 
 /**
  * Tool names registered by THIS extension. Single source of truth so the
@@ -247,7 +247,7 @@ export function reportUsageToParent(session: AgentSession, pi: ExtensionAPI, not
 }
 
 /** Result of the turn-limit subscription returned by `attachTurnLimit`. */
-export interface TurnLimitHandle {
+interface TurnLimitHandle {
 	unsubscribe: () => void;
 	/** True if the agent was hard-aborted (soft limit + grace window exceeded). */
 	wasAborted: () => boolean;
@@ -482,89 +482,48 @@ function sessionToolAllowlist(t: {
 	});
 }
 
-export async function runAgent(
-	ctx: ExtensionContext,
-	type: SubagentType,
-	prompt: string,
-	options: RunOptions,
-): Promise<RunResult> {
-	const config = getConfig(type);
-	const agentConfig = getAgentConfig(type);
+/** What the setup steps of one `runAgent` call share. */
+interface AgentRun {
+	ctx: ExtensionContext;
+	type: SubagentType;
+	agentConfig: AgentConfig | undefined;
+	options: RunOptions;
+}
 
-	// Filesystem work and .pi config discovery both use the parent's cwd.
-	const cwd = ctx.cwd;
-
-	options.signal?.throwIfAborted();
-	const env = await detectEnv(cwd);
-	options.signal?.throwIfAborted();
-
-	// Get parent system prompt for append-mode agents
-	const parentSystemPrompt = ctx.getSystemPrompt();
-
+function buildSystemPrompt(
+	run: AgentRun,
+	env: EnvInfo,
+	parentSystemPrompt: string | undefined,
+): string {
+	const { ctx, type, agentConfig } = run;
 	// Build prompt extras (memory, skill preloading)
 	const extras: PromptExtras = {};
-
-	// Resolve extensions/skills: isolated overrides to false
-	const extensions = options.isolated ? false : config.extensions;
-	// Nulling excludes under isolated also suppresses the orphaned-exclude warning —
-	// isolation is an intentional override, not a misconfiguration.
-	const excludeExtensions = options.isolated ? undefined : config.excludeExtensions;
-	const skills = options.isolated ? false : config.skills;
-
-	// ponytail: skill-preload + persistent memory deferred to v2
-	let toolNames = getToolNamesForType(type);
-
-	// allowed_tools[] narrowing: caller-supplied subset is intersected (never widens)
-	if (options.allowedToolNames) {
-		toolNames = narrowTools(toolNames, options.allowedToolNames);
-	}
-
-	// Build system prompt from agent config
-	let systemPrompt: string;
 	if (agentConfig) {
-		systemPrompt = buildAgentPrompt(agentConfig, cwd, env, parentSystemPrompt, extras);
-	} else {
-		// Unknown type fallback: spread the canonical general config (defensive —
-		// unreachable in practice since index.ts resolves unknown types before calling runAgent).
-		const fallback = DEFAULT_AGENTS.get("general");
-		if (!fallback) throw new Error(`No fallback config available for unknown type "${type}"`);
-		systemPrompt = buildAgentPrompt(
-			{ ...fallback, name: type },
-			cwd,
-			env,
-			parentSystemPrompt,
-			extras,
-		);
+		return buildAgentPrompt(agentConfig, ctx.cwd, env, parentSystemPrompt, extras);
 	}
+	// Unknown type fallback: spread the canonical general config (defensive —
+	// unreachable in practice since index.ts resolves unknown types before calling runAgent).
+	const fallback = DEFAULT_AGENTS.get("general");
+	if (!fallback) throw new Error(`No fallback config available for unknown type "${type}"`);
+	return buildAgentPrompt({ ...fallback, name: type }, ctx.cwd, env, parentSystemPrompt, extras);
+}
 
-	// When skills is string[], we've already preloaded them into the prompt.
-	// Still pass noSkills: true since we don't need the skill loader to load them again.
-	const noSkills = skills === false || Array.isArray(skills);
-
-	const agentDir = agentDirPath();
-
-	// Extension loading:
-	// - true  → all default-discovered extensions
-	// - false → none (noExtensions)
-	// - string[] → loader-level allowlist. Bare names keep the matching
-	//   default-discovered extension; path entries load that extension fresh;
-	//   "*" keeps all default-discovered extensions. Excluded extensions never
-	//   bind handlers or register tools (their factory still runs once).
-	//
-	// Suppress AGENTS.md/CLAUDE.md and APPEND_SYSTEM.md — upstream's
-	// buildSystemPrompt() re-appends both AFTER systemPromptOverride, which
-	// would defeat prompt_mode: replace and isolated: true. Parent context, if
-	// wanted, reaches the subagent via prompt_mode: append (parentSystemPrompt
-	// is embedded in systemPromptOverride) or inherit_context (conversation).
-	// `ext:` selectors from the `tools:` CSV narrow which extension tools surface to
-	// the LLM. They do NOT control loading — `extensions:` is the sole authority for
-	// which extensions load. `ext:foo` against an extension that `extensions:` excluded
-	// is an orphan and warns after reload. `isolated` means no extension tools at all.
-	const { extNames, narrowing } = parseExtSelectors(
-		options.isolated ? [] : (agentConfig?.extSelectors ?? []),
-	);
+/**
+ * Turn an `extensions:` / `exclude_extensions:` pair into loader settings.
+ *
+ * - true  → all default-discovered extensions
+ * - false → none (noExtensions)
+ * - string[] → loader-level allowlist. Bare names keep the matching
+ *   default-discovered extension; path entries load that extension fresh;
+ *   "*" keeps all default-discovered extensions. Excluded extensions never
+ *   bind handlers or register tools (their factory still runs once).
+ */
+function planExtensions(
+	extensions: boolean | string[],
+	excludeExtensions: string[] | undefined,
+	cwd: string,
+) {
 	const noExtensions = extensions === false;
-
 	const extensionsSpec = Array.isArray(extensions)
 		? parseExtensionsSpec(extensions, cwd)
 		: undefined;
@@ -598,13 +557,75 @@ export async function runAgent(
 						}),
 					};
 				};
+	return {
+		noExtensions,
+		additionalExtensionPaths,
+		extensionsOverride,
+		keepNames,
+		excludeNames,
+		/** Set only once the override has run, i.e. after `loader.reload()`. */
+		discoveredNames: () => discoveredNames,
+	};
+}
+
+/** Resolve tool names, system prompt, extensions and skills; warn about bad config entries. */
+async function loadResources(run: AgentRun) {
+	const { ctx, type, agentConfig, options } = run;
+	const config = getConfig(type);
+	// Filesystem work and .pi config discovery both use the parent's cwd.
+	const cwd = ctx.cwd;
+
+	options.signal?.throwIfAborted();
+	const env = await detectEnv(cwd);
+	options.signal?.throwIfAborted();
+
+	// Get parent system prompt for append-mode agents
+	const parentSystemPrompt = ctx.getSystemPrompt();
+
+	// Resolve extensions/skills: isolated overrides to false
+	const extensions = options.isolated ? false : config.extensions;
+	// Nulling excludes under isolated also suppresses the orphaned-exclude warning —
+	// isolation is an intentional override, not a misconfiguration.
+	const excludeExtensions = options.isolated ? undefined : config.excludeExtensions;
+	const skills = options.isolated ? false : config.skills;
+
+	// ponytail: skill-preload + persistent memory deferred to v2
+	let toolNames = getToolNamesForType(type);
+
+	// allowed_tools[] narrowing: caller-supplied subset is intersected (never widens)
+	if (options.allowedToolNames) {
+		toolNames = narrowTools(toolNames, options.allowedToolNames);
+	}
+
+	const systemPrompt = buildSystemPrompt(run, env, parentSystemPrompt);
+
+	// When skills is string[], we've already preloaded them into the prompt.
+	// Still pass noSkills: true since we don't need the skill loader to load them again.
+	const noSkills = skills === false || Array.isArray(skills);
+
+	const agentDir = agentDirPath();
+
+	// Suppress AGENTS.md/CLAUDE.md and APPEND_SYSTEM.md — upstream's
+	// buildSystemPrompt() re-appends both AFTER systemPromptOverride, which
+	// would defeat prompt_mode: replace and isolated: true. Parent context, if
+	// wanted, reaches the subagent via prompt_mode: append (parentSystemPrompt
+	// is embedded in systemPromptOverride) or inherit_context (conversation).
+	// `ext:` selectors from the `tools:` CSV narrow which extension tools surface to
+	// the LLM. They do NOT control loading — `extensions:` is the sole authority for
+	// which extensions load. `ext:foo` against an extension that `extensions:` excluded
+	// is an orphan and warns after reload. `isolated` means no extension tools at all.
+	const { extNames, narrowing } = parseExtSelectors(
+		options.isolated ? [] : (agentConfig?.extSelectors ?? []),
+	);
+	const plan = planExtensions(extensions, excludeExtensions, cwd);
+	const { noExtensions, keepNames, excludeNames } = plan;
 
 	const loader = new DefaultResourceLoader({
 		cwd,
 		agentDir,
 		noExtensions,
-		additionalExtensionPaths,
-		extensionsOverride,
+		additionalExtensionPaths: plan.additionalExtensionPaths,
+		extensionsOverride: plan.extensionsOverride,
 		noSkills,
 		noPromptTemplates: true,
 		noThemes: true,
@@ -619,16 +640,22 @@ export async function runAgent(
 		builtinToolNames: agentConfig?.builtinToolNames,
 		noExtensions,
 		excludeNames,
-		discoveredNames,
+		discoveredNames: plan.discoveredNames(),
 		keepNames,
 		extNames,
 		survivingNames: () =>
 			new Set(loader.getExtensions().extensions.map((e) => extensionCanonicalName(e.path))),
 	});
 
-	// Resolve model: explicit option > config.model > parent model.
-	// Uses the shared resolveModel() (fuzzy + exact) so config.model strings
-	// like "haiku" resolve the same way as tool-path model params.
+	return { cwd, agentDir, loader, toolNames, noExtensions, extNames, narrowing };
+}
+
+/**
+ * Resolve model: explicit option > config.model > parent model.
+ * Uses the shared resolveModel() (fuzzy + exact) so config.model strings
+ * like "haiku" resolve the same way as tool-path model params.
+ */
+function resolveSessionModel({ ctx, type, agentConfig, options }: AgentRun) {
 	let model = options.model;
 	if (!model && agentConfig?.model) {
 		const resolved = resolveModel(agentConfig.model, ctx.modelRegistry);
@@ -642,7 +669,16 @@ export async function runAgent(
 			model = resolved;
 		}
 	}
-	if (!model) model = ctx.model;
+	return model || ctx.model;
+}
+
+/** Create the child session with its final tool allowlist and bind its extensions. */
+async function buildSession(run: AgentRun): Promise<AgentSession> {
+	const { type, agentConfig, options } = run;
+
+	const resources = await loadResources(run);
+	const { cwd, agentDir, loader, toolNames, noExtensions, extNames, narrowing } = resources;
+	const model = resolveSessionModel(run);
 
 	// Resolve thinking level: explicit option > agent config > subagent default.
 	// Keep this fallback here as well as invocation-config so programmatic callers
@@ -697,9 +733,16 @@ export async function runAgent(
 	} finally {
 		cleanupStartupAbort();
 	}
+	return session;
+}
 
-	options.onSessionCreated?.(session);
-
+/** Prompt the new session under the turn limit and collect its final text. */
+async function promptWithTurnLimit(
+	session: AgentSession,
+	prompt: string,
+	run: AgentRun,
+): Promise<ResumeResult> {
+	const { ctx, agentConfig, options } = run;
 	// Track turns for graceful max_turns enforcement via the shared helper.
 	const maxTurns = normalizeMaxTurns(options.maxTurns ?? agentConfig?.maxTurns);
 	const turnLimit = attachTurnLimit(session, {
@@ -735,10 +778,21 @@ export async function runAgent(
 	const responseText = collector.getText().trim() || getLastAssistantText(session);
 	return {
 		responseText,
-		session,
 		aborted: turnLimit.wasAborted(),
 		steered: turnLimit.wasSteered(),
 	};
+}
+
+export async function runAgent(
+	ctx: ExtensionContext,
+	type: SubagentType,
+	prompt: string,
+	options: RunOptions,
+): Promise<RunResult> {
+	const run: AgentRun = { ctx, type, agentConfig: getAgentConfig(type), options };
+	const session = await buildSession(run);
+	options.onSessionCreated?.(session);
+	return { ...(await promptWithTurnLimit(session, prompt, run)), session };
 }
 
 /** Result shape for `resumeAgent` — mirrors the essential fields of `RunResult`. */

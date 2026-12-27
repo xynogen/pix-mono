@@ -238,7 +238,7 @@ export async function readSkillResource(skillRoot: string, resource: string): Pr
 	return readFile(source, "utf-8");
 }
 
-export type CopiedSkillResource = { path: string; bytes: number };
+type CopiedSkillResource = { path: string; bytes: number };
 
 /** Copy any conventional bundle resource as raw bytes into the caller project. */
 export async function copySkillResource(
@@ -294,7 +294,7 @@ export async function copySkillResource(
 
 // ─── Command directive interpolation ───────────────────────────────────────────
 
-export type ArgvRunner = (argv: string[], cwd: string, signal?: AbortSignal) => Promise<string>;
+type ArgvRunner = (argv: string[], cwd: string, signal?: AbortSignal) => Promise<string>;
 const defaultRunner: ArgvRunner = (argv, cwd, signal) => runArgv(argv, { cwd, signal });
 
 function fence(output: string): string {
@@ -370,7 +370,7 @@ export function formatRemoteSkillSearch(query: string, results: RemoteSkillSearc
 	].join("\n");
 }
 
-export type SkillCallArgs = {
+type SkillCallArgs = {
 	name?: string;
 	full?: boolean;
 	resource?: string;
@@ -380,7 +380,7 @@ export type SkillCallArgs = {
 	refresh?: boolean;
 };
 
-export type SkillResultDetails =
+type SkillResultDetails =
 	| { mode: "list"; count: number }
 	| { mode: "search"; query: string; count: number; results: RemoteSkillSearchResult[] }
 	| { mode: "description"; name: string; source?: string }
@@ -402,7 +402,7 @@ export function formatSkillCallLabel(args: SkillCallArgs): string {
 
 /** Collapsed row target/meta for a skill result, in the same action-first order
  * the call label uses (e.g. `instructions tdd · 84 lines`). */
-export function collapsedSkillRow(details: SkillResultDetails): {
+function collapsedSkillRow(details: SkillResultDetails): {
 	target: string;
 	meta: string;
 } {

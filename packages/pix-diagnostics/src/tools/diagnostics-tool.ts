@@ -31,7 +31,7 @@ const SEVERITY_RANK: Record<PixDiagnostic["severity"], number> = {
 	hint: 3,
 };
 
-export interface DiagnosticsToolDeps {
+interface DiagnosticsToolDeps {
 	store: DiagnosticStore;
 	manager: LspManager;
 	cwd: string;

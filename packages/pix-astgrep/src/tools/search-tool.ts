@@ -27,7 +27,7 @@ import { astCall, astResult } from "../render.ts";
 const DEFAULT_LIMIT = 100;
 const MAX_LIMIT = 200;
 
-export interface SearchToolDeps {
+interface SearchToolDeps {
 	cwd: string;
 }
 

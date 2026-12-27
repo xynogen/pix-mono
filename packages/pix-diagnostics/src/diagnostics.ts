@@ -19,6 +19,7 @@ import { fadeLine } from "@xynogen/pix-pretty/text";
 import { mixColors, type Theme, visibleWidth } from "@xynogen/pix-pretty/tui";
 import { writeFileAtomicSync } from "@xynogen/pix-runtime/atomic-write";
 import { config } from "@xynogen/pix-runtime/config";
+import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import { readFileSync, realpathSync, statSync } from "@xynogen/pix-runtime/fs";
 import type { ExtensionAPI } from "@xynogen/pix-runtime/host";
 import { truncateOutput } from "@xynogen/pix-runtime/output";
@@ -116,7 +117,7 @@ export function renderWidget(
 // ─── Extension ────────────────────────────────────────────────────────────────
 
 /** Test seam: inject a manager and cwd. Production uses the real ones. */
-export interface DiagnosticsOptions {
+interface DiagnosticsOptions {
 	manager?: LspManager;
 	cwd?: string;
 }
@@ -204,7 +205,7 @@ export default function registerDiagnostics(
 			if (findings.length) report += "\nCheck these diagnostics before the next change.";
 		} catch (error) {
 			store.set({ filePath, diagnostics: [], checkedAt: Date.now(), state: "unavailable" });
-			report = `Check unavailable: ${error instanceof Error ? error.message : String(error)}`;
+			report = `Check unavailable: ${getErrorMessage(error)}`;
 		}
 		return {
 			content: [

@@ -5,7 +5,7 @@
  * and the two tools. Keep them small and Pi-host-agnostic.
  */
 
-export type DiagnosticSeverity = "error" | "warning" | "information" | "hint";
+type DiagnosticSeverity = "error" | "warning" | "information" | "hint";
 
 export interface PixDiagnostic {
 	filePath: string;

@@ -16,7 +16,7 @@ import { defineTool } from "@xynogen/pix-runtime/host";
 import { Type } from "typebox";
 import type { Disposition, DispositionStore } from "../dispositions.ts";
 
-export interface MarkToolDeps {
+interface MarkToolDeps {
 	store: DispositionStore;
 	cwd: string;
 }

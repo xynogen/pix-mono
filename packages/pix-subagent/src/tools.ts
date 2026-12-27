@@ -26,7 +26,7 @@ import { Text, truncateToWidth } from "@xynogen/pix-pretty/tui";
 import { describeActivity, formatContext } from "@xynogen/pix-pretty/widget-format";
 import { type CollapseState, tickCollapse } from "@xynogen/pix-runtime/collapse";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
-import { defineTool } from "@xynogen/pix-runtime/host";
+import { defineTool, type ToolDefinition } from "@xynogen/pix-runtime/host";
 import { Type } from "typebox";
 import { type AgentManager, DEFAULT_MAX_RETAINED } from "./agent-manager.ts";
 import { normalizeMaxTurns, SUBAGENT_TOOL_NAMES } from "./agent-runner.ts";
@@ -85,6 +85,7 @@ export function createAgentTool(
 	agentActivity: Map<string, AgentActivity>,
 	reloadCustomAgents: () => void,
 ) {
+	const deps: AgentToolDeps = { pi, manager, agentActivity, reloadCustomAgents };
 	return defineTool({
 		name: SUBAGENT_TOOL_NAMES.AGENT,
 		label: "Agent",
@@ -130,216 +131,12 @@ export function createAgentTool(
 			),
 		}),
 
-		renderCall(args, theme, renderCtx) {
-			if ((renderCtx.state as CollapseState).collapsed && !renderCtx.expanded)
-				return new Text("", 0, 0);
-			const input = args as Record<string, unknown>;
-			const header = formatAgentCall(input, theme, false).replace(
-				theme.fg("toolTitle", theme.bold("agent")),
-				renderTitle(theme, "agent", renderCtx),
-			);
-			if (typeof input.prompt !== "string" || !input.prompt) return new Text(header, 0, 0);
-			return commandPreview(
-				header,
-				input.prompt,
-				undefined,
-				theme,
-				renderCtx.state,
-				renderCtx.invalidate,
-				renderCtx.expanded,
-				3,
-				renderCtx,
-			);
-		},
+		renderCall: renderAgentCall,
 
-		renderResult(result, { expanded, isPartial }, theme, renderCtx) {
-			const details = result.details as AgentDetails | undefined;
-			if (!details) {
-				const text = result.content[0]?.type === "text" ? result.content[0].text : "";
-				const component = new Text(bodyText(text, theme), 0, 0);
-				return isPartial ? component : frameToolResult(component, theme, renderCtx.isError);
-			}
+		renderResult: (...args) => renderAgentResult(deps, ...args),
 
-			// Streaming / running — show a compact live status line so the model
-			// and activity are visible inline in the transcript (the ● Agents
-			// widget carries full detail above the editor).
-			if (isPartial || details.status === "running" || details.status === "queued") {
-				return titleBlock(formatAgentRunningLine(details, theme));
-			}
-
-			// Background launches return before the child completes. While it runs, the
-			// ● Agents widget is the one live surface, so this card stays “Launched”.
-			// It follows the manager record only to show the finished line.
-			if (details.status === "background" && details.agentId) {
-				let terminalLine: string | undefined;
-				const launchedLine = theme.fg(
-					"dim",
-					`  ⎿  Launched${details.modelName ? ` ${theme.fg("muted", `[${details.modelName}]`)}` : ""} — result auto-delivered on completion`,
-				);
-				return {
-					render: (width: number) => {
-						if (terminalLine) return [truncateToWidth(terminalLine, width)];
-						const record = manager.getRecord(details.agentId as string);
-						if (!record || record.status === "running" || record.status === "queued")
-							return [truncateToWidth(launchedLine, width)];
-						const activity = agentActivity.get(record.id);
-						const liveDetails = buildDetails(
-							{
-								displayName: details.displayName,
-								description: details.description,
-								subagentType: details.subagentType,
-								modelName: details.modelName,
-								tags: details.tags,
-							},
-							record,
-							activity,
-						);
-						terminalLine = formatAgentFinishedLine(liveDetails, theme);
-						return [truncateToWidth(terminalLine, width)];
-					},
-					invalidate() {},
-				};
-			}
-
-			// Collapse only terminal results. Expansion keeps all model-visible output.
-			const collapsed = tickCollapse(
-				SUBAGENT_TOOL_NAMES.AGENT,
-				renderCtx.state as CollapseState,
-				renderCtx.invalidate,
-				expanded,
-			);
-			if (collapsed) return titleBlock(formatAgentFinishedLine(details, theme));
-			// The status row wraps under its marker; the result text sits in the body column, dim.
-			const { marker, text } = agentFinishedParts(details, theme);
-			const resultText = getTextContent(result);
-			const component = glyphBody(
-				marker,
-				resultText ? `${text}\n${theme.fg("dim", resultText)}` : text,
-			);
-			if (details.status === "completed" || details.status === "steered")
-				return frameToolResult(component, theme, false);
-			if (
-				details.status === "error" ||
-				((details.status === "aborted" || details.status === "stopped") &&
-					renderCtx.isError === true)
-			)
-				return frameToolResult(component, theme, true);
-			return component;
-		},
-
-		async execute(_toolCallId, params, signal, onUpdate, ctx) {
-			if (params.remind !== undefined && typeof params.remind !== "boolean") {
-				return { ...textResult("remind must be a boolean."), isError: true };
-			}
-			reloadCustomAgents();
-
-			const rawType = (params.type as string | undefined) ?? "general";
-			const resolvedKey =
-				getAvailableTypes().find((t) => t.toLowerCase() === rawType.toLowerCase()) ?? rawType;
-			const subagentType = getAvailableTypes().includes(resolvedKey) ? resolvedKey : "general";
-			const fellBack = subagentType === "general" && resolvedKey !== "general";
-
-			const displayName = getConfig(subagentType).displayName;
-			const customConfig = getAgentConfig(subagentType);
-
-			const resolvedConfig = resolveAgentInvocationConfig(customConfig, {
-				model: params.model as string | undefined,
-				thinking: params.thinking as string | undefined,
-				turns: params.turns as number | undefined,
-			});
-
-			// Resolve model — ALWAYS compute modelName (the pix twist)
-			let model = ctx.model;
-			if (resolvedConfig.modelInput) {
-				const resolved = resolveModel(resolvedConfig.modelInput, ctx.modelRegistry);
-				if (typeof resolved === "string") {
-					// Model not found — return error to planner so it can re-pick
-					if (resolvedConfig.modelFromParams) return makeErrorResult(resolved, undefined);
-					// Config-specified but unavailable: silent fallback to parent
-				} else {
-					model = resolved;
-				}
-			}
-			// Always set modelName (the twist: visible even when same as parent)
-			const modelName = model ? shortModelLabel(model) : undefined;
-
-			if (subagentType === "Mentor" && model && ctx.model) {
-				const rejected = mentorGuard(model.id, ctx.model.id, modelName);
-				if (rejected) return makeErrorResult(rejected, undefined);
-			}
-
-			const { thinking, inheritContext, isolated } = resolvedConfig;
-			const effectiveMaxTurns = normalizeMaxTurns(resolvedConfig.maxTurns);
-			const isBackground = runsInBackground(params.background);
-
-			// Build invocation snapshot (for widget + notification)
-			const agentInvocation: AgentInvocation = {
-				modelName, // always set
-				thinking,
-				maxTurns: effectiveMaxTurns,
-				isolated,
-				inheritContext,
-				remind: isBackground && params.remind === true,
-			};
-
-			const detailBase: DetailBase = {
-				displayName,
-				description: params.description as string,
-				subagentType,
-				modelName, // pix twist: always pass through
-				// Surface any config-load warnings (e.g. invalid thinking level)
-				tags: [...(customConfig?.warnings ?? [])],
-			};
-			if (fellBack) detailBase.tags.push("(unknown type → general)");
-			if (thinking) detailBase.tags.push(`thinking: ${thinking}`);
-			if (isolated) detailBase.tags.push("isolated");
-			if (agentInvocation.remind) detailBase.tags.push("remind:on");
-
-			if (params.resume) {
-				return resumeAgent(
-					manager,
-					params.resume as string,
-					params.prompt as string,
-					signal,
-					detailBase,
-				);
-			}
-
-			// [] is a real restriction (no tools); only omission means unrestricted.
-			const allowedTools = params.allowed_tools as string[] | undefined;
-			const unknownTools = unknownToolNames(pi, allowedTools);
-			if (unknownTools.length > 0) {
-				if (unknownTools.length === allowedTools?.length) {
-					return makeErrorResult(
-						`No agent launched: every name in allowed_tools is unknown (${unknownTools.join(", ")}).`,
-						undefined,
-					);
-				}
-				detailBase.tags.push(`(unknown tool names ignored: ${unknownTools.join(", ")})`);
-			}
-
-			const launch: AgentLaunch = {
-				pi,
-				ctx,
-				manager,
-				agentActivity,
-				subagentType,
-				prompt: params.prompt as string,
-				detailBase,
-				spawn: {
-					description: params.description as string,
-					model,
-					maxTurns: effectiveMaxTurns,
-					isolated,
-					inheritContext,
-					thinkingLevel: thinking,
-					invocation: agentInvocation,
-					allowedToolNames: allowedTools,
-				},
-			};
-			if (isBackground) return launchBackground(launch, agentInvocation.remind === true);
-			return runForeground(launch, signal, onUpdate);
-		},
+		execute: (_toolCallId, params, signal, onUpdate, ctx) =>
+			executeAgent(deps, params, signal, onUpdate, ctx),
 	});
 }
 
@@ -361,6 +158,247 @@ interface AgentLaunch {
 	detailBase: DetailBase;
 	/** Spawn options without the mode-specific fields (isBackground, signal, callbacks). */
 	spawn: Omit<SpawnOptions, "isBackground" | "signal">;
+}
+
+/** What the `agent` tool closes over. */
+interface AgentToolDeps {
+	pi: Parameters<AgentManager["spawn"]>[0];
+	manager: AgentManager;
+	agentActivity: Map<string, AgentActivity>;
+	reloadCustomAgents: () => void;
+}
+type AgentParams = Record<string, unknown>;
+
+/** Resolve agent type, model and run settings from the call, or the error to return. */
+function resolveInvocation(params: AgentParams, ctx: AgentLaunch["ctx"]) {
+	const rawType = (params.type as string | undefined) ?? "general";
+	const resolvedKey =
+		getAvailableTypes().find((t) => t.toLowerCase() === rawType.toLowerCase()) ?? rawType;
+	const subagentType = getAvailableTypes().includes(resolvedKey) ? resolvedKey : "general";
+	const fellBack = subagentType === "general" && resolvedKey !== "general";
+
+	const displayName = getConfig(subagentType).displayName;
+	const customConfig = getAgentConfig(subagentType);
+
+	const resolvedConfig = resolveAgentInvocationConfig(customConfig, {
+		model: params.model as string | undefined,
+		thinking: params.thinking as string | undefined,
+		turns: params.turns as number | undefined,
+	});
+
+	// Resolve model — ALWAYS compute modelName (the pix twist)
+	let model = ctx.model;
+	if (resolvedConfig.modelInput) {
+		const resolved = resolveModel(resolvedConfig.modelInput, ctx.modelRegistry);
+		if (typeof resolved === "string") {
+			// Model not found — return error to planner so it can re-pick
+			if (resolvedConfig.modelFromParams) return { error: makeErrorResult(resolved, undefined) };
+			// Config-specified but unavailable: silent fallback to parent
+		} else {
+			model = resolved;
+		}
+	}
+	// Always set modelName (the twist: visible even when same as parent)
+	const modelName = model ? shortModelLabel(model) : undefined;
+
+	if (subagentType === "Mentor" && model && ctx.model) {
+		const rejected = mentorGuard(model.id, ctx.model.id, modelName);
+		if (rejected) return { error: makeErrorResult(rejected, undefined) };
+	}
+
+	const { thinking, inheritContext, isolated } = resolvedConfig;
+	const effectiveMaxTurns = normalizeMaxTurns(resolvedConfig.maxTurns);
+	const isBackground = runsInBackground(params.background);
+
+	// Build invocation snapshot (for widget + notification)
+	const agentInvocation: AgentInvocation = {
+		modelName, // always set
+		thinking,
+		maxTurns: effectiveMaxTurns,
+		isolated,
+		inheritContext,
+		remind: isBackground && params.remind === true,
+	};
+
+	const detailBase: DetailBase = {
+		displayName,
+		description: params.description as string,
+		subagentType,
+		modelName, // pix twist: always pass through
+		// Surface any config-load warnings (e.g. invalid thinking level)
+		tags: [...(customConfig?.warnings ?? [])],
+	};
+	if (fellBack) detailBase.tags.push("(unknown type → general)");
+	if (thinking) detailBase.tags.push(`thinking: ${thinking}`);
+	if (isolated) detailBase.tags.push("isolated");
+	if (agentInvocation.remind) detailBase.tags.push("remind:on");
+
+	return {
+		detailBase,
+		subagentType,
+		isBackground,
+		spawn: {
+			description: params.description as string,
+			model,
+			maxTurns: effectiveMaxTurns,
+			isolated,
+			inheritContext,
+			thinkingLevel: thinking,
+			invocation: agentInvocation,
+		},
+	};
+}
+
+async function executeAgent(
+	deps: AgentToolDeps,
+	params: AgentParams,
+	signal: AbortSignal | undefined,
+	onUpdate: AgentUpdate | undefined,
+	ctx: AgentLaunch["ctx"],
+) {
+	if (params.remind !== undefined && typeof params.remind !== "boolean") {
+		return { ...textResult("remind must be a boolean."), isError: true };
+	}
+	deps.reloadCustomAgents();
+
+	const invocation = resolveInvocation(params, ctx);
+	if (invocation.error) return invocation.error;
+	const { detailBase, subagentType, isBackground } = invocation;
+	const { pi, manager, agentActivity } = deps;
+
+	if (params.resume) {
+		return resumeAgent(
+			manager,
+			params.resume as string,
+			params.prompt as string,
+			signal,
+			detailBase,
+		);
+	}
+
+	// [] is a real restriction (no tools); only omission means unrestricted.
+	const allowedTools = params.allowed_tools as string[] | undefined;
+	const unknownTools = unknownToolNames(pi, allowedTools);
+	if (unknownTools.length > 0) {
+		if (unknownTools.length === allowedTools?.length) {
+			return makeErrorResult(
+				`No agent launched: every name in allowed_tools is unknown (${unknownTools.join(", ")}).`,
+				undefined,
+			);
+		}
+		detailBase.tags.push(`(unknown tool names ignored: ${unknownTools.join(", ")})`);
+	}
+
+	const launch: AgentLaunch = {
+		pi,
+		ctx,
+		manager,
+		agentActivity,
+		subagentType,
+		prompt: params.prompt as string,
+		detailBase,
+		spawn: { ...invocation.spawn, allowedToolNames: allowedTools },
+	};
+	if (isBackground) return launchBackground(launch, invocation.spawn.invocation.remind === true);
+	return runForeground(launch, signal, onUpdate);
+}
+
+type AgentRender = Required<Pick<ToolDefinition, "renderCall" | "renderResult">>;
+
+function renderAgentCall(...[args, theme, renderCtx]: Parameters<AgentRender["renderCall"]>) {
+	if ((renderCtx.state as CollapseState).collapsed && !renderCtx.expanded)
+		return new Text("", 0, 0);
+	const input = args as Record<string, unknown>;
+	const header = formatAgentCall(input, theme, false, renderTitle(theme, "agent", renderCtx));
+	if (typeof input.prompt !== "string" || !input.prompt) return new Text(header, 0, 0);
+	return commandPreview(header, input.prompt, undefined, theme, renderCtx);
+}
+
+/** A background launch: stays "Launched" until the manager record settles. */
+function launchedCard(
+	details: AgentDetails,
+	agentId: string,
+	theme: Parameters<AgentRender["renderResult"]>[2],
+	{ manager, agentActivity }: AgentToolDeps,
+) {
+	let terminalLine: string | undefined;
+	const launchedLine = theme.fg(
+		"dim",
+		`  ⎿  Launched${details.modelName ? ` ${theme.fg("muted", `[${details.modelName}]`)}` : ""} — result auto-delivered on completion`,
+	);
+	return {
+		render: (width: number) => {
+			if (terminalLine) return [truncateToWidth(terminalLine, width)];
+			const record = manager.getRecord(agentId);
+			if (!record || record.status === "running" || record.status === "queued")
+				return [truncateToWidth(launchedLine, width)];
+			const activity = agentActivity.get(record.id);
+			const liveDetails = buildDetails(
+				{
+					displayName: details.displayName,
+					description: details.description,
+					subagentType: details.subagentType,
+					modelName: details.modelName,
+					tags: details.tags,
+				},
+				record,
+				activity,
+			);
+			terminalLine = formatAgentFinishedLine(liveDetails, theme);
+			return [truncateToWidth(terminalLine, width)];
+		},
+		invalidate() {},
+	};
+}
+
+function renderAgentResult(
+	deps: AgentToolDeps,
+	...[result, { expanded, isPartial }, theme, renderCtx]: Parameters<AgentRender["renderResult"]>
+) {
+	const details = result.details as AgentDetails | undefined;
+	if (!details) {
+		const text = result.content[0]?.type === "text" ? result.content[0].text : "";
+		const component = new Text(bodyText(text, theme), 0, 0);
+		return isPartial ? component : frameToolResult(component, theme, renderCtx.isError);
+	}
+
+	// Streaming / running — show a compact live status line so the model
+	// and activity are visible inline in the transcript (the ● Agents
+	// widget carries full detail above the editor).
+	if (isPartial || details.status === "running" || details.status === "queued") {
+		return titleBlock(formatAgentRunningLine(details, theme));
+	}
+
+	// Background launches return before the child completes. While it runs, the
+	// ● Agents widget is the one live surface, so this card stays “Launched”.
+	// It follows the manager record only to show the finished line.
+	if (details.status === "background" && details.agentId) {
+		return launchedCard(details, details.agentId, theme, deps);
+	}
+
+	// Collapse only terminal results. Expansion keeps all model-visible output.
+	const collapsed = tickCollapse(
+		SUBAGENT_TOOL_NAMES.AGENT,
+		renderCtx.state as CollapseState,
+		renderCtx.invalidate,
+		expanded,
+	);
+	if (collapsed) return titleBlock(formatAgentFinishedLine(details, theme));
+	// The status row wraps under its marker; the result text sits in the body column, dim.
+	const { marker, text } = agentFinishedParts(details, theme);
+	const resultText = getTextContent(result);
+	const component = glyphBody(
+		marker,
+		resultText ? `${text}\n${theme.fg("dim", resultText)}` : text,
+	);
+	if (details.status === "completed" || details.status === "steered")
+		return frameToolResult(component, theme, false);
+	if (
+		details.status === "error" ||
+		((details.status === "aborted" || details.status === "stopped") && renderCtx.isError === true)
+	)
+		return frameToolResult(component, theme, true);
+	return component;
 }
 
 /**
@@ -457,11 +495,6 @@ function launchBackground(launch: AgentLaunch, remind: boolean) {
 	}
 
 	agentActivity.set(id, state);
-
-	// Mark as user-initiated background so the widget lingers the
-	// finished line (foreground results show inline in transcript).
-	const record = manager.getRecord(id);
-	if (record) record.isBackground = true;
 
 	return textResult(
 		`Launched ${id}. To steer or stop it while it runs: agent_control action:"steer"/"stop". ` +

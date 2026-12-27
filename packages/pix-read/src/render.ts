@@ -13,7 +13,7 @@ import type { RenderContextLike, TextComponentLike, ThemeLike } from "@xynogen/p
 import { fillToolBackground } from "@xynogen/pix-pretty/utils";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 
-export type ReadFileDetails = {
+type ReadFileDetails = {
 	_type: "readFile";
 	filePath: string;
 	content: string;
@@ -28,7 +28,7 @@ export type ReadImageDetails = {
 	data: string;
 	mimeType: string;
 };
-export type ReadErrorDetails = { _type: "readError"; filePath: string; message: string };
+type ReadErrorDetails = { _type: "readError"; filePath: string; message: string };
 export type ReadItem = ReadFileDetails | ReadImageDetails | ReadErrorDetails;
 export type ReadBatchDetails = { _type: "readBatch"; items: ReadItem[]; index: string };
 type ReadDetails = ReadItem | ReadBatchDetails;

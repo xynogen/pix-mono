@@ -40,10 +40,6 @@ export function renderProcCall(
 		target,
 		"bash",
 		theme,
-		context.state,
-		context.invalidate,
-		context.expanded,
-		3,
 		context,
 	);
 }

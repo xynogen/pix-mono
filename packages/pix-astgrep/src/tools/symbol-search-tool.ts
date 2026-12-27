@@ -23,7 +23,7 @@ const MAX_LIMIT = 100;
 const MAX_FILES = 5000;
 const MAX_FILE_BYTES = 512 * 1024;
 
-export interface SymbolSearchToolDeps {
+interface SymbolSearchToolDeps {
 	cwd: string;
 }
 

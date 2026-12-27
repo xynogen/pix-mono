@@ -43,8 +43,8 @@ import { addUsage } from "./usage.ts";
 
 export type OnAgentComplete = (record: AgentRecord) => void;
 export type OnAgentStart = (record: AgentRecord) => void;
-export type OnAgentCompact = (record: AgentRecord, info: CompactionInfo) => void;
-export type CompactionInfo = {
+type OnAgentCompact = (record: AgentRecord, info: CompactionInfo) => void;
+type CompactionInfo = {
 	reason: "manual" | "threshold" | "overflow";
 	tokensBefore: number;
 };

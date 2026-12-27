@@ -94,7 +94,7 @@ export type UICtx = {
  * Format context-window utilization for the widget, with optional compaction
  * count annotation. Returns "" when context percent is unavailable.
  */
-export function formatSessionContext(
+function formatSessionContext(
 	usage: ContextUsageLike | null,
 	theme: Theme,
 	compactions = 0,
@@ -123,11 +123,11 @@ export function formatSessionContext(
 	return base ? theme.fg(color, base) : "";
 }
 
-export function getDisplayName(type: SubagentType): string {
+function getDisplayName(type: SubagentType): string {
 	return getConfig(type).displayName;
 }
 
-export function getPromptModeLabel(type: SubagentType): string | undefined {
+function getPromptModeLabel(type: SubagentType): string | undefined {
 	return getConfig(type).promptMode === "append" ? "fork" : undefined;
 }
 

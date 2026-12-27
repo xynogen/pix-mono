@@ -26,6 +26,7 @@ export function formatAgentCall(
 	args: Record<string, unknown>,
 	theme: Theme,
 	showPrompt = true,
+	title = theme.fg("toolTitle", theme.bold("agent")),
 ): string {
 	const typeName = resolveTypeName(args);
 	const displayName = typeName ? getConfig(typeName).displayName : "Agent";
@@ -35,7 +36,7 @@ export function formatAgentCall(
 	const modelStr = model ? ` ${theme.fg("muted", `[${model}]`)}` : "";
 	// Shared grammar: `<tool> <target> · <call metadata>` — tool is the registered
 	// name `agent`, target is the agent display name.
-	const head = `${theme.fg("toolTitle", theme.bold("agent"))} ${theme.fg("dim", displayName)}${modelStr}`;
+	const head = `${title} ${theme.fg("dim", displayName)}${modelStr}`;
 	const header = description
 		? dotJoin([head, theme.fg("dim", description)], (s) => theme.fg("muted", s))
 		: head;

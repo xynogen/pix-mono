@@ -9,7 +9,7 @@ export interface Provider {
 	env?: string[];
 }
 
-export interface ProviderStatus {
+interface ProviderStatus {
 	id: string;
 	configured: boolean;
 	env: string[];

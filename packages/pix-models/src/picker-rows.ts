@@ -18,7 +18,7 @@ import {
 	resolveContextWindow,
 } from "./lib.ts";
 
-export type PickerModel = {
+type PickerModel = {
 	provider: string;
 	id: string;
 	name?: string;
@@ -36,7 +36,7 @@ type ChatRow<M extends PickerModel> = {
 	tier: 0 | 1 | 2;
 };
 
-export function buildChatRows<M extends PickerModel>(models: readonly M[]): ChatRow<M>[] {
+function buildChatRows<M extends PickerModel>(models: readonly M[]): ChatRow<M>[] {
 	const rows: ChatRow<M>[] = models.map((m) => {
 		const bench = lookupBenchmark(m.id);
 		const tier = !bench

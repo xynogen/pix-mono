@@ -63,7 +63,7 @@ const ENABLED_COLOR: ThemeColor = "accent";
 const DISABLED_COLOR: ThemeColor = "muted";
 
 /** Colorizer: maps a (theme color, text) pair to a rendered string. */
-export type Colorize = (color: ThemeColor, text: string) => string;
+type Colorize = (color: ThemeColor, text: string) => string;
 
 /**
  * Build the colored status string for a set of tool states. ALL tool icons are

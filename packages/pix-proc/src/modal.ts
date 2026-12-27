@@ -6,12 +6,10 @@
  */
 
 import {
-	frameModal,
-	MIN_MODAL_HEIGHT,
 	ModalPager,
 	modalWidth,
+	renderModal,
 	selectListTheme,
-	terminalModalHeight,
 } from "@xynogen/pix-pretty/modal-frame";
 import {
 	type KeybindingsManager,
@@ -200,21 +198,13 @@ export class ProcModal {
 			];
 		}
 
-		const result = frameModal({
+		return renderModal(this.tui, t, this.pager, {
 			width: mw,
-			maxHeight: terminalModalHeight(this.tui.terminal?.rows),
-			minHeight: MIN_MODAL_HEIGHT,
 			header,
 			body,
 			footer,
-			bodyOffset: this.pager.bodyOffset,
-			color: (s) => t.fg("accent", s),
-			bg: (s) => t.bg("customMessageBg", s),
-			fg: (s) => t.fg("text", s),
 			overflowLine: ({ page, totalPages }) => hint(`←→/PgUp/PgDn scroll • ${page}/${totalPages}`),
 		});
-		this.pager.sync(result);
-		return result.lines;
 	}
 
 	invalidate(): void {}

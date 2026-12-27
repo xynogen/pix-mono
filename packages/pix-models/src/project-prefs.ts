@@ -17,13 +17,13 @@ import type { ExtensionAPI, ExtensionContext } from "@xynogen/pix-runtime/host";
 import { agentDir, projectDir, projectPath, projectRel } from "@xynogen/pix-runtime/paths";
 import { setPiSettings } from "@xynogen/pix-runtime/pi-settings";
 
-export type ModelPrefs = {
+type ModelPrefs = {
 	defaultProvider?: string;
 	defaultModel?: string;
 	defaultThinkingLevel?: string;
 };
 
-export type PrefsTarget = { path: string; scope: "project" | "user" };
+type PrefsTarget = { path: string; scope: "project" | "user" };
 
 /** Pick the settings file that should own this cwd's prefs. */
 export function prefsTarget(cwd: string, trusted: boolean, agent = agentDir()): PrefsTarget {
@@ -43,7 +43,7 @@ export function writePrefs(path: string, prefs: ModelPrefs): boolean {
 }
 
 /** Save prefs for ctx.cwd and surface where they went. */
-export function savePrefs(
+function savePrefs(
 	ctx: ExtensionContext,
 	prefs: ModelPrefs,
 	label: string,

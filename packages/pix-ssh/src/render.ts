@@ -101,10 +101,6 @@ export function renderSshCall(args: SshParams, theme: ThemeLike, renderCtx: Rend
 			: prefix + command,
 		"bash",
 		theme,
-		renderCtx.state,
-		renderCtx.invalidate,
-		renderCtx.expanded,
-		3,
 		renderCtx,
 	);
 }

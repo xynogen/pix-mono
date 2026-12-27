@@ -25,7 +25,7 @@ export interface SkillItem {
 	detail: string;
 }
 
-export type SearchSkills = (query: string, signal: AbortSignal) => Promise<SkillItem[]>;
+type SearchSkills = (query: string, signal: AbortSignal) => Promise<SkillItem[]>;
 
 /** Local: `<skill>name</skill>`. Remote: `<skill>owner/repo@name</skill>`. */
 export function skillToken(item: SkillItem): string {
@@ -72,7 +72,7 @@ export async function expandSkillTokens(
 	return rest ? `${blocks.join("\n\n")}\n\n${rest}` : blocks.join("\n\n");
 }
 
-export interface SkillPickerOptions {
+interface SkillPickerOptions {
 	local: SkillItem[];
 	theme: ThemeLike;
 	search: SearchSkills;

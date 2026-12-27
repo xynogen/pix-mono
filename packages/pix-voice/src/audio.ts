@@ -164,7 +164,7 @@ export function parseRmsDb(output: string): number | undefined {
 	return value === undefined ? undefined : Number(value);
 }
 
-export interface RecordOptions extends OsOptions {
+interface RecordOptions extends OsOptions {
 	/** Input level in dB, about once per audio frame. */
 	onLevel?: (db: number) => void;
 	/** ffmpeg stopped before `stop()`, for example on a bad device. */
@@ -286,7 +286,7 @@ export function playCommand(path: string, host: HostPlatform): string[] | undefi
 	return undefined;
 }
 
-export interface PlayOptions extends OsOptions {
+interface PlayOptions extends OsOptions {
 	signal?: AbortSignal;
 	/** Download progress when ffmpeg is missing. */
 	onStatus?: (s: ToolStatus) => void;

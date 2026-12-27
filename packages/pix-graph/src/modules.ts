@@ -6,11 +6,11 @@ import { sharePrefix, tokenize } from "./query.ts";
 import { boundaries } from "./report.ts";
 
 /** Bump when the card format or the summary instructions change: every summary turns stale. */
-export const SUMMARY_PROMPT_VERSION = 1;
-export const SUMMARY_MAX_CHARS = 1200;
+const SUMMARY_PROMPT_VERSION = 1;
+const SUMMARY_MAX_CHARS = 1200;
 
 /** Deterministic, citation-ready facts about one module (workspace package or top folder). */
-export interface ModuleCard {
+interface ModuleCard {
 	module: string;
 	files: string[];
 	tests: number;
@@ -27,7 +27,7 @@ export interface ModuleCard {
 	hash: string;
 }
 
-export interface StoredSummary {
+interface StoredSummary {
 	summary: string;
 	evidence_hash: string;
 	model: string;
@@ -35,7 +35,7 @@ export interface StoredSummary {
 	updated_at: string;
 }
 
-export interface SummaryFile {
+interface SummaryFile {
 	version: 1;
 	modules: Record<string, StoredSummary>;
 }
@@ -178,7 +178,7 @@ export function storeSummary(
 }
 
 /** Ranked modules for a global (architecture) question. */
-export interface ModuleHit {
+interface ModuleHit {
 	card: ModuleCard;
 	summary?: StoredSummary;
 	stale: boolean;

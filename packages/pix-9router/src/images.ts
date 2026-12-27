@@ -5,6 +5,7 @@ import type {
 	ImagesContext,
 	ImagesOptions,
 } from "@xynogen/pix-data/ai";
+import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import { ioTimeoutSignal } from "@xynogen/pix-runtime/io";
 
 /** 9Router's images/generations endpoint is not an OpenRouter chat completion. */
@@ -76,7 +77,7 @@ export async function generateImages(
 			throw new Error("9Router image generation returned no image data");
 	} catch (error) {
 		result.stopReason = options?.signal?.aborted ? "aborted" : "error";
-		result.errorMessage = error instanceof Error ? error.message : String(error);
+		result.errorMessage = getErrorMessage(error);
 	}
 	return result;
 }

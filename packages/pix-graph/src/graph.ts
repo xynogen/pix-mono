@@ -95,7 +95,7 @@ function loadGraph(cwd: string): (GraphData & { builtMs: number }) | undefined {
  * Graph source files changed after the build (one stat each). New files are not seen;
  * they show up after the next build. A deleted or moved file counts as changed.
  */
-export function staleCount(graph: GraphData, builtMs: number, cwd: string): number {
+function staleCount(graph: GraphData, builtMs: number, cwd: string): number {
 	const files = new Set(graph.nodes.flatMap((n) => (n.source_file ? [n.source_file] : [])));
 	let changed = 0;
 	for (const rel of files) {

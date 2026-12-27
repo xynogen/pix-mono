@@ -3,13 +3,7 @@
 import type { Api, Model } from "@xynogen/pix-data/ai";
 import { getSupportedThinkingLevels } from "@xynogen/pix-data/ai";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
-import {
-	frameModal,
-	MIN_MODAL_HEIGHT,
-	ModalPager,
-	modalWidth,
-	terminalModalHeight,
-} from "@xynogen/pix-pretty/modal-frame";
+import { ModalPager, modalWidth, renderModal } from "@xynogen/pix-pretty/modal-frame";
 import {
 	Input,
 	Key,
@@ -49,7 +43,7 @@ export interface ModelSource {
 	): Promise<PickerSource | undefined>;
 }
 
-export interface PickerViewDeps {
+interface PickerViewDeps {
 	pi: ExtensionAPI;
 	ctx: ExtensionContext;
 	tui: TUI;
@@ -128,10 +122,8 @@ export class ModelPickerView {
 		const mw = modalWidth(w);
 		const inner = mw - 4; // CHROME = 2 border + 2 padding
 		const selected = this.listInternal.selectedIndex;
-		const result = frameModal({
+		return renderModal(tui, theme, this.pager, {
 			width: mw,
-			maxHeight: terminalModalHeight(tui.terminal.rows),
-			minHeight: MIN_MODAL_HEIGHT,
 			header: [
 				theme.fg("accent", theme.bold(`${icon("picker.model")}  Select model`)),
 				this.tabBar(),
@@ -146,13 +138,7 @@ export class ModelPickerView {
 			body: this.list.render(inner),
 			selectedBodyRange: this.pager.selectedRange({ start: selected, end: selected + 1 }),
 			footer: ["", this.footer()],
-			bodyOffset: this.pager.bodyOffset,
-			color: (s) => theme.fg("accent", s),
-			bg: (s) => theme.bg("customMessageBg", s),
-			fg: (s) => theme.fg("text", s),
 		});
-		this.pager.sync(result);
-		return result.lines;
 	}
 
 	invalidate(): void {

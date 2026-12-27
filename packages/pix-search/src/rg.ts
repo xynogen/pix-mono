@@ -15,7 +15,7 @@ import { spawnPath } from "@xynogen/pix-runtime/exec";
  * hosts where Pi has not fetched rg yet. Resolved lazily, once per process.
  */
 let rgBin: string | undefined;
-export function rgBinary(): string {
+function rgBinary(): string {
 	if (rgBin) return rgBin;
 	rgBin = resolveTool("rg")?.path;
 	if (!rgBin) {

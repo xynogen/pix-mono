@@ -32,7 +32,7 @@ export interface DaemonHandle {
 	shutdown: () => Promise<void>;
 }
 
-export interface StartDaemonOptions {
+interface StartDaemonOptions {
 	/** Default download directory passed to aria2 (`--dir`). Defaults to cwd. */
 	dir?: string;
 	/** Override the aria2c binary path; otherwise resolved by pix-runtime. */

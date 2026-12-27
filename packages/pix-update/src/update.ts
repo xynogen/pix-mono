@@ -67,7 +67,7 @@ export function stalePackages(output: string): string[] {
 }
 
 /** Result shape shared with Pi's pi.exec (tests inject a fake). */
-export interface ExecOutput {
+interface ExecOutput {
 	stdout: string;
 	stderr: string;
 	code?: number | null;
@@ -96,7 +96,7 @@ export type Exec = (
 	opts: { timeout?: number },
 ) => Promise<ExecOutput>;
 
-export const runtimeExec: Exec = (command, args, opts) =>
+const runtimeExec: Exec = (command, args, opts) =>
 	runBinary(command, args, { timeoutMs: opts.timeout });
 
 /** Pi's ExtensionAPI (tests) or an Exec; both end up as an Exec. */
@@ -110,7 +110,7 @@ export async function currentVersion(runner: ExtensionAPI | Exec = runtimeExec) 
 }
 
 /** Backoff delay between retries. Injectable so tests can skip the real wait. */
-export type Sleep = (ms: number) => Promise<void>;
+type Sleep = (ms: number) => Promise<void>;
 
 const realSleep: Sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 

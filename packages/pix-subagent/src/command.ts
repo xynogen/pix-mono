@@ -16,7 +16,7 @@ import { resolveModel } from "./model-resolver.ts";
 import { createActivityTracker, shortModelLabel } from "./tools.ts";
 import type { AgentActivity, AgentInvocation } from "./types.ts";
 
-export interface AgentCommandArgs {
+interface AgentCommandArgs {
 	prompt: string;
 	type?: string;
 	model?: string;
@@ -127,8 +127,6 @@ export function registerAgentCommand(
 				return;
 			}
 			agentActivity.set(id, state);
-			const record = manager.getRecord(id);
-			if (record) record.isBackground = true;
 			showTransientMessage(
 				ctx.ui,
 				`Agent ${id} started — the main agent will keep running.`,

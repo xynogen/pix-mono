@@ -23,7 +23,7 @@ import {
 	StreamMessageWriter,
 } from "vscode-jsonrpc/node";
 
-export interface StartOptions {
+interface StartOptions {
 	command: string;
 	args: readonly string[];
 	cwd: string;
@@ -71,8 +71,8 @@ type TransportState = "starting" | "ready" | "failed" | "stopped";
 const MAX_OPEN = 32;
 // A server that never answers must not hang a tool call. $/cancelRequest is
 // only advisory, so both deadlines are enforced locally.
-export const INIT_TIMEOUT_MS = 15_000;
-export const REQUEST_TIMEOUT_MS = 30_000;
+const INIT_TIMEOUT_MS = 15_000;
+const REQUEST_TIMEOUT_MS = 30_000;
 /** Bound on waiting for a close-time publish. A server without one costs this per recheck. */
 const CLOSE_PUBLISH_MS = 2_000;
 

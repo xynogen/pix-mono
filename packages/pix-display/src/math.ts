@@ -46,7 +46,7 @@ const MAX_CACHE = 32;
 const cache = new Map<string, string[]>();
 
 /** Install prefix for the engine packages: `<agentDir>/pix-display/math`. */
-export function mathCacheDir(): string {
+function mathCacheDir(): string {
 	return join(agentDir(), "pix-display", "math");
 }
 

@@ -5,20 +5,26 @@ import type { renderRow } from "./render-row.ts";
 import { fadePaint, fadeRowsOf, fadeText } from "./text.ts";
 import type { ThemeLike } from "./types.ts";
 
+/** Renderer context: render state, expand key, and whether streamed arguments are complete. */
+type PreviewCtx = ExpandHintCtx & {
+	state: Record<string, unknown>;
+	invalidate: () => void;
+	expanded?: boolean;
+	executionStarted?: boolean;
+};
+
+/** Body column: under the tool name (2-col status glyph + space). */
+const BODY_INDENT = 3;
+
 export function commandPreview(
 	header: string,
 	code: string,
 	language: string | undefined,
 	theme: Pick<ThemeLike, "fg">,
-	state: Record<string, unknown>,
-	invalidate: () => void,
-	expanded = false,
-	/** Body column: under the tool name (2-col status glyph + space). */
-	indent = 3,
-	/** Renderer context: expand key and whether streamed arguments are ready to highlight. */
-	ctx?: ExpandHintCtx & { executionStarted?: boolean },
+	ctx: PreviewCtx,
 ) {
-	if (ctx?.executionStarted === false) language = undefined;
+	const { state, invalidate, expanded = false } = ctx;
+	if (ctx.executionStarted === false) language = undefined;
 	type Slot = { code: string; language: string | undefined; theme: typeof theme; styled: string };
 	let slot = state.commandPreview as Slot | undefined;
 	if (!slot || slot.code !== code || slot.language !== language || slot.theme !== theme) {
@@ -56,8 +62,8 @@ export function commandPreview(
 			return text.render(width);
 		}
 		// ponytail: preserve shell syntax with native wrapping; use a parser only for semantic formatting.
-		const padding = " ".repeat(indent);
-		const lines = wrapTextWithAnsi(current.styled, Math.max(1, width - indent));
+		const padding = " ".repeat(BODY_INDENT);
+		const lines = wrapTextWithAnsi(current.styled, Math.max(1, width - BODY_INDENT));
 		const shown = expanded ? lines : fadeRowsOf(lines.slice(0, 17), theme, 16);
 		return [
 			truncateToWidth(`${header}${separator}`, width, "…"),

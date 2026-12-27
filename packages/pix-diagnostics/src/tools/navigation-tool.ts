@@ -35,7 +35,7 @@ const MAX_LIMIT = 200;
 const HOVER_MAX_BYTES = 4 * 1024;
 const HOVER_MAX_LINES = 60;
 
-export interface NavigationToolDeps {
+interface NavigationToolDeps {
 	manager: LspManager;
 	cwd: string;
 }

@@ -59,7 +59,7 @@ const MAX_CACHE = 16;
 const cache = new Map<string, string[]>();
 
 /** Install prefix for the engine packages: `<agentDir>/pix-display/mermaid`. */
-export function mermaidCacheDir(): string {
+function mermaidCacheDir(): string {
 	return join(agentDir(), "pix-display", "mermaid");
 }
 

@@ -2,7 +2,7 @@
 
 import { type GatedResultDetails, gatedBase } from "@xynogen/pix-pretty/shell-tool";
 
-export type SshErrorKind =
+type SshErrorKind =
 	| "no-ui"
 	| "auth-ssh"
 	| "auth-sudo"

@@ -29,7 +29,7 @@ const OUTLINE_KINDS = new Set([
 // Top-level nodes that only wrap the declaration (`namespace N {}` is an expression statement).
 const WRAPPERS = new Set(["decorated_definition", "expression_statement", "ambient_declaration"]);
 
-export interface OutlineToolDeps {
+interface OutlineToolDeps {
 	cwd: string;
 }
 

@@ -44,7 +44,7 @@ export function dictationInsert(current: string, text: string): string {
 }
 
 /** A forgotten tap-mode recording stops here. 5 min of 16 kHz mono wav is about 9.6 MB. */
-export const MAX_RECORDING_MS = 5 * 60_000;
+const MAX_RECORDING_MS = 5 * 60_000;
 
 type Phase =
 	| {
@@ -63,7 +63,7 @@ let redraw: (() => void) | undefined;
 let heldSince: number | undefined;
 
 /** A shorter press is a tap: the recording stays on until the next press. */
-export const TAP_MS = 300;
+const TAP_MS = 300;
 
 /**
  * Classify raw input for the dictation key. A release still counts when the user

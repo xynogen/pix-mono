@@ -26,7 +26,7 @@ import {
 	SPINNER,
 } from "@xynogen/pix-pretty/widget-format";
 
-export type BtwJobStatus = "running" | "completed" | "error" | "stopped";
+type BtwJobStatus = "running" | "completed" | "error" | "stopped";
 
 /** Snapshot of one job the widget needs to render. */
 export interface BtwWidgetJob {

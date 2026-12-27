@@ -135,7 +135,7 @@ export async function resolveServer(
 	return command ? { spec, command, root } : undefined;
 }
 
-export interface Resolver {
+interface Resolver {
 	specFor(filePath: string): LspServerSpec | undefined;
 	rootFor(filePath: string, spec: LspServerSpec): Promise<string>;
 }

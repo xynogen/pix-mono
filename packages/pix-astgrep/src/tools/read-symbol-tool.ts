@@ -14,7 +14,7 @@ import { Type } from "typebox";
 import { findSymbol, readNode } from "../decl.ts";
 import { astCall, astResult } from "../render.ts";
 
-export interface ReadSymbolToolDeps {
+interface ReadSymbolToolDeps {
 	cwd: string;
 }
 

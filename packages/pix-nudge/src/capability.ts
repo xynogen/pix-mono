@@ -63,7 +63,7 @@ const CAPABILITIES: { match: (name: string) => boolean; label: string }[] = [
 ];
 
 /** Labels of the capabilities present in `tools`, in CAPABILITIES order. */
-export function capabilityLabels(tools: ToolInfo[] | undefined): string[] {
+function capabilityLabels(tools: ToolInfo[] | undefined): string[] {
 	const names = (tools ?? []).map((t) => t.name);
 	return CAPABILITIES.filter((c) => names.some(c.match)).map((c) => c.label);
 }

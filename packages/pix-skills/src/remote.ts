@@ -17,7 +17,7 @@ export interface RemoteSkillSearchResult {
 	installs: number;
 }
 
-export interface RemoteSkillEntry {
+interface RemoteSkillEntry {
 	name: string;
 	path: string;
 	root: string;

@@ -14,7 +14,7 @@ import { replaceTool } from "./tools/replace-tool.ts";
 import { searchTool } from "./tools/search-tool.ts";
 import { symbolSearchTool } from "./tools/symbol-search-tool.ts";
 
-export function astTool(cwd = process.cwd()) {
+function astTool(cwd = process.cwd()) {
 	return defineActionTool({
 		name: "ast",
 		label: "AST",

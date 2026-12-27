@@ -2,7 +2,7 @@
 
 import { type GatedResultDetails, gatedBase } from "@xynogen/pix-pretty/shell-tool";
 
-export type SudoErrorKind = "no-ui" | "authentication" | "execution" | "no-result" | "exit-code";
+type SudoErrorKind = "no-ui" | "authentication" | "execution" | "no-result" | "exit-code";
 
 export interface SudoResultDetails extends GatedResultDetails {
 	_type: "sudoResult";

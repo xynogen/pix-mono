@@ -16,14 +16,14 @@
 
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import {
-	frameModal,
-	MIN_MODAL_HEIGHT,
+	keyGuides,
 	ModalPager,
 	modalOverlayOptions,
-	terminalModalHeight,
+	renderModal,
 } from "@xynogen/pix-pretty/modal-frame";
 import { type KeybindingsManager, matchesKey } from "@xynogen/pix-pretty/tui";
 import { registerPackageSettings } from "@xynogen/pix-runtime";
+import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import type { ExtensionAPI } from "@xynogen/pix-runtime/host";
 import type { OptimizerHandle, OptimizerTool } from "./status.ts";
 import { toolIcon } from "./status.ts";
@@ -116,9 +116,6 @@ export function registerOptCommand(
 					kb: KeybindingsManager,
 					done: (v: null) => void,
 				) => {
-					const guide = (key: string, action: string) =>
-						theme.fg("text", key) + theme.fg("muted", ` ${action}`);
-					const guideSep = theme.fg("muted", " · ");
 					let selected = 0;
 					const pager = new ModalPager();
 
@@ -131,7 +128,7 @@ export function registerOptCommand(
 						// async tail so a failed save is reported, not an unhandled rejection.
 						void Promise.resolve(handles[tool].run(values[next] ?? "", ctx)).catch(
 							(err: unknown) => {
-								const message = err instanceof Error ? err.message : String(err);
+								const message = getErrorMessage(err);
 								ctx.ui.notify(`${tool}: ${message}`, "error");
 							},
 						);
@@ -158,31 +155,24 @@ export function registerOptCommand(
 								const bar = theme.fg(on ? "accent" : "muted", levelBar(cur, handles[tool].values));
 								return `${cursor} ${glyph}  ${name}  ${value}  ${bar}`;
 							});
-							const result = frameModal({
+							return renderModal(tui, theme, pager, {
 								width,
-								maxHeight: terminalModalHeight(tui.terminal?.rows),
-								minHeight: MIN_MODAL_HEIGHT,
 								header: [theme.fg("accent", theme.bold(`${icon("opt.title")}  Optimizer`)), ""],
 								body: rows,
 								footer: [
 									"",
 									theme.fg("dim", helpSummary(handles[TOOL_ORDER[selected] as OptimizerTool].help)),
 									"",
-									guide("↑↓", "move") +
-										guideSep +
-										guide("space/enter/←→", "change") +
-										guideSep +
-										guide("PgUp/PgDn", "inspect") +
-										guideSep +
-										guide("esc", "close"),
+									keyGuides(theme, [
+										["↑↓", "move"],
+										["space/enter/←→", "change"],
+										["PgUp/PgDn", "inspect"],
+										["esc", "close"],
+									]),
 								],
-								bodyOffset: pager.bodyOffset,
 								selectedBodyLine: pager.selectedLine(selected),
-								color: (s) => theme.fg("accent", s),
-								bg: (s) => theme.bg("customMessageBg", s),
+								fg: undefined,
 							});
-							pager.sync(result);
-							return result.lines;
 						},
 						invalidate: () => {},
 						handleInput: (data: string) => {

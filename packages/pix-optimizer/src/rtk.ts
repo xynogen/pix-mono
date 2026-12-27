@@ -149,7 +149,7 @@ export function rtkCommandFor(tool: Pick<ResolvedTool, "path" | "source">): stri
 }
 
 /** Locate rtk (binary.json → agent bin → PATH) without running anything. */
-export function probeRtk(): RtkStatus {
+function probeRtk(): RtkStatus {
 	const tool = resolveTool("rtk");
 	return {
 		available: tool !== undefined,

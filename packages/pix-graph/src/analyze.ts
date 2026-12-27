@@ -125,14 +125,14 @@ export function surprisingConnections(
 }
 
 /** A file that is both depended on and often changed: the riskiest code to touch. */
-export interface Hotspot {
+interface Hotspot {
 	file: string;
 	commits: number;
 	dependents: number;
 }
 
 /** Two files that change together but have no dependency edge between them. */
-export interface Coupling {
+interface Coupling {
 	a: string;
 	b: string;
 	shared: number;
@@ -141,7 +141,7 @@ export interface Coupling {
 }
 
 /** A depended-on file that no test imports, calls or references directly. */
-export interface Untested {
+interface Untested {
 	file: string;
 	dependents: number;
 }

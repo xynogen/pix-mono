@@ -3,14 +3,12 @@ import type {
 	AgentToolResult,
 	AgentToolUpdateCallback,
 	BashToolInput,
-	EditToolInput,
 	ExtensionCommandContext,
 	ExtensionContext,
 	FindToolInput,
 	GrepToolInput,
 	LsToolInput,
 	ReadToolInput,
-	WriteToolInput,
 } from "@earendil-works/pi-coding-agent";
 import type { Component } from "@earendil-works/pi-tui";
 import type { FileFinder } from "@ff-labs/fff-node";
@@ -92,24 +90,6 @@ export type ToolFactory<TParams, TDetails = unknown> = (cwd: string) => {
 		onUpdate?: AgentToolUpdateCallback<TDetails | undefined>,
 		ctx?: ExtensionContext,
 	): Promise<ToolResultLike<TDetails>>;
-};
-
-export type PiPrettySdk = {
-	createReadToolDefinition?: ToolFactory<ReadToolInput>;
-	createReadTool?: ToolFactory<ReadToolInput>;
-	createBashToolDefinition?: ToolFactory<BashToolInput>;
-	createBashTool?: ToolFactory<BashToolInput>;
-	createLsToolDefinition?: ToolFactory<LsToolInput>;
-	createLsTool?: ToolFactory<LsToolInput>;
-	createFindToolDefinition?: ToolFactory<FindToolInput>;
-	createFindTool?: ToolFactory<FindToolInput>;
-	createGrepToolDefinition?: ToolFactory<GrepToolInput>;
-	createGrepTool?: ToolFactory<GrepToolInput>;
-	createEditToolDefinition?: ToolFactory<EditToolInput>;
-	createEditTool?: ToolFactory<EditToolInput>;
-	createWriteToolDefinition?: ToolFactory<WriteToolInput>;
-	createWriteTool?: ToolFactory<WriteToolInput>;
-	getAgentDir?: () => string;
 };
 
 // Method syntax keeps params bivariant, so Pi's generic/overloaded ExtensionAPI is assignable.
@@ -209,56 +189,4 @@ export type GrepResultDetails = {
 	 *  literal → escape metacharacters; ignoreCase → case-insensitive. */
 	literal?: boolean;
 	ignoreCase?: boolean;
-};
-
-// --- edit/write render detail payloads (stored on result.details) ---
-export type EditInfoDetails = {
-	_type: "editInfo";
-	summary: string;
-	editLine: number;
-	/** Full diff payload for split-view rendering */
-	oldContent: string;
-	newContent: string;
-	language: string | undefined;
-	filePath: string;
-};
-
-export type MultiEditInfoDetails = {
-	_type: "multiEditInfo";
-	summary: string;
-	editCount: number;
-	diffLineCount: number;
-	/** Per-operation diffs for split-view rendering */
-	ops: Array<{
-		oldContent: string;
-		newContent: string;
-		language: string | undefined;
-		filePath: string;
-	}>;
-};
-
-export type WriteDiffDetails = {
-	_type: "diff";
-	summary: string;
-	oldContent: string;
-	newContent: string;
-	language: string | undefined;
-};
-
-export type WriteNewDetails = {
-	_type: "new";
-	lines: number;
-	content: string;
-	filePath: string;
-};
-
-export type WriteNoChangeDetails = { _type: "noChange" };
-
-export type EditDiffDetails = {
-	_type: "editDiff";
-	summary: string;
-	oldContent: string;
-	newContent: string;
-	language: string | undefined;
-	filePath: string;
 };

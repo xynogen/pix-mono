@@ -102,9 +102,9 @@ export function resolveModel(input: string, registry: ModelRegistry): Model<Api>
 // ids carry no signal, so each line is annotated with bench score, context,
 // price, and a coarse tier — sourced from pix-data (the shared data layer).
 
-// Tiers cut on coding_pct (0-100 percentile within modelgrep's benched set).
-const SCORE_FRONTIER = 88; // ~top 12% coder
-const SCORE_STRONG = 75; // ~top 25% coder
+// Tiers cut on pix-data's 0-100 coding score. It is an index, not a percentile.
+const SCORE_FRONTIER = 88;
+const SCORE_STRONG = 75;
 const CHEAP_OUTPUT_PRICE = 3; // $/M output tokens — below this counts as cheap
 
 /** "200k ctx"; a window under 1000 stays a bare number, a missing one is empty. */

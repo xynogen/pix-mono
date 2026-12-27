@@ -137,7 +137,7 @@ function rememberDecline(repoRoot: string): void {
 	writeFileAtomicSync(declinedFile(), `${JSON.stringify({ ignoreDeclined }, null, 2)}\n`);
 }
 
-export type ConfirmFn = (title: string, message: string) => Promise<boolean>;
+type ConfirmFn = (title: string, message: string) => Promise<boolean>;
 
 /**
  * Offer once per repo to add Pi's ignore rules. `confirm` is undefined without
@@ -207,7 +207,7 @@ interface SkillInfo {
  * Mirrors how pi's resource-loader collects skillPaths from resources_discover.
  * Does NOT depend on before_agent_start — safe to call at session_start.
  */
-export function discoverSkillDirs(extraDirs: string[] = []): string[] {
+function discoverSkillDirs(extraDirs: string[] = []): string[] {
 	const npmDir = join(agentDir(), "npm", "node_modules");
 	const found: string[] = [];
 
@@ -286,7 +286,7 @@ export function countSkillsInDirs(dirs: string[]): number {
 }
 
 /** Count skills across all auto-discovered + extra dirs. */
-export function countSkillsFromDirs(extraDirs: string[] = []): number {
+function countSkillsFromDirs(extraDirs: string[] = []): number {
 	return countSkillsInDirs(discoverSkillDirs(extraDirs));
 }
 

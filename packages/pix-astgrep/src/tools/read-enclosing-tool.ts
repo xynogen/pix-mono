@@ -11,7 +11,7 @@ import { Type } from "typebox";
 import { findEnclosing, nameOf, readNode } from "../decl.ts";
 import { astCall, astResult } from "../render.ts";
 
-export interface ReadEnclosingToolDeps {
+interface ReadEnclosingToolDeps {
 	cwd: string;
 }
 

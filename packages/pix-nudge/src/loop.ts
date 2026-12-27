@@ -19,7 +19,7 @@ import type { ExtensionAPI } from "@xynogen/pix-runtime/host";
 import { NUDGE_ENTRY, type NudgeCard } from "./card.ts";
 
 export const LOOP_THRESHOLD = 3;
-export const MAX_CYCLE = 5;
+const MAX_CYCLE = 5;
 
 export function loopReason(tools: string[], repeats: number, failing = false): string {
 	const what =

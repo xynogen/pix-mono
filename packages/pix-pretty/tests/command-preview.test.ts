@@ -11,16 +11,10 @@ import { collapsedCommandRow, commandPreview } from "../src/command-preview.ts";
 const theme = { fg: (_key: string, text: string) => text };
 
 test("marked command body aligns with the title column", () => {
-	const preview = commandPreview(
-		"◐  codemode",
-		"first\nsecond",
-		undefined,
-		theme,
-		{},
-		() => {},
-		false,
-		3,
-	);
+	const preview = commandPreview("◐  codemode", "first\nsecond", undefined, theme, {
+		state: {},
+		invalidate: () => {},
+	});
 	const rows = preview.render(40);
 	expect(rows.slice(1).map((row) => row.slice(0, 3))).toEqual(["   ", "   "]);
 	expect(rows[1]).toBe("   first");
@@ -30,7 +24,10 @@ test("marked command body aligns with the title column", () => {
 test("command preview separates parameters, wraps without dropping text, and bounds collapse", async () => {
 	const code = 'printf "a quoted value" && echo next';
 	const state = {};
-	const preview = commandPreview("ssh user@host", code, "bash", theme, state, () => {});
+	const preview = commandPreview("ssh user@host", code, "bash", theme, {
+		state,
+		invalidate: () => {},
+	});
 	await Promise.resolve();
 	expect(preview.render(100).join("\n")).toContain("ssh user@host ·");
 	const rows = preview.render(24);
@@ -71,8 +68,11 @@ test("collapsed command fades at the current viewport width without losing expan
 test("plain previews and unchanged highlighting do not schedule redundant renders", async () => {
 	for (const language of [undefined, "javascript"]) {
 		let invalidations = 0;
-		const preview = commandPreview("codemode", "return 1;", language, theme, {}, () => {
-			invalidations++;
+		const preview = commandPreview("codemode", "return 1;", language, theme, {
+			state: {},
+			invalidate: () => {
+				invalidations++;
+			},
 		});
 		const rows = preview.render(80);
 		await Promise.resolve();
@@ -92,7 +92,7 @@ test.each([
 	const ctx = { executionStarted: false };
 	const invalidate = () => invalidations++;
 	for (const code of ["echo", "echo hello", "echo hello\necho world"]) {
-		const preview = commandPreview("tool", code, language, theme, state, invalidate, false, 3, ctx);
+		const preview = commandPreview("tool", code, language, theme, { ...ctx, state, invalidate });
 		const rows = preview.render(24);
 		expect(preview.getText()).toEndWith(code);
 		await Promise.resolve();
@@ -101,19 +101,22 @@ test.each([
 	}
 	ctx.executionStarted = true;
 	const code = language === "javascript" ? "return 1;" : "echo hello";
-	const preview = commandPreview("tool", code, language, theme, state, invalidate, false, 3, ctx);
+	const preview = commandPreview("tool", code, language, theme, { ...ctx, state, invalidate });
 	await Promise.resolve();
 	expect(invalidations).toBe(1);
 	expect(state).toMatchObject({ commandPreview: { language, code } });
 	expect(preview.render(80).length).toBeGreaterThan(0);
-	commandPreview("tool", code, language, theme, state, invalidate, false, 3, ctx);
+	commandPreview("tool", code, language, theme, { ...ctx, state, invalidate });
 	await Promise.resolve();
 	expect(invalidations).toBe(1);
 });
 
 test("command layouts reuse idle output and refresh width, replacement and invalidation", () => {
 	for (const component of [
-		commandPreview("bash", "echo one\necho two", undefined, theme, {}, () => {}),
+		commandPreview("bash", "echo one\necho two", undefined, theme, {
+			state: {},
+			invalidate: () => {},
+		}),
 		collapsedCommandRow("bash", "echo one", theme),
 	]) {
 		const initial = component.render(40);

@@ -35,7 +35,7 @@ export function resolveLevel<L extends string>(
 	return null;
 }
 
-export interface ModeConfig<L extends string> {
+interface ModeConfig<L extends string> {
 	/** Status-registry key + persistence key + `${name}-level` custom entry. */
 	name: OptimizerTool;
 	/** One-line overlay summary. */

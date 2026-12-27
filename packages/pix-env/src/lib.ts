@@ -55,7 +55,7 @@ export function parseEnv(text: string): Record<string, string> {
 }
 
 /** Which files to scan — `PIX_ENV_FILES` (comma-sep) overrides the default. */
-export function envFileList(): readonly string[] {
+function envFileList(): readonly string[] {
 	const override = process.env.PIX_ENV_FILES;
 	if (override)
 		return override
@@ -141,10 +141,10 @@ export function loadRegistry(cwd: string): Map<string, string> {
 	return reg;
 }
 
-export type EnvValueType = "boolean" | "int" | "float" | "string";
+type EnvValueType = "boolean" | "int" | "float" | "string";
 
 /** Infer a compact value type without exposing the value itself. */
-export function valueType(value: string): EnvValueType {
+function valueType(value: string): EnvValueType {
 	if (/^(?:true|false)$/i.test(value)) return "boolean";
 	if (/^[+-]?\d+$/.test(value)) return "int";
 	if (/^[+-]?(?:\d+\.\d*|\d*\.\d+)(?:e[+-]?\d+)?$/i.test(value)) return "float";

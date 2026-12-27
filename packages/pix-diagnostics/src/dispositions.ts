@@ -8,7 +8,7 @@
 
 export type Disposition = "false-positive" | "suppress" | "defer" | "flagged";
 
-export interface DispositionRecord {
+interface DispositionRecord {
 	filePath: string;
 	code: string;
 	disposition: Disposition;

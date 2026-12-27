@@ -11,7 +11,7 @@ import { validateOutputPath } from "@xynogen/pix-runtime/safe-path";
 import { describeRegistry, editEnvText, envPath, loadPath, loadRegistry } from "./lib.ts";
 import type { ReadEnvDetails } from "./render.ts";
 
-export interface ReadEnvParams {
+interface ReadEnvParams {
 	action: "info" | "read" | "add" | "edit" | "ask";
 	path?: string;
 	names?: string[];
@@ -19,7 +19,7 @@ export interface ReadEnvParams {
 	value?: string | number | boolean;
 }
 
-export interface ReadEnvResult {
+interface ReadEnvResult {
 	content: Array<{ type: "text"; text: string }>;
 	details: ReadEnvDetails;
 	isError?: boolean;

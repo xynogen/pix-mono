@@ -13,7 +13,8 @@
  */
 
 import { PLAIN_TEXT_PREAMBLE } from "@xynogen/pix-runtime/user-shell";
-export interface ShellExecOptions {
+
+interface ShellExecOptions {
 	onData: (data: Buffer) => void;
 	signal?: AbortSignal;
 	timeout?: number;

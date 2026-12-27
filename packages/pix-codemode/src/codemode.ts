@@ -129,10 +129,6 @@ export function renderCall(args: { code?: string }, theme: ThemeLike, ctx: Conte
 		code,
 		"javascript",
 		theme,
-		ctx.state,
-		ctx.invalidate,
-		ctx.expanded,
-		3,
 		ctx,
 	);
 }

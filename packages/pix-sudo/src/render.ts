@@ -48,10 +48,6 @@ export function renderSudoCall(
 		operation,
 		args.action && args.action !== "command" ? undefined : "bash",
 		theme,
-		renderCtx.state,
-		renderCtx.invalidate,
-		renderCtx.expanded,
-		3,
 		renderCtx,
 	);
 }

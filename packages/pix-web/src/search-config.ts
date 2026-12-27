@@ -7,7 +7,7 @@ import {
 } from "@xynogen/pix-runtime/config";
 import { searchSection, type WebConfig } from "@xynogen/pix-runtime/sections";
 
-export type SearchConfig = WebConfig;
+type SearchConfig = WebConfig;
 export function saveSearchConfig(
 	value: SearchConfig,
 	runtime: PixRuntime = pixRuntime(),

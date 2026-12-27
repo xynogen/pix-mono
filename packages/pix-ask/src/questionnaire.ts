@@ -1,11 +1,5 @@
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
-import {
-	frameModal,
-	joinColumns,
-	MIN_MODAL_HEIGHT,
-	ModalPager,
-	terminalModalHeight,
-} from "@xynogen/pix-pretty/modal-frame";
+import { joinColumns, ModalPager, renderModal } from "@xynogen/pix-pretty/modal-frame";
 import {
 	Container,
 	decodeKittyPrintable,
@@ -628,25 +622,19 @@ export class AskQuestionnaire extends Container {
 		top: string | undefined,
 	): string[] {
 		const t = this.theme;
-		const result = frameModal({
+		return renderModal(this.tui, t, this.pager, {
 			width: outerWidth,
-			maxHeight: terminalModalHeight(this.tui.terminal.rows),
-			minHeight: MIN_MODAL_HEIGHT,
 			header: [...header, ""],
 			body,
 			footer: ["", ...footer],
-			bodyOffset: this.pager.bodyOffset,
 			selectedBodyRange:
 				this.selectedOptionRows === undefined
 					? undefined
 					: this.pager.selectedRange(this.selectedOptionRows),
 			top,
-			color: (s) => t.fg("accent", s),
-			bg: (s) => t.bg("customMessageBg", s),
 			overflowLine: ({ page, totalPages }) =>
 				t.fg("muted", `PgUp/PgDn inspect • ${page}/${totalPages}`),
+			fg: undefined,
 		});
-		this.pager.sync(result);
-		return result.lines;
 	}
 }

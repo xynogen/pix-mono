@@ -40,12 +40,7 @@ const ZERO_COST = {
 const IMAGE_CAPABLE_PATTERNS = [/claude/i, /gpt-[456]/i, /kimi-k2/i, /hy3/i];
 
 /** Known patterns for classifier models (System One protocol) */
-export const CLASSIFIER_PATTERNS = [
-	/\bjev\b/i,
-	/\bspan\b/i,
-	/\bsolar-decide\b/i,
-	/\bclassifier\b/i,
-];
+const CLASSIFIER_PATTERNS = [/\bjev\b/i, /\bspan\b/i, /\bsolar-decide\b/i, /\bclassifier\b/i];
 
 export function isClassifierModel(model: RouterModel): boolean {
 	const id = model.id ?? "";

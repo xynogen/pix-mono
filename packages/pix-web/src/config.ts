@@ -7,7 +7,7 @@ import {
 } from "@xynogen/pix-runtime/config";
 import { fetchSection, type WebConfig } from "@xynogen/pix-runtime/sections";
 
-export type FetchConfig = WebConfig;
+type FetchConfig = WebConfig;
 export function saveFetchConfig(
 	value: FetchConfig,
 	runtime: PixRuntime = pixRuntime(),

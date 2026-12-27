@@ -5,7 +5,7 @@
  * Why a tool, not bash: bash blocks until exit and cannot supervise a running
  * process. `proc` starts a detached process, the child writes its own output to
  * a log file, and the tool manages it by handle — the same lifecycle shape as
- * the `download` tool in pix-aria2. See .pi/plans/pix-proc.md for the design.
+ * the `download` tool in pix-aria2.
  *
  * Gate: `proc start`'s command flows through pix-gate's unified command gate
  * (pix-gate adds `proc` to its tool set + reads `event.input.command`). Install

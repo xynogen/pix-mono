@@ -486,7 +486,7 @@ export async function resetKnownHost(
 
 /** Outcome of the key-auth probe. `ok` = connected without a password;
  * `auth` = credentials rejected; `unreachable` = probe failed without an auth rejection. */
-export type ProbeResult = "ok" | "auth" | "unreachable";
+type ProbeResult = "ok" | "auth" | "unreachable";
 
 /**
  * Probe key-based (or agent, or existing-master) auth with `BatchMode=yes` so

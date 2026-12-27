@@ -144,10 +144,6 @@ export function registerShellTool(
 				displayCmdRaw,
 				name === "powershell" ? "powershell" : "bash",
 				theme,
-				renderCtx.state,
-				renderCtx.invalidate,
-				renderCtx.expanded,
-				3,
 				renderCtx,
 			);
 		},

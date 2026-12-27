@@ -35,7 +35,7 @@ import { astCall, astResult } from "../render.ts";
 
 const MAX_LIMIT = 500;
 
-export interface ReplaceToolDeps {
+interface ReplaceToolDeps {
 	cwd: string;
 }
 

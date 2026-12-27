@@ -23,10 +23,12 @@ import { ListFilter } from "@xynogen/pix-runtime/list-filter";
 import { isSubTabKey, nextTab, renderSubTabBar, renderTabRule } from "@xynogen/pix-runtime/tab-bar";
 import {
 	frameModal,
+	keyGuides,
 	MIN_MODAL_HEIGHT,
 	ModalPager,
 	modalOverlayOptions,
 	modalWidth,
+	renderModal,
 	terminalModalHeight,
 } from "./modal-frame.ts";
 import { dropLastGrapheme } from "./text.ts";
@@ -578,9 +580,6 @@ export async function showProviderPicker(
 ): Promise<ProviderPickerAction | null> {
 	const result = await ui.custom<ProviderPickerAction | null>(
 		(tui, theme, keybindings, done) => {
-			const guide = (key: string, action: string) =>
-				theme.fg("text", key) + theme.fg("muted", ` ${action}`);
-			const sep = theme.fg("muted", " \u00b7 ");
 			const expanded = new Set<string>();
 			const pager = new ModalPager();
 			let field: Input | undefined;
@@ -625,10 +624,8 @@ export async function showProviderPicker(
 					const mw = modalWidth(width);
 					const body = renderProviderRows(opts, theme, { cursor, expanded, field }, mw - 4);
 					nodes = body.nodes;
-					const frame = frameModal({
+					return renderModal(tui, theme, pager, {
 						width: mw,
-						maxHeight: terminalModalHeight(tui.terminal?.rows),
-						minHeight: MIN_MODAL_HEIGHT,
 						header: [
 							theme.fg("accent", theme.bold(opts.title)),
 							theme.fg("dim", opts.subtitle),
@@ -639,22 +636,18 @@ export async function showProviderPicker(
 						footer: [
 							"",
 							field
-								? guide("enter", "submit") + sep + guide("esc", "cancel")
-								: guide("↑↓", "move") +
-									sep +
-									guide("enter", "set default") +
-									sep +
-									guide("space", "expand") +
-									sep +
-									guide("esc", "close"),
+								? keyGuides(theme, [
+										["enter", "submit"],
+										["esc", "cancel"],
+									])
+								: keyGuides(theme, [
+										["↑↓", "move"],
+										["enter", "set default"],
+										["space", "expand"],
+										["esc", "close"],
+									]),
 						],
-						bodyOffset: pager.bodyOffset,
-						color: (value) => theme.fg("accent", value),
-						bg: (value) => theme.bg("customMessageBg", value),
-						fg: (value) => theme.fg("text", value),
 					});
-					pager.sync(frame);
-					return frame.lines;
 				},
 				invalidate() {},
 				handleInput(data: string) {

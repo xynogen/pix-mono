@@ -38,7 +38,7 @@ const CELL_MARKS = /\u2800+/g;
 const CELL_COLS = 24;
 
 /** `width` counts terminal columns; `percent` (1-100) is a share of the space, set instead. */
-export type ImageDirective = { alt: string; src: string; width?: number; percent?: number };
+type ImageDirective = { alt: string; src: string; width?: number; percent?: number };
 
 export function parseImage(
 	line: string,
@@ -307,7 +307,7 @@ const MAX_PAYLOADS = 128;
 const PLACEHOLDER = /\x1b_G[^;\x1b]*,pix=\d+;\x1b\\/g;
 
 /** A short stand-in for a Kitty sequence; the same sequence always gets the same one. */
-export function stashPayload(seq: string): string {
+function stashPayload(seq: string): string {
 	const controls = /^\x1b_G([^;\x1b]*);/.exec(seq)?.[1];
 	if (controls === undefined) return seq;
 	const key = `\x1b_G${controls},pix=${seq.length};\x1b\\`;
@@ -318,7 +318,7 @@ export function stashPayload(seq: string): string {
 }
 
 /** Lines with each placeholder swapped back for its sequence; an evicted one draws nothing. */
-export function restorePayloads(lines: readonly string[]): readonly string[] {
+function restorePayloads(lines: readonly string[]): readonly string[] {
 	if (!lines.some((line) => line.includes(",pix="))) return lines;
 	return lines.map((line) => line.replace(PLACEHOLDER, (key) => payloads.get(key) ?? ""));
 }

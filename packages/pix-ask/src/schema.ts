@@ -17,7 +17,7 @@ export const SEPARATOR = " │ ";
 
 // ── Schemas ────────────────────────────────────────────────────────────
 
-export const OptionSchema = Type.Object({
+const OptionSchema = Type.Object({
 	label: Type.String({
 		maxLength: MAX_LABEL_LENGTH,
 		description: `MAX ${MAX_LABEL_LENGTH} CHARACTERS. Display text for this option. Concise (1-5 words).`,
@@ -32,7 +32,7 @@ export const OptionSchema = Type.Object({
 	),
 });
 
-export const QuestionSchema = Type.Object({
+const QuestionSchema = Type.Object({
 	question: Type.String({
 		description: "Clear, specific question ending with ?",
 	}),
@@ -54,7 +54,7 @@ export const QuestionSchema = Type.Object({
 	),
 });
 
-export const QuestionsSchema = Type.Array(QuestionSchema, {
+const QuestionsSchema = Type.Array(QuestionSchema, {
 	minItems: 1,
 	maxItems: MAX_QUESTIONS,
 	description: "1-4 questions",

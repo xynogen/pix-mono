@@ -12,7 +12,7 @@ const W_FILENAME = 1.0;
 const W_RECENCY = 30;
 const W_DEPTH = -0.5; // penalty per path depth level
 
-export interface RankedFile {
+interface RankedFile {
 	/** Path relative to the search root, with a trailing "/" for directories. */
 	path: string;
 	/** basename (with trailing "/" for dirs) for compact display. */

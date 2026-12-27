@@ -19,7 +19,7 @@ const CHAT_TRUNCATE_LIMIT = 50_000; // only when no output_file is provided
 
 type TranscribeOutcome = "running" | "success" | "cancelled" | "error";
 
-export interface TranscribeResultDetails {
+interface TranscribeResultDetails {
 	_type: "transcribeResult";
 	outcome: TranscribeOutcome;
 	file: string;

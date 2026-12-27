@@ -29,7 +29,7 @@ const PREVIEW_LINES = 14;
 /** Cap the bytes we read for a preview — enough for PREVIEW_LINES of code. */
 const PREVIEW_MAX_BYTES = 8 * 1024;
 
-export interface FilePickerOptions {
+interface FilePickerOptions {
 	files: string[];
 	recency: RecencyMap;
 	theme: ThemeLike;

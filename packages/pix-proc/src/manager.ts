@@ -18,6 +18,7 @@
 
 import { join } from "node:path";
 import xterm from "@xterm/headless";
+import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import { type ChildProcess, runBinarySync, spawnShell } from "@xynogen/pix-runtime/exec";
 import {
 	closeSync,
@@ -41,7 +42,7 @@ import type { IPty } from "node-pty";
 import { type LogView, logSince, MAX_LOG_LINES, type ProcMeta, tailLines } from "./format.ts";
 
 export const PROC_DIR = join(cacheDir(), "proc");
-export const MAX_LOG_BYTES = 50 * 1024 * 1024; // 50 MiB
+const MAX_LOG_BYTES = 50 * 1024 * 1024; // 50 MiB
 
 /** Best-effort cleanup: a failed fd close / file unlink / signal is not fatal here. */
 function silent(fn: () => void): void {
@@ -128,7 +129,7 @@ interface PidFile {
 	owner?: number;
 }
 
-export interface Orphan {
+interface Orphan {
 	handle: string;
 	pgid: number;
 	command: string;
@@ -275,7 +276,7 @@ export class ProcManager {
 			// A throw here would be uncaught (stream listener). Stop recording
 			// (disk full, fd closed) and say why; the process keeps running.
 			meta.capped = true;
-			meta.logError = err instanceof Error ? err.message : String(err);
+			meta.logError = getErrorMessage(err);
 			this.closeFd(live);
 			return;
 		}

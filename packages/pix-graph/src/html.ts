@@ -7,7 +7,7 @@ const D3_URL = "https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js";
 const D3_SRI = "sha384-CjloA8y00+1SDAUkjs099PVfnY2KmDC2BZnws9kh8D/lX1s46w6EPhpXdqMfjK6i";
 
 /** Compact page payload: arrays by index, so a 4.5k-node graph stays under ~600 KB. */
-export interface GraphPageData {
+interface GraphPageData {
 	/** Relation names, indexed by `links[i][2]`. */
 	rels: string[];
 	/** `[label, community index, file:line]`. */

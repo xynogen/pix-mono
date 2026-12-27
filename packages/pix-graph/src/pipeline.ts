@@ -45,8 +45,8 @@ export interface BuildResult {
 }
 
 /** Ordered build phases, for progress reporting. */
-export const BUILD_PHASES = ["scan", "extract", "analyze", "cluster", "write"] as const;
-export type BuildPhase = (typeof BUILD_PHASES)[number];
+const BUILD_PHASES = ["scan", "extract", "analyze", "cluster", "write"] as const;
+type BuildPhase = (typeof BUILD_PHASES)[number];
 
 /** One progress tick emitted by {@link buildCodeGraphProgress}. */
 export interface BuildProgress {

@@ -83,7 +83,7 @@ export interface GenericFile {
 	lang: string;
 }
 
-export interface GenericExtraction {
+interface GenericExtraction {
 	nodes: GraphNode[];
 	links: GraphLink[];
 	/** Files parsed per language. */

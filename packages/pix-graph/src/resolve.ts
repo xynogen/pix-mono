@@ -11,7 +11,7 @@ interface PackageInfo {
 	main?: string;
 }
 
-export interface ImportResolver {
+interface ImportResolver {
 	/** Resolve `spec` imported from repo-relative `fromRel` to a scanned repo-relative file. */
 	resolve(fromRel: string, spec: string): string | undefined;
 	/** Name of the nearest named package that owns a repo-relative file. */
@@ -51,7 +51,7 @@ function pickTarget(value: unknown): string | undefined {
 }
 
 /** Map a package subpath (`.` or `./x`) through `exports`, including one-`*` patterns. */
-export function exportTarget(exports: unknown, subpath: string): string | undefined {
+function exportTarget(exports: unknown, subpath: string): string | undefined {
 	if (typeof exports === "string" || Array.isArray(exports)) {
 		return subpath === "." ? pickTarget(exports) : undefined;
 	}
@@ -85,7 +85,7 @@ interface AliasConfig {
 const NO_SCAN_HOST: ts.ParseConfigHost = { ...ts.sys, readDirectory: () => [] };
 
 /** TS `paths` matching: exact key first, else the `*` pattern with the longest prefix. */
-export function aliasTargets(paths: AliasConfig["paths"], spec: string): string[] | undefined {
+function aliasTargets(paths: AliasConfig["paths"], spec: string): string[] | undefined {
 	let best: string[] | undefined;
 	let bestLen = -1;
 	let star = "";

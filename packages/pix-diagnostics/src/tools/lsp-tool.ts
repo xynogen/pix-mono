@@ -6,7 +6,7 @@ import { diagnosticsTool } from "./diagnostics-tool.ts";
 import { markTool } from "./mark-tool.ts";
 import { navigationTool } from "./navigation-tool.ts";
 
-export interface LspToolDeps {
+interface LspToolDeps {
 	store: DiagnosticStore;
 	dispositions: DispositionStore;
 	manager: LspManager;

@@ -95,7 +95,7 @@ const INLINE = new RegExp(
 );
 
 /** Sparkline for 2..MAX_SPARK finite numbers; undefined leaves the directive as text. */
-export function sparkline(raw: string): string | undefined {
+function sparkline(raw: string): string | undefined {
 	const values = raw
 		.split(/[\s,]+/)
 		.filter(Boolean)
@@ -148,7 +148,7 @@ function inlineMatch(match: string, g: InlineGroups): string {
 	return spark ? `${FG_BLUE}${spark}\x1b[39m` : match;
 }
 
-export function colorInline(line: string): string {
+function colorInline(line: string): string {
 	return line.replace(INLINE, (match, ...rest) => inlineMatch(match, rest.at(-1) as InlineGroups));
 }
 
@@ -220,7 +220,7 @@ function parseBar(line: string): Bar | undefined {
 }
 
 /** Vertical bar chart: y axis from 0 to max, each value just above its bar, label row. */
-export function renderVerticalBars(bars: readonly Bar[], width: number): string[] | undefined {
+function renderVerticalBars(bars: readonly Bar[], width: number): string[] | undefined {
 	const max = Math.max(...bars.map((b) => b.value), 0);
 	const height = bars[0]?.height ?? 8;
 	const numbers = bars.map((b) => axisNumber(b.value));
@@ -268,7 +268,7 @@ export function renderVerticalBars(bars: readonly Bar[], width: number): string[
 }
 
 /** Horizontal bar chart: label column, bar scaled to the largest value, value text, x axis. */
-export function renderBars(bars: readonly Bar[], width: number): string[] {
+function renderBars(bars: readonly Bar[], width: number): string[] {
 	const max = Math.max(...bars.map((b) => b.value), 0);
 	const labels = bars.map((b) => truncateToWidth(b.label, MAX_BAR_LABEL, "…"));
 	const labelWidth = Math.max(...labels.map((l) => visibleWidth(l)));
@@ -311,7 +311,7 @@ function parsePart(line: string): Part | undefined {
  * Each part has its own glyph as well as its color, so color is never the only
  * signal. A part above zero keeps at least one cell.
  */
-export function renderStacked(parts: readonly Part[], width: number): string[] {
+function renderStacked(parts: readonly Part[], width: number): string[] {
 	const total = parts.reduce((sum, p) => sum + p.value, 0);
 	const colors = parts.map((p, i) => p.color ?? PART_COLORS[i % PART_COLORS.length] ?? FG_BLUE);
 	const glyphs = parts.map((_, i) => PART_GLYPHS[i % PART_GLYPHS.length] ?? "█");
@@ -412,7 +412,7 @@ function cardRow(cards: readonly Card[], width: number): string[] {
 }
 
 /** Runs of small cards side by side; a full card spans the width on its own. */
-export function renderCards(cards: readonly Card[], width: number): string[] {
+function renderCards(cards: readonly Card[], width: number): string[] {
 	const rows: string[] = [];
 	for (let i = 0; i < cards.length; ) {
 		let end = i + 1;
