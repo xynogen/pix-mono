@@ -14,7 +14,7 @@ import { onAbort } from "@xynogen/pix-runtime/abort";
 import { type CollapseState, tickCollapse } from "@xynogen/pix-runtime/collapse";
 import type { ExtensionAPI } from "@xynogen/pix-runtime/host";
 import { once } from "@xynogen/pix-runtime/once";
-import { hostSupports } from "@xynogen/pix-runtime/platform";
+import { hasTerminal, hostSupports } from "@xynogen/pix-runtime/platform";
 import { prepareAskArguments } from "./args.ts";
 import { buildResponseText } from "./helpers.ts";
 import { AskQuestionnaire } from "./questionnaire.ts";
@@ -91,7 +91,7 @@ function registerAskTool(pi: ExtensionAPI): void {
 				};
 			}
 
-			if (ctx.mode !== "tui" || !ctx.hasUI) {
+			if (!hasTerminal(ctx) || !ctx.hasUI) {
 				return {
 					content: [{ type: "text", text: "ask_user needs the Pi terminal. Ask in chat instead." }],
 					isError: true,

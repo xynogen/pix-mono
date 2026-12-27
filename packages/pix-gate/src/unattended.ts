@@ -14,6 +14,7 @@ import {
 	type UnattendedMode,
 } from "@xynogen/pix-runtime";
 import type { EventBus, ExtensionAPI } from "@xynogen/pix-runtime/host";
+import { isRpcClient } from "@xynogen/pix-runtime/platform";
 
 /** Minimum model score allowed to hold YOLO. Below this, red+root auto-approve is off-limits. */
 export const YOLO_MIN_SCORE = 75;
@@ -143,7 +144,7 @@ export default function registerUnattended(pi: ExtensionAPI): void {
 		const banner = unattendedBanner(pi.events);
 		if (!banner) return undefined;
 		// RPC hosts drop the status badge, so repeat the mode at each run.
-		if (ctx?.mode === "rpc")
+		if (isRpcClient(ctx))
 			ctx.ui.notify(`${getUnattendedMode(pi.events).toUpperCase()} mode is active.`, "warning");
 		const existing = (event as { systemPrompt?: string }).systemPrompt ?? "";
 		return { systemPrompt: `${banner}\n\n${existing}` };

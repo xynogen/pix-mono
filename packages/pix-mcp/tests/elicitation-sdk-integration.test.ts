@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
 import { fileURLToPath } from "node:url";
 import type { ExtensionContext, ExtensionUIContext } from "@earendil-works/pi-coding-agent";
+import { hasTerminal } from "@xynogen/pix-runtime/platform";
 import { createDirectToolExecutor } from "../src/direct-tools.ts";
-import { isTuiMode } from "../src/init.ts";
 import { executeCall } from "../src/proxy-modes.ts";
 import { McpServerManager } from "../src/server-manager.ts";
 import type { McpExtensionState } from "../src/state.ts";
@@ -29,7 +29,7 @@ async function createConnectedManager(mode: ExtensionContext["mode"], answers: s
 	const manager = new McpServerManager();
 	manager.setElicitationConfig({
 		ui,
-		allowUrl: isTuiMode({ hasUI: true, mode }),
+		allowUrl: hasTerminal({ mode }),
 	});
 	await manager.connect("real", definition);
 	managers.push(manager);

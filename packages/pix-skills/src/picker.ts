@@ -14,6 +14,7 @@ import { fuzzyFilter, matchesKey, mixColors } from "@xynogen/pix-pretty/tui";
 import type { ThemeLike } from "@xynogen/pix-pretty/types";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import type { ExtensionAPI } from "@xynogen/pix-runtime/host";
+import { hasTerminal } from "@xynogen/pix-runtime/platform";
 
 const MAX_VISIBLE = 10;
 const SEARCH_DELAY_MS = 300;
@@ -224,7 +225,7 @@ export function registerSkillPicker(
 	search: SearchSkills,
 ): void {
 	pi.on("session_start", (_event, ctx) => {
-		if (ctx.mode !== "tui") return;
+		if (!hasTerminal(ctx)) return;
 		const open = () =>
 			ctx.ui.custom<SkillItem | null>(
 				(tui, theme, _kb, done) => {

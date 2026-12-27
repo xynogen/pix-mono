@@ -14,10 +14,12 @@
  * Tags and Pi's `<paste>…</paste>` payloads are promoted to atomic paste markers (one backspace deletes the whole chip) and
  * expanded back verbatim for the model.
  */
+
 import { basename } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { CustomEditor } from "@earendil-works/pi-coding-agent";
 import { CURSOR_MARKER, type Editor, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
+import { hasTerminal } from "@xynogen/pix-runtime/platform";
 import { BOLD, FG_BLUE, FG_DIM, FG_GREEN, FG_YELLOW, RST } from "./ansi.ts";
 import { icon } from "./icon-catalog.ts";
 import { dirIcon, fileIcon } from "./icons.ts";
@@ -291,7 +293,7 @@ export function registerChips(pi: ExtensionAPI): void {
 	);
 
 	pi.on("session_start", (_event, ctx) => {
-		if (ctx.mode !== "tui") return;
+		if (!hasTerminal(ctx)) return;
 		const previous = ctx.ui.getEditorComponent();
 		ctx.ui.setEditorComponent((tui, theme, kb) => {
 			const editor = previous?.(tui, theme, kb) ?? new CustomEditor(tui, theme, kb);
@@ -302,6 +304,6 @@ export function registerChips(pi: ExtensionAPI): void {
 	});
 
 	pi.on("session_shutdown", (_event, ctx) => {
-		if (ctx.mode === "tui") ctx.ui.setEditorComponent(undefined);
+		if (hasTerminal(ctx)) ctx.ui.setEditorComponent(undefined);
 	});
 }

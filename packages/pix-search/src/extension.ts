@@ -12,6 +12,7 @@ import { topLevelDirs } from "@xynogen/pix-runtime/fs";
 import type { ExtensionAPI } from "@xynogen/pix-runtime/host";
 import { once } from "@xynogen/pix-runtime/once";
 import { isHomeOrFsRoot } from "@xynogen/pix-runtime/paths";
+import { hasTerminal } from "@xynogen/pix-runtime/platform";
 import { pathToken } from "./editor.ts";
 import { FilePicker } from "./picker.ts";
 import { withDirectories } from "./rank.ts";
@@ -24,7 +25,7 @@ export default function pixSearch(pi: ExtensionAPI): void {
 
 function register(pi: ExtensionAPI): void {
 	pi.on("session_start", async (_event, ctx) => {
-		if (ctx.mode !== "tui") return;
+		if (!hasTerminal(ctx)) return;
 		const cwd = ctx.cwd;
 
 		// Warm the git-recency cache in the background; picker reads whatever is

@@ -10,6 +10,7 @@
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { once } from "@xynogen/pix-runtime/once";
+import { hasTerminal } from "@xynogen/pix-runtime/platform";
 import { registerFffCommands } from "./commands/fff.ts";
 import { fffState } from "./fff.ts";
 import { clearHighlightCache } from "./highlight.ts";
@@ -20,7 +21,7 @@ export default function piPrettyExtension(pi: ExtensionAPI): void {
 	once(pi, "pix-pretty-widgets", () => {
 		let restore: (() => void) | undefined;
 		pi.on("session_start", (_event, ctx) => {
-			if (ctx.mode === "tui") restore = installOrderedWidgets(ctx.ui);
+			if (hasTerminal(ctx)) restore = installOrderedWidgets(ctx.ui);
 		});
 		pi.on("session_shutdown", () => {
 			restore?.();

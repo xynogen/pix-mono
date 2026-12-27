@@ -3,6 +3,7 @@ import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import { existsSync } from "@xynogen/pix-runtime/fs";
 import type { ExtensionAPI, ExtensionContext } from "@xynogen/pix-runtime/host";
 import { ioTimeoutMs } from "@xynogen/pix-runtime/io";
+import { hasTerminal } from "@xynogen/pix-runtime/platform";
 import { throwIfAborted } from "./abort.ts";
 import { loadMcpConfig } from "./config.ts";
 import { serverConnector } from "./connect.ts";
@@ -29,10 +30,6 @@ import { UiResourceHandler } from "./ui-resource-handler.ts";
 import { openUrl, parallelLimit } from "./utils.ts";
 
 const FAILURE_BACKOFF_MS = 60 * 1000;
-
-export function isTuiMode(ctx: Pick<ExtensionContext, "hasUI" | "mode">): boolean {
-	return ctx.hasUI && ctx.mode === "tui";
-}
 
 export async function initializeMcp(
 	pi: ExtensionAPI,
@@ -62,7 +59,7 @@ export async function initializeMcp(
 	if (elicitationEnabled) {
 		manager.setElicitationConfig({
 			ui: ctx.ui,
-			allowUrl: isTuiMode(ctx),
+			allowUrl: hasTerminal(ctx),
 		});
 	}
 	const lifecycle = new McpLifecycleManager(manager);

@@ -13,7 +13,7 @@ import { renderCall } from "@xynogen/pix-pretty/render-row";
 import { collapseDelayMs } from "@xynogen/pix-runtime/collapse";
 import type { ExtensionAPI, ExtensionContext } from "@xynogen/pix-runtime/host";
 import { once } from "@xynogen/pix-runtime/once";
-import { hostSupports } from "@xynogen/pix-runtime/platform";
+import { hasTerminal, hostSupports } from "@xynogen/pix-runtime/platform";
 import {
 	runTodoAction,
 	TODO_TOOL_SPEC,
@@ -175,7 +175,7 @@ function registerReminders(pi: ExtensionAPI, state: TodoState): void {
 	});
 
 	pi.on("agent_settled", (event, ctx) => {
-		if (!state.remind || ctx.mode !== "tui" || event.aborted || state.runFailed) return;
+		if (!state.remind || !hasTerminal(ctx) || event.aborted || state.runFailed) return;
 		if (!ctx.isIdle() || ctx.hasPendingMessages()) return;
 		if (state.todos.some((todo) => todo.status === "blocked")) return;
 		const next =

@@ -18,7 +18,7 @@ import { registerChips } from "@xynogen/pix-pretty/chips";
 import { deleteAllKittyImages, getCapabilities } from "@xynogen/pix-pretty/tui";
 import type { ExtensionAPI } from "@xynogen/pix-runtime/host";
 import { once } from "@xynogen/pix-runtime/once";
-import { hostSupports } from "@xynogen/pix-runtime/platform";
+import { hasTerminal, hostSupports } from "@xynogen/pix-runtime/platform";
 
 import codeBlocksExtension from "./code-blocks.ts";
 import { initCodeFrames } from "./code-frame.ts";
@@ -42,17 +42,17 @@ export default async function pixDisplayExtension(pi: ExtensionAPI): Promise<voi
 		workingExtension(pi);
 		followFoldInput();
 		pi.on("session_shutdown", (event, ctx) => {
-			if (event.reason === "quit" && ctx.mode === "tui" && getCapabilities().images === "kitty") {
+			if (event.reason === "quit" && hasTerminal(ctx) && getCapabilities().images === "kitty") {
 				process.stdout.write(deleteAllKittyImages());
 			}
 		});
 		pi.on("session_start", (_event, ctx) => {
-			if (ctx.mode !== "tui") return;
+			if (!hasTerminal(ctx)) return;
 			initFolds(ctx.ui);
 			initCodeFrames(ctx.ui);
 		});
 		pi.on("agent_end", (event, ctx) => {
-			if (ctx.mode !== "tui") return;
+			if (!hasTerminal(ctx)) return;
 			const fail = (what: string) => (err: unknown) =>
 				ctx.ui.notify(`${what} install failed: ${String(err)}`, "error");
 			// Not awaited: an install prompt must not hold up the next turn. One prompt at a

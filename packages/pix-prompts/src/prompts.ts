@@ -19,7 +19,7 @@ import { join } from "node:path";
 import { existsSync, readFileSync } from "@xynogen/pix-runtime/fs";
 import type { ExtensionAPI } from "@xynogen/pix-runtime/host";
 import { moduleFile } from "@xynogen/pix-runtime/paths";
-import { isRpcHost } from "@xynogen/pix-runtime/platform";
+import { hasTerminal, isRpcHost } from "@xynogen/pix-runtime/platform";
 import { truncateStringToBytes } from "@xynogen/pix-runtime/utf8";
 
 /**
@@ -135,7 +135,7 @@ export default function registerPrompts(pi: ExtensionAPI): void {
 			if (prompt.includes(`path="${path}"`)) continue; // host already injected it
 			const raw = safeRead(path, maxBytes);
 			if (!raw) continue;
-			let content = path === ownSopMdPath && ctx.mode !== "tui" ? sopWithoutDirectives(raw) : raw;
+			let content = path === ownSopMdPath && !hasTerminal(ctx) ? sopWithoutDirectives(raw) : raw;
 			// Skills still name these tools; an RPC client does not have them.
 			if (path === ownSopMdPath && isRpcHost()) content += `\n${RPC_NOTE}`;
 			prompt = prompt ? `${prompt}\n\n${wrap(tag, content)}` : wrap(tag, content);

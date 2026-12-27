@@ -26,6 +26,7 @@ import {
 	isToolCallEventType,
 } from "@xynogen/pix-runtime/host";
 import { projectRel } from "@xynogen/pix-runtime/paths";
+import { hasTerminal } from "@xynogen/pix-runtime/platform";
 import { validateOutputPath } from "@xynogen/pix-runtime/safe-path";
 import { PlanModal, type PlanModalResult } from "./plan-modal.ts";
 
@@ -235,7 +236,7 @@ export default function registerPlanMode(pi: ExtensionAPI): void {
 	});
 
 	pi.on("session_start", (_event, ctx) => {
-		if (ctx.mode !== "tui") return;
+		if (!hasTerminal(ctx)) return;
 		const previous = ctx.ui.getEditorComponent();
 		ctx.ui.setEditorComponent((tui, theme, kb) => {
 			const editor = previous?.(tui, theme, kb) ?? new CustomEditor(tui, theme, kb);

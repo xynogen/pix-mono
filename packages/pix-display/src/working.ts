@@ -1,5 +1,6 @@
 import { formatDuration } from "@xynogen/pix-pretty/widget-format";
 import type { ExtensionAPI, ExtensionContext } from "@xynogen/pix-runtime/host";
+import { hasTerminal } from "@xynogen/pix-runtime/platform";
 
 export default function workingExtension(pi: ExtensionAPI): void {
 	let timer: ReturnType<typeof setInterval> | undefined;
@@ -12,7 +13,7 @@ export default function workingExtension(pi: ExtensionAPI): void {
 	};
 
 	pi.on("agent_start", (_event, ctx) => {
-		if (ctx.mode !== "tui") return;
+		if (!hasTerminal(ctx)) return;
 		stop(_event, ctx);
 		const startedAt = performance.now();
 		const tick = () => {

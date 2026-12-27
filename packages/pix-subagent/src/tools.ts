@@ -27,6 +27,7 @@ import { describeActivity, formatContext } from "@xynogen/pix-pretty/widget-form
 import { type CollapseState, tickCollapse } from "@xynogen/pix-runtime/collapse";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import { defineTool, type ToolDefinition } from "@xynogen/pix-runtime/host";
+import { isRpcClient } from "@xynogen/pix-runtime/platform";
 import { Type } from "typebox";
 import { type AgentManager, DEFAULT_MAX_RETAINED } from "./agent-manager.ts";
 import { normalizeMaxTurns, SUBAGENT_TOOL_NAMES } from "./agent-runner.ts";
@@ -217,7 +218,7 @@ function resolveInvocation(params: AgentParams, ctx: AgentLaunch["ctx"]) {
 		maxTurns: effectiveMaxTurns,
 		isolated,
 		inheritContext,
-		remind: isBackground && params.remind === true && ctx.mode !== "rpc",
+		remind: isBackground && params.remind === true && !isRpcClient(ctx),
 	};
 
 	const detailBase: DetailBase = {

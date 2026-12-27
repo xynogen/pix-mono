@@ -25,7 +25,7 @@ import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import { type FSWatcher, watch } from "@xynogen/pix-runtime/fs";
 import type { ExtensionAPI, ExtensionContext } from "@xynogen/pix-runtime/host";
 import { once } from "@xynogen/pix-runtime/once";
-import { hostSupports } from "@xynogen/pix-runtime/platform";
+import { hostSupports, isRpcClient } from "@xynogen/pix-runtime/platform";
 import { Type } from "typebox";
 import { fail, type ProcParams, runAction } from "./actions.ts";
 import { MAX_LOG_LINES, type ProcMeta, procLabel } from "./format.ts";
@@ -168,7 +168,7 @@ function register(pi: ExtensionAPI): void {
 		watchProcDir();
 		if (mgr.foreign().length > 0) poller.start();
 		const asked = askOrphans(ctx);
-		if (ctx.mode !== "rpc") return asked;
+		if (!isRpcClient(ctx)) return asked;
 		// RPC answers no command until session_start returns, and ACP clients show no dialog
 		// before that: waiting here would deadlock the session.
 		void asked.catch((error) =>

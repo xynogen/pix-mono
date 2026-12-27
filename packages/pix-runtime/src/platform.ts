@@ -100,3 +100,13 @@ export function hostSupports(
 	if (needs.os && !needs.os.includes(os)) return false;
 	return !(needs.terminal && isRpcHost(argv));
 }
+
+/** Inside a handler: Pi's own terminal UI is on screen. False in RPC, JSON and print modes. */
+export function hasTerminal(ctx: { mode?: string }): boolean {
+	return ctx.mode === "tui";
+}
+
+/** Inside a handler: an RPC client answers dialogs and draws the transcript itself. */
+export function isRpcClient(ctx: { mode?: string } | undefined): boolean {
+	return ctx?.mode === "rpc";
+}

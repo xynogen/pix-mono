@@ -12,6 +12,7 @@
  */
 
 import type { ExtensionAPI, ExtensionContext } from "@xynogen/pix-runtime/host";
+import { hasTerminal } from "@xynogen/pix-runtime/platform";
 import { AgentManager } from "./agent-manager.ts";
 import { registerAgents } from "./agent-types.ts";
 import { registerAgentCommand } from "./command.ts";
@@ -164,7 +165,8 @@ export default function registerPixSubagent(pi: ExtensionAPI): void {
 						deliverAs: "steer",
 						triggerTurn:
 							record.invocation?.remind === true &&
-							parentContext?.mode === "tui" &&
+							parentContext !== undefined &&
+							hasTerminal(parentContext) &&
 							parentContext.isIdle() &&
 							!parentContext.hasPendingMessages() &&
 							!parentInterrupted &&
