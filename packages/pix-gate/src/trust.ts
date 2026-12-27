@@ -38,7 +38,7 @@ function readDefaultProjectTrust(dir: string): string {
 	}
 }
 
-export function defaultTrustDeps(dir: string = agentDir()): TrustDeps {
+function defaultTrustDeps(dir: string = agentDir()): TrustDeps {
 	return {
 		savedDecision: (cwd) => new ProjectTrustStore(dir).get(cwd),
 		defaultProjectTrust: () => readDefaultProjectTrust(dir),

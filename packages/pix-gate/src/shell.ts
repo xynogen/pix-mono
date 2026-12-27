@@ -140,7 +140,7 @@ function fedSources(root: SgNode): string[] {
 	return fed;
 }
 
-export interface BashUnits {
+interface BashUnits {
 	/** Command, pipeline and redirect text for the gate rules. */
 	units: string[];
 	/** Words of each simple command; a quoted argument stays one word. */
