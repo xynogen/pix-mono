@@ -76,7 +76,7 @@ describe("AbortSignal propagation", () => {
 
 		const result = await inFlight;
 		expect(firstText(result)).toContain("Failed to call tool: user cancelled");
-		expect(result.details.error).toBe("call_failed");
+		expect(result.details.error).toBe("aborted");
 		// SDK v2 callTool(params, requestOptions) — no result-schema arg.
 		expect(callTool).toHaveBeenCalledWith(
 			{ name: "slow", arguments: {}, _meta: undefined },
@@ -96,7 +96,7 @@ describe("AbortSignal propagation", () => {
 
 		const result = await inFlight;
 		expect(firstText(result)).toContain("Failed to call tool: user cancelled");
-		expect(result.details.error).toBe("call_failed");
+		expect(result.details.error).toBe("aborted");
 		// SDK v2 callTool(params, requestOptions) — no result-schema arg.
 		expect(callTool).toHaveBeenCalledWith(
 			{ name: "slow", arguments: {}, _meta: undefined },
@@ -140,6 +140,7 @@ describe("AbortSignal propagation", () => {
 			config: { mcpServers: { demo: { command: "node", args: ["server.js"] } } },
 			manager: {
 				getConnection: mock(() => undefined),
+				getAllConnections: mock(() => new Map()),
 				connect: mock(async (_name: string, _definition: any, signal?: AbortSignal) => {
 					signal?.throwIfAborted();
 					return { status: "connected", tools: [], resources: [] };
@@ -147,7 +148,7 @@ describe("AbortSignal propagation", () => {
 			},
 			toolMetadata: new Map(),
 			failureTracker: new Map(),
-			ui: { setStatus: mock(() => {}) },
+			ui: { setStatus: mock(() => {}), theme: { fg: (_: string, text: string) => text } },
 		} as any;
 
 		controller.abort(new Error("user cancelled"));

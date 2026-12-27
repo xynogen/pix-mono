@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, mock } from "bun:test";
 const mocks = {
 	authenticate: mock(),
 	supportsOAuth: mock(),
-	lazyConnect: mock(),
 	updateServerMetadata: mock(),
 	updateMetadataCache: mock(),
 	getFailureAgeSeconds: mock(),
@@ -25,7 +24,6 @@ mock.module("../src/mcp-auth-flow.ts", () => ({
 }));
 
 mock.module("../src/init.ts", () => ({
-	lazyConnect: mocks.lazyConnect,
 	updateServerMetadata: mocks.updateServerMetadata,
 	updateMetadataCache: mocks.updateMetadataCache,
 	getFailureAgeSeconds: mocks.getFailureAgeSeconds,
@@ -83,8 +81,18 @@ describe("proxy auto auth", () => {
 	beforeEach(() => {
 		mocks.authenticate.mockReset().mockResolvedValue("authenticated");
 		mocks.supportsOAuth.mockReset().mockReturnValue(true);
-		mocks.lazyConnect.mockReset().mockResolvedValue(false);
-		mocks.updateServerMetadata.mockReset();
+		mocks.updateServerMetadata.mockReset().mockImplementation((state: any, name: string) => {
+			const tools = state.manager.getConnection(name)?.tools;
+			if (!tools?.length) return;
+			state.toolMetadata.set(
+				name,
+				tools.map((tool: any) => ({
+					...tool,
+					name: `${name}_${tool.name}`,
+					originalName: tool.name,
+				})),
+			);
+		});
 		mocks.updateMetadataCache.mockReset();
 		mocks.getFailureAgeSeconds.mockReset().mockReturnValue(null);
 		mocks.updateStatusBar.mockReset();
@@ -468,7 +476,7 @@ describe("proxy auto auth", () => {
 			{ name: "search", arguments: {}, _meta: undefined },
 			requestOptions,
 		);
-		expect(result.details).toMatchObject({ error: "call_failed", message: "request aborted" });
+		expect(result.details).toMatchObject({ error: "aborted", message: "request aborted" });
 		expect(result.content[0]?.type === "text" ? result.content[0].text : "").toContain(
 			"request aborted",
 		);
@@ -498,25 +506,6 @@ describe("proxy auto auth", () => {
 			await pause();
 			return { resources: [] };
 		});
-		mocks.lazyConnect.mockImplementation(async (state: any, serverName: string) => {
-			const connection = await state.manager.connect(
-				serverName,
-				state.config.mcpServers[serverName],
-			);
-			if (connection.status !== "connected") {
-				return false;
-			}
-			state.toolMetadata.set(serverName, [
-				{
-					name: "demo_search",
-					originalName: "search",
-					description: "Search",
-					inputSchema: { type: "object", properties: {} },
-				},
-			]);
-			return true;
-		});
-
 		const manager = new McpServerManager();
 		manager.setDefaultRequestTimeoutMs(1000);
 		const state = {

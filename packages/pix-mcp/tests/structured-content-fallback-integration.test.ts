@@ -3,12 +3,10 @@ import { beforeEach, describe, expect, it, mock } from "bun:test";
 // End-to-end coverage for the structuredContent fallback.
 
 const mocks = {
-	lazyConnect: mock(() => Promise.resolve(true) as any),
 	getFailureAgeSeconds: mock((() => null) as any),
 };
 
 mock.module("../src/init.ts", () => ({
-	lazyConnect: mocks.lazyConnect,
 	getFailureAgeSeconds: mocks.getFailureAgeSeconds,
 	updateServerMetadata: mock(() => {}),
 	updateMetadataCache: mock(() => {}),
@@ -43,7 +41,6 @@ function makeState(callToolResult: unknown, toolName = "tool") {
 
 describe("structuredContent fallback — direct tool executor", () => {
 	beforeEach(() => {
-		mocks.lazyConnect.mockReset().mockResolvedValue(true);
 		mocks.getFailureAgeSeconds.mockReset().mockReturnValue(null);
 	});
 
@@ -87,7 +84,6 @@ describe("structuredContent fallback — direct tool executor", () => {
 
 describe("structuredContent fallback — proxy executeCall", () => {
 	beforeEach(() => {
-		mocks.lazyConnect.mockReset().mockResolvedValue(true);
 		mocks.getFailureAgeSeconds.mockReset().mockReturnValue(null);
 	});
 

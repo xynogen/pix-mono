@@ -5,18 +5,13 @@ import type { AgentToolResult, ToolInfo } from "@xynogen/pix-runtime/host";
 import { requireFrom } from "@xynogen/pix-runtime/paths";
 import { currentPlatform } from "@xynogen/pix-runtime/platform";
 import { throwIfAborted } from "./abort.ts";
-import { attemptAutoAuth, getAuthRequiredMessage } from "./auto-auth.ts";
+import { getAuthRequiredMessage } from "./auto-auth.ts";
 import { callMcpTool } from "./call-tool.ts";
-import {
-	getFailureAgeSeconds,
-	lazyConnect,
-	updateMetadataCache,
-	updateServerMetadata,
-	updateStatusBar,
-} from "./init.ts";
+import { type ConnectFailure, type Connection, serverConnector } from "./connect.ts";
+import { getFailureAgeSeconds, updateStatusBar } from "./init.ts";
 import { completeAuthFromInput, startAuth, supportsOAuth } from "./mcp-auth-flow.ts";
 import type { McpExtensionState } from "./state.ts";
-import { buildToolMetadata, findToolByName, formatSchema, getToolNames } from "./tool-metadata.ts";
+import { findToolByName, formatSchema, getToolNames } from "./tool-metadata.ts";
 import type { ToolMetadata } from "./types.ts";
 import { getServerPrefix, parseUiPromptHandoff } from "./types.ts";
 import { truncateAtWord } from "./utils.ts";
@@ -46,6 +41,20 @@ const REGEX_SAFETY_CHECK_PARAMS = {
 	incubationTimeout: 50,
 	timeout: 250,
 } as const;
+
+function textResult(text: string, details: Record<string, unknown>): ProxyToolResult {
+	return { content: [{ type: "text" as const, text }], details };
+}
+
+function serverNotFoundResult(
+	serverName: string,
+	details: Record<string, unknown>,
+): ProxyToolResult {
+	return textResult(
+		`Server "${serverName}" not found. Use mcp({}) to see available servers.`,
+		details,
+	);
+}
 
 function getRedirectPort(authorizationUrl: string): number | undefined {
 	try {
@@ -232,15 +241,11 @@ export async function executeAuthStart(
 ): Promise<ProxyToolResult> {
 	const definition = state.config.mcpServers[serverName];
 	if (!definition) {
-		return {
-			content: [
-				{
-					type: "text" as const,
-					text: `Server "${serverName}" not found. Use mcp({}) to see available servers.`,
-				},
-			],
-			details: { mode: "auth-start", error: "not_found", server: serverName },
-		};
+		return serverNotFoundResult(serverName, {
+			mode: "auth-start",
+			error: "not_found",
+			server: serverName,
+		});
 	}
 
 	if (!definition.url || !supportsOAuth(definition)) {
@@ -305,15 +310,11 @@ export async function executeAuthComplete(
 	input: string,
 ): Promise<ProxyToolResult> {
 	if (!state.config.mcpServers[serverName]) {
-		return {
-			content: [
-				{
-					type: "text" as const,
-					text: `Server "${serverName}" not found. Use mcp({}) to see available servers.`,
-				},
-			],
-			details: { mode: "auth-complete", error: "not_found", server: serverName },
-		};
+		return serverNotFoundResult(serverName, {
+			mode: "auth-complete",
+			error: "not_found",
+			server: serverName,
+		});
 	}
 
 	try {
@@ -553,15 +554,13 @@ export function executeList(
 	limit?: number,
 ): ProxyToolResult {
 	if (!state.config.mcpServers[server]) {
-		return {
-			content: [
-				{
-					type: "text" as const,
-					text: `Server "${server}" not found. Use mcp({}) to see available servers.`,
-				},
-			],
-			details: { mode: "list", server, tools: [], count: 0, error: "not_found" },
-		};
+		return serverNotFoundResult(server, {
+			mode: "list",
+			server,
+			tools: [],
+			count: 0,
+			error: "not_found",
+		});
 	}
 
 	const metadata = state.toolMetadata.get(server);
@@ -651,15 +650,11 @@ export async function executeConnect(
 	throwIfAborted(signal);
 	const configured = state.config.mcpServers[serverName];
 	if (!configured) {
-		return {
-			content: [
-				{
-					type: "text" as const,
-					text: `Server "${serverName}" not found. Use mcp({}) to see available servers.`,
-				},
-			],
-			details: { mode: "connect", error: "not_found", server: serverName },
-		};
+		return serverNotFoundResult(serverName, {
+			mode: "connect",
+			error: "not_found",
+			server: serverName,
+		});
 	}
 
 	// ponytail: env passed at connect is ephemeral (merged over config.env for this
@@ -668,69 +663,9 @@ export async function executeConnect(
 		? { ...configured, env: { ...configured.env, ...envOverride } }
 		: configured;
 
-	try {
-		if (state.ui) {
-			state.ui.setStatus("mcp", `MCP: connecting to ${serverName}...`);
-		}
-		// Explicit connect is recovery: replace stale transport/server state instead of reusing it.
-		await state.manager.close(serverName);
-		let connection = await state.manager.connect(serverName, definition, signal);
-		if (connection.status === "needs-auth") {
-			const autoAuth = await attemptAutoAuth(state, serverName, "Server");
-			if (autoAuth.status === "failed") {
-				return {
-					content: [{ type: "text" as const, text: autoAuth.message }],
-					details: {
-						mode: "connect",
-						error: "auth_required",
-						server: serverName,
-						message: autoAuth.message,
-					},
-				};
-			}
-			if (autoAuth.status === "success") {
-				await state.manager.close(serverName);
-				connection = await state.manager.connect(serverName, definition, signal);
-			}
-			if (connection.status === "needs-auth") {
-				const message = getAuthRequiredMessage(state, serverName, "Server");
-				return {
-					content: [{ type: "text" as const, text: message }],
-					details: { mode: "connect", error: "auth_required", server: serverName, message },
-				};
-			}
-		}
-		const prefix = state.config.settings?.toolPrefix ?? "server";
-		const { metadata } = buildToolMetadata(
-			connection.tools,
-			connection.resources,
-			definition,
-			serverName,
-			prefix,
-		);
-		state.toolMetadata.set(serverName, metadata);
-		updateMetadataCache(state, serverName);
-		state.failureTracker.delete(serverName);
-		updateStatusBar(state);
-		return executeList(state, serverName);
-	} catch (error) {
-		if (!signal?.aborted) {
-			state.failureTracker.set(serverName, Date.now());
-		}
-		updateStatusBar(state);
-		const message = getErrorMessage(error);
-		return {
-			content: [
-				{ type: "text" as const, text: `Failed to connect to "${serverName}": ${message}` },
-			],
-			details: {
-				mode: "connect",
-				error: signal?.aborted ? "aborted" : "connect_failed",
-				server: serverName,
-				message,
-			},
-		};
-	}
+	const connected = await serverConnector(state, signal, "Server")(serverName, definition);
+	if (!connected.ok) return connectFailureResult(state, "connect", serverName, connected);
+	return executeList(state, serverName);
 }
 
 // ── executeCall decomposition ───────────────────────────────────────────────
@@ -741,21 +676,41 @@ export async function executeConnect(
 //   2. ensureCallConnection — make sure the server connection is usable
 //   3. performToolCall      — run the tool/resource call and guard the output
 
-type Connection = NonNullable<ReturnType<McpExtensionState["manager"]["getConnection"]>>;
+type Connect = ReturnType<typeof serverConnector>;
 
-function authRequiredResult(state: McpExtensionState, serverName: string): ProxyToolResult {
-	const message = getAuthRequiredMessage(state, serverName, "Server");
-	return {
-		content: [{ type: "text" as const, text: message }],
-		details: { mode: "call", error: "auth_required", server: serverName, message },
-	};
-}
-
-function autoAuthFailedResult(serverName: string, message: string): ProxyToolResult {
-	return {
-		content: [{ type: "text" as const, text: message }],
-		details: { mode: "call", error: "auth_required", server: serverName, message },
-	};
+/** A connect failure in the words of the `mcp` proxy. */
+function connectFailureResult(
+	state: McpExtensionState,
+	mode: "connect" | "call",
+	serverName: string,
+	failure: ConnectFailure,
+): ProxyToolResult {
+	switch (failure.reason) {
+		case "auth_required":
+		case "auth_failed": {
+			const message =
+				failure.reason === "auth_failed"
+					? failure.message
+					: getAuthRequiredMessage(state, serverName, "Server");
+			return textResult(message, { mode, error: "auth_required", server: serverName, message });
+		}
+		case "backoff":
+			return serverBackoffResult(serverName, failure.failedAgo);
+		case "not_configured":
+			return textResult(`Server "${serverName}" not connected`, {
+				mode,
+				error: "server_not_connected",
+				server: serverName,
+			});
+		default:
+			return textResult(`Failed to connect to "${serverName}": ${failure.message}`, {
+				mode,
+				error: failure.reason,
+				// A failed call connect has never carried `server`.
+				...(mode === "connect" ? { server: serverName } : {}),
+				message: failure.message,
+			});
+	}
 }
 
 function serverBackoffResult(serverName: string, failedAgo: number): ProxyToolResult {
@@ -801,36 +756,6 @@ function toolNotFoundAfterReconnectResult(
 	};
 }
 
-type AutoAuthAttempt =
-	| { kind: "authed" }
-	| { kind: "skipped" }
-	| { kind: "failed"; result: ProxyToolResult };
-
-/**
- * Attempt auto-auth at most once per executeCall. On success the stale
- * connection is closed and the failure tracker cleared; the caller is
- * responsible for reconnecting. "skipped" means an attempt was already made
- * (or auto-auth did not apply), so the caller should re-check state.
- */
-async function tryAutoAuth(
-	state: McpExtensionState,
-	serverName: string,
-	attempted: { value: boolean },
-): Promise<AutoAuthAttempt> {
-	if (attempted.value) return { kind: "skipped" };
-	attempted.value = true;
-	const autoAuth = await attemptAutoAuth(state, serverName, "Server");
-	if (autoAuth.status === "failed") {
-		return { kind: "failed", result: autoAuthFailedResult(serverName, autoAuth.message) };
-	}
-	if (autoAuth.status === "success") {
-		await state.manager.close(serverName);
-		state.failureTracker.delete(serverName);
-		return { kind: "authed" };
-	}
-	return { kind: "skipped" };
-}
-
 type TargetResolution =
 	| { serverName: string; toolMeta: ToolMetadata }
 	| { result: ProxyToolResult };
@@ -838,30 +763,22 @@ type TargetResolution =
 /** Lazy-connect an explicitly named server and locate the tool (site A). */
 async function lazyConnectForTool(
 	state: McpExtensionState,
+	connect: Connect,
 	serverName: string,
 	toolName: string,
-	attempted: { value: boolean },
 	signal?: AbortSignal,
 ): Promise<{ toolMeta: ToolMetadata | undefined } | { result: ProxyToolResult }> {
-	const connected = await lazyConnect(state, serverName, signal);
-	if (connected) {
-		return { toolMeta: findToolByName(state.toolMetadata.get(serverName), toolName) };
+	const connected = await connect(serverName);
+	if (connected.ok) {
+		const toolMeta = findToolByName(state.toolMetadata.get(serverName), toolName);
+		if (!toolMeta && connected.authed) {
+			return { result: toolNotFoundAfterReconnectResult(state, serverName, toolName, false) };
+		}
+		return { toolMeta };
 	}
-
-	let toolMeta: ToolMetadata | undefined;
-	if (state.manager.getConnection(serverName)?.status === "needs-auth") {
-		const attempt = await tryAutoAuth(state, serverName, attempted);
-		if (attempt.kind === "failed") return { result: attempt.result };
-		if (attempt.kind === "authed" && (await lazyConnect(state, serverName, signal))) {
-			toolMeta = findToolByName(state.toolMetadata.get(serverName), toolName);
-			if (!toolMeta) {
-				return { result: toolNotFoundAfterReconnectResult(state, serverName, toolName, false) };
-			}
-			return { toolMeta };
-		}
-		if (state.manager.getConnection(serverName)?.status === "needs-auth") {
-			return { result: authRequiredResult(state, serverName) };
-		}
+	if (connected.reason === "aborted") throwIfAborted(signal);
+	if (connected.reason === "auth_failed" || connected.reason === "auth_required") {
+		return { result: connectFailureResult(state, "call", serverName, connected) };
 	}
 
 	const failedAgo = getFailureAgeSeconds(state, serverName);
@@ -876,9 +793,9 @@ type PrefixResolution =
 /** Match `prefix_tool` names against configured servers (site B). */
 async function resolveByToolPrefix(
 	state: McpExtensionState,
+	connect: Connect,
 	toolName: string,
 	prefixMode: "server" | "none" | "short",
-	attempted: { value: boolean },
 	signal?: AbortSignal,
 ): Promise<PrefixResolution> {
 	const candidates = Object.keys(state.config.mcpServers)
@@ -892,16 +809,15 @@ async function resolveByToolPrefix(
 		const failedAgo = getFailureAgeSeconds(state, configuredServer);
 		if (failedAgo !== null && existingConnection?.status !== "needs-auth") continue;
 
-		let connected = await lazyConnect(state, configuredServer, signal);
-		if (!connected && state.manager.getConnection(configuredServer)?.status === "needs-auth") {
-			const attempt = await tryAutoAuth(state, configuredServer, attempted);
-			if (attempt.kind === "failed") return { result: attempt.result };
-			if (attempt.kind === "authed") {
-				connected = await lazyConnect(state, configuredServer, signal);
+		const connected = await connect(configuredServer);
+		if (!connected.ok) {
+			// Only a failed auto-auth ends the search; any other failure tries the next prefix.
+			if (connected.reason === "auth_failed") {
+				return { result: connectFailureResult(state, "call", configuredServer, connected) };
 			}
+			if (connected.reason === "aborted") throwIfAborted(signal);
+			continue;
 		}
-
-		if (!connected) continue;
 		if (!matchedServer) matchedServer = configuredServer;
 		const toolMeta = findToolByName(state.toolMetadata.get(configuredServer), toolName);
 		if (toolMeta) {
@@ -951,10 +867,10 @@ function toolNotFoundResult(
 /** Phase 1: resolve the request to a concrete server + tool metadata. */
 async function resolveCallTarget(
 	state: McpExtensionState,
+	connect: Connect,
 	toolName: string,
 	serverOverride: string | undefined,
 	getPiTools: (() => ToolInfo[]) | undefined,
-	attempted: { value: boolean },
 	signal?: AbortSignal,
 ): Promise<TargetResolution> {
 	let serverName: string | undefined = serverOverride;
@@ -963,15 +879,11 @@ async function resolveCallTarget(
 
 	if (serverName && !state.config.mcpServers[serverName]) {
 		return {
-			result: {
-				content: [
-					{
-						type: "text" as const,
-						text: `Server "${serverName}" not found. Use mcp({}) to see available servers.`,
-					},
-				],
-				details: { mode: "call", error: "server_not_found", server: serverName },
-			},
+			result: serverNotFoundResult(serverName, {
+				mode: "call",
+				error: "server_not_found",
+				server: serverName,
+			}),
 		};
 	}
 
@@ -989,14 +901,14 @@ async function resolveCallTarget(
 	}
 
 	if (serverName && !toolMeta) {
-		const lazy = await lazyConnectForTool(state, serverName, toolName, attempted, signal);
+		const lazy = await lazyConnectForTool(state, connect, serverName, toolName, signal);
 		if ("result" in lazy) return lazy;
 		toolMeta = lazy.toolMeta;
 	}
 
 	let prefixMatchedServer: string | undefined;
 	if (!serverName && !toolMeta && prefixMode !== "none") {
-		const prefix = await resolveByToolPrefix(state, toolName, prefixMode, attempted, signal);
+		const prefix = await resolveByToolPrefix(state, connect, toolName, prefixMode, signal);
 		if ("result" in prefix) return prefix;
 		serverName = prefix.serverName;
 		toolMeta = prefix.toolMeta;
@@ -1023,75 +935,25 @@ type ConnectionResolution =
 /** Phase 2: ensure a connected, authenticated connection for the server. */
 async function ensureCallConnection(
 	state: McpExtensionState,
+	connect: Connect,
 	serverName: string,
 	toolName: string,
 	toolMeta: ToolMetadata,
-	attempted: { value: boolean },
-	signal?: AbortSignal,
 ): Promise<ConnectionResolution> {
-	let connection = state.manager.getConnection(serverName);
-	if (connection?.status === "needs-auth") {
-		const attempt = await tryAutoAuth(state, serverName, attempted);
-		if (attempt.kind === "failed") return { result: attempt.result };
-		if (attempt.kind === "authed") connection = state.manager.getConnection(serverName);
-		if (connection?.status === "needs-auth") {
-			return { result: authRequiredResult(state, serverName) };
-		}
-	}
-	if (connection?.status === "connected") return { connection, toolMeta };
+	// A live connection keeps the tool already resolved, without rebuilding metadata.
+	const existing = state.manager.getConnection(serverName);
+	if (existing?.status === "connected") return { connection: existing, toolMeta };
 
-	const failedAgo = getFailureAgeSeconds(state, serverName);
-	if (failedAgo !== null) return { result: serverBackoffResult(serverName, failedAgo) };
-
-	const definition = state.config.mcpServers[serverName];
-	if (!definition) {
-		return {
-			result: {
-				content: [{ type: "text" as const, text: `Server "${serverName}" not connected` }],
-				details: { mode: "call", error: "server_not_connected", server: serverName },
-			},
-		};
+	const connected = await connect(serverName);
+	if (!connected.ok) {
+		return { result: connectFailureResult(state, "call", serverName, connected) };
 	}
-
-	try {
-		if (state.ui) {
-			state.ui.setStatus("mcp", `MCP: connecting to ${serverName}...`);
-		}
-		connection = await state.manager.connect(serverName, definition, signal);
-		if (connection.status === "needs-auth") {
-			const attempt = await tryAutoAuth(state, serverName, attempted);
-			if (attempt.kind === "failed") return { result: attempt.result };
-			if (attempt.kind === "authed") {
-				connection = await state.manager.connect(serverName, definition, signal);
-			}
-			if (connection.status === "needs-auth") {
-				return { result: authRequiredResult(state, serverName) };
-			}
-		}
-		state.failureTracker.delete(serverName);
-		updateServerMetadata(state, serverName);
-		updateMetadataCache(state, serverName);
-		updateStatusBar(state);
-		const refreshedMeta = findToolByName(state.toolMetadata.get(serverName), toolName);
-		if (!refreshedMeta) {
-			return { result: toolNotFoundAfterReconnectResult(state, serverName, toolName, true) };
-		}
-		return { connection, toolMeta: refreshedMeta };
-	} catch (error) {
-		if (!signal?.aborted) {
-			state.failureTracker.set(serverName, Date.now());
-		}
-		updateStatusBar(state);
-		const message = getErrorMessage(error);
-		return {
-			result: {
-				content: [
-					{ type: "text" as const, text: `Failed to connect to "${serverName}": ${message}` },
-				],
-				details: { mode: "call", error: signal?.aborted ? "aborted" : "connect_failed", message },
-			},
-		};
+	const { connection } = connected;
+	const refreshedMeta = findToolByName(state.toolMetadata.get(serverName), toolName);
+	if (!refreshedMeta) {
+		return { result: toolNotFoundAfterReconnectResult(state, serverName, toolName, true) };
 	}
+	return { connection, toolMeta: refreshedMeta };
 }
 
 /** Phase 3: execute the resolved tool/resource call and shape the output. */
@@ -1134,25 +996,25 @@ export async function executeCall(
 	signal?: AbortSignal,
 ): Promise<ProxyToolResult> {
 	throwIfAborted(signal);
-	const attempted = { value: false };
+	// One connector for the whole call, so auto-auth runs at most once.
+	const connect = serverConnector(state, signal, "Server");
 
 	const target = await resolveCallTarget(
 		state,
+		connect,
 		toolName,
 		serverOverride,
 		getPiTools,
-		attempted,
 		signal,
 	);
 	if ("result" in target) return target.result;
 
 	const resolved = await ensureCallConnection(
 		state,
+		connect,
 		target.serverName,
 		toolName,
 		target.toolMeta,
-		attempted,
-		signal,
 	);
 	if ("result" in resolved) return resolved.result;
 

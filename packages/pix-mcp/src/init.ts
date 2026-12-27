@@ -5,6 +5,7 @@ import type { ExtensionAPI, ExtensionContext } from "@xynogen/pix-runtime/host";
 import { ioTimeoutMs } from "@xynogen/pix-runtime/io";
 import { throwIfAborted } from "./abort.ts";
 import { loadMcpConfig } from "./config.ts";
+import { serverConnector } from "./connect.ts";
 import { ConsentManager } from "./consent-manager.ts";
 import { getMissingConfiguredDirectToolServers } from "./direct-tools.ts";
 import { McpLifecycleManager } from "./lifecycle.ts";
@@ -336,45 +337,9 @@ export async function lazyConnect(
 	serverName: string,
 	signal?: AbortSignal,
 ): Promise<boolean> {
-	const connection = state.manager.getConnection(serverName);
-	if (connection?.status === "needs-auth") {
-		return false;
-	}
-	if (connection?.status === "connected") {
-		updateServerMetadata(state, serverName);
-		return true;
-	}
-
-	const failedAgo = getFailureAgeSeconds(state, serverName);
-	if (failedAgo !== null) return false;
-
-	const definition = state.config.mcpServers[serverName];
-	if (!definition) return false;
-
-	try {
-		if (state.ui) {
-			state.ui.setStatus("mcp", `MCP: connecting to ${serverName}...`);
-		}
-		const newConnection = await state.manager.connect(serverName, definition, signal);
-		if (newConnection.status === "needs-auth") {
-			return false;
-		}
-		state.failureTracker.delete(serverName);
-		updateServerMetadata(state, serverName);
-		updateMetadataCache(state, serverName);
-		state.onToolMetadataChanged?.();
-		updateStatusBar(state);
-		return true;
-	} catch (error) {
-		if (signal?.aborted) {
-			throwIfAborted(signal);
-		}
-		state.failureTracker.set(serverName, Date.now());
-		const message = getErrorMessage(error);
-		logger.debug(`MCP: lazy connect failed for ${serverName}: ${message}`);
-		updateStatusBar(state);
-		return false;
-	}
+	const result = await serverConnector(state, signal)(serverName);
+	if (!result.ok && result.reason === "aborted") throwIfAborted(signal);
+	return result.ok;
 }
 
 function getEffectiveIdleTimeoutMinutes(state: McpExtensionState, serverName: string): number {

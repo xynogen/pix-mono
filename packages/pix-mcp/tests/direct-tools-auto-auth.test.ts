@@ -1,14 +1,15 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
 
 const mocks = {
-	lazyConnect: mock(),
 	getFailureAgeSeconds: mock(),
 	authenticate: mock(),
 	supportsOAuth: mock(),
 };
 
 mock.module("../src/init.ts", () => ({
-	lazyConnect: mocks.lazyConnect,
+	updateServerMetadata: mock(),
+	updateMetadataCache: mock(),
+	updateStatusBar: mock(),
 	getFailureAgeSeconds: mocks.getFailureAgeSeconds,
 }));
 
@@ -24,7 +25,6 @@ function firstText(result: { content: Array<{ type: string; text?: string }> }):
 
 describe("direct tools auto auth", () => {
 	beforeEach(() => {
-		mocks.lazyConnect.mockReset();
 		mocks.getFailureAgeSeconds.mockReset().mockReturnValue(null);
 		mocks.authenticate.mockReset().mockResolvedValue("authenticated");
 		mocks.supportsOAuth.mockReset().mockReturnValue(true);
@@ -44,13 +44,6 @@ describe("direct tools auto auth", () => {
 			},
 		};
 
-		mocks.lazyConnect
-			.mockImplementationOnce(async () => false)
-			.mockImplementationOnce(async () => {
-				connection = connected;
-				return true;
-			});
-
 		const state = {
 			config: {
 				settings: { autoAuth: true },
@@ -61,6 +54,10 @@ describe("direct tools auto auth", () => {
 			manager: {
 				close: mock(async () => {
 					connection = undefined;
+				}),
+				connect: mock(async () => {
+					connection = connected;
+					return connected;
 				}),
 				getConnection: mock(() => connection),
 				getRequestOptions: mock(() => ({ timeout: 4321 })),
@@ -135,8 +132,6 @@ describe("direct tools auto auth", () => {
 			failureTracker: new Map(),
 			completedUiSessions: [],
 		} as any;
-		mocks.lazyConnect.mockResolvedValue(true);
-
 		const executor = createDirectToolExecutor(
 			() => state,
 			() => null,
@@ -159,7 +154,7 @@ describe("direct tools auto auth", () => {
 			{ name: "search", arguments: {}, _meta: undefined },
 			requestOptions,
 		);
-		expect(result.details).toMatchObject({ error: "call_failed", server: "demo" });
+		expect(result.details).toMatchObject({ error: "aborted", server: "demo" });
 		expect(firstText(result)).toContain("request aborted");
 	});
 
@@ -184,8 +179,6 @@ describe("direct tools auto auth", () => {
 			ui: undefined,
 			completedUiSessions: [],
 		} as any;
-
-		mocks.lazyConnect.mockResolvedValue(false);
 
 		const executor = createDirectToolExecutor(
 			() => state,
@@ -232,8 +225,6 @@ describe("direct tools auto auth", () => {
 			failureTracker: new Map(),
 			completedUiSessions: [],
 		} as any;
-		mocks.lazyConnect.mockResolvedValue(true);
-
 		const executor = createDirectToolExecutor(
 			() => state,
 			() => null,
@@ -275,8 +266,6 @@ describe("direct tools auto auth", () => {
 			ui: undefined,
 			completedUiSessions: [],
 		} as any;
-
-		mocks.lazyConnect.mockResolvedValue(false);
 
 		const executor = createDirectToolExecutor(
 			() => state,

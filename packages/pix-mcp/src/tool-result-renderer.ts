@@ -439,8 +439,10 @@ function collapsedRow(
 	const server = typeof d.server === "string" ? d.server : "";
 	const lineCount = result.content.flatMap(blockToLines).length;
 	const meta = lineCount > 0 ? `${lineCount} ${lineCount === 1 ? "line" : "lines"}` : "";
-	const status = isError ? "error" : "success";
-	const diagnostic = isError ? (result.content.flatMap(blockToLines)[0] ?? "failed") : "";
+	const cancelled = d.error === "aborted";
+	const status = isError ? "error" : cancelled ? "warning" : "success";
+	const diagnostic =
+		isError || cancelled ? (result.content.flatMap(blockToLines)[0] ?? "failed") : "";
 	const target = displayName?.slice(4) || (tool && server ? `${tool} @ ${server}` : tool || server);
 	return renderCollapsed(
 		theme,
@@ -591,7 +593,8 @@ export function renderMcpToolResult(
 		return new Text(bodyText(theme.fg("warning", "Running MCP tool..."), theme), 0, 0);
 	}
 
-	const hasErrorDetails = Boolean(result.details.error);
+	// A cancel is not a failure; the collapsed row shows it as a warning.
+	const hasErrorDetails = Boolean(result.details.error) && result.details.error !== "aborted";
 	const isError = context?.isError === true || hasErrorDetails;
 
 	// Keep the diagnostic in the collapsed row. Expansion restores the complete result.

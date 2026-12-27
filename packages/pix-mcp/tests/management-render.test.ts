@@ -113,3 +113,21 @@ test("results marked as errors keep their message", () => {
 		expect(rows, details.error).toContain("the diagnostic");
 	}
 });
+
+test("a cancelled call is a warning, a failed call is an error", () => {
+	const roles = { fg: (role: string, text: string) => `<${role}>${text}`, bold: theme.bold };
+	const show = (error: string, collapsed: boolean) =>
+		renderMcpToolResult(
+			{ content: [{ type: "text", text: "stopped" }], details: { mode: "call", error } },
+			{ expanded: false, isPartial: false },
+			roles,
+			{ ...context, state: { collapsed } },
+		)
+			.render(200)
+			.join("\n");
+	expect(show("call_failed", false)).toContain("<error>");
+	expect(show("aborted", false)).not.toContain("<error>");
+	expect(show("call_failed", true)).toContain("<error>");
+	expect(show("aborted", true)).toContain("<warning>");
+	expect(show("aborted", true)).toContain("stopped");
+});

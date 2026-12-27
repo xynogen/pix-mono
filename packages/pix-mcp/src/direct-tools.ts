@@ -6,9 +6,10 @@ import type {
 	ExtensionContext,
 } from "@xynogen/pix-runtime/host";
 import { throwIfAborted } from "./abort.ts";
-import { attemptAutoAuth, getAuthRequiredMessage } from "./auto-auth.ts";
+import { getAuthRequiredMessage } from "./auto-auth.ts";
 import { callMcpTool } from "./call-tool.ts";
-import { getFailureAgeSeconds, lazyConnect } from "./init.ts";
+import { type ConnectFailure, serverConnector } from "./connect.ts";
+import { getFailureAgeSeconds } from "./init.ts";
 import type { MetadataCache } from "./metadata-cache.ts";
 import { isServerCacheValid } from "./metadata-cache.ts";
 import { resourceNameToToolName } from "./resource-tools.ts";
@@ -275,6 +276,41 @@ export function buildProxyDescription(
 	return desc;
 }
 
+/** A connect failure in the words of a direct tool. */
+function connectFailureResult(
+	state: McpExtensionState,
+	serverName: string,
+	failure: ConnectFailure,
+): AgentToolResult<Record<string, unknown>> {
+	if (failure.reason === "auth_failed" || failure.reason === "auth_required") {
+		const message =
+			failure.reason === "auth_failed"
+				? failure.message
+				: getAuthRequiredMessage(state, serverName, "MCP server");
+		return {
+			content: [{ type: "text" as const, text: message }],
+			details: {
+				error: "auth_required",
+				server: serverName,
+				message,
+				...(failure.reason === "auth_required"
+					? { autoAuthAttempted: failure.autoAuthAttempted }
+					: {}),
+			},
+		};
+	}
+	const failedAgo = getFailureAgeSeconds(state, serverName);
+	return {
+		content: [
+			{
+				type: "text" as const,
+				text: `MCP server "${serverName}" not available${failedAgo !== null ? ` (failed ${failedAgo}s ago)` : ""}`,
+			},
+		],
+		details: { error: "server_unavailable", server: serverName },
+	};
+}
+
 type DirectToolExecute = (
 	toolCallId: string,
 	params: Record<string, unknown>,
@@ -311,48 +347,14 @@ export function createDirectToolExecutor(
 			};
 		}
 
-		let connected = await lazyConnect(state, spec.serverName, signal);
-		let autoAuthAttempted = false;
-
-		if (!connected && state.manager.getConnection(spec.serverName)?.status === "needs-auth") {
-			autoAuthAttempted = true;
-			const autoAuth = await attemptAutoAuth(state, spec.serverName, "MCP server");
-			if (autoAuth.status === "failed") {
-				return {
-					content: [{ type: "text" as const, text: autoAuth.message }],
-					details: { error: "auth_required", server: spec.serverName, message: autoAuth.message },
-				};
-			}
-			if (autoAuth.status === "success") {
-				await state.manager.close(spec.serverName);
-				state.failureTracker.delete(spec.serverName);
-				connected = await lazyConnect(state, spec.serverName, signal);
-			}
+		const connected = await serverConnector(state, signal, "MCP server")(spec.serverName);
+		if (!connected.ok) {
+			// A cancel before the call starts rejects, it is not a tool result.
+			if (connected.reason === "aborted") throwIfAborted(signal);
+			return connectFailureResult(state, spec.serverName, connected);
 		}
-
-		if (!connected) {
-			const authConnection = state.manager.getConnection(spec.serverName);
-			if (authConnection?.status === "needs-auth") {
-				const message = getAuthRequiredMessage(state, spec.serverName, "MCP server");
-				return {
-					content: [{ type: "text" as const, text: message }],
-					details: { error: "auth_required", server: spec.serverName, message, autoAuthAttempted },
-				};
-			}
-			const failedAgo = getFailureAgeSeconds(state, spec.serverName);
-			return {
-				content: [
-					{
-						type: "text" as const,
-						text: `MCP server "${spec.serverName}" not available${failedAgo !== null ? ` (failed ${failedAgo}s ago)` : ""}`,
-					},
-				],
-				details: { error: "server_unavailable", server: spec.serverName },
-			};
-		}
-
-		const connection = state.manager.getConnection(spec.serverName);
-		if (connection?.status !== "connected") {
+		const { connection } = connected;
+		if (connection.status !== "connected") {
 			return {
 				content: [{ type: "text" as const, text: `MCP server "${spec.serverName}" not connected` }],
 				details: { error: "not_connected", server: spec.serverName },

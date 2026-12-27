@@ -5,6 +5,7 @@
 
 import { abortable } from "@xynogen/pix-runtime/abort";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
+import type { Connection } from "./connect.ts";
 import {
 	guardedMcpDetails,
 	guardMcpOutput,
@@ -17,8 +18,6 @@ import { resolveMcpResultContent, transformMcpContent } from "./tool-registrar.t
 import type { ContentBlock, McpContent, ToolMetadata } from "./types.ts";
 import { maybeStartUiSession, type UiSessionRuntime } from "./ui-session.ts";
 
-type Connection = NonNullable<ReturnType<McpExtensionState["manager"]["getConnection"]>>;
-
 export type McpCallTarget = Pick<
 	ToolMetadata,
 	"originalName" | "inputSchema" | "resourceUri" | "uiResourceUri" | "uiStreamMode"
@@ -30,7 +29,7 @@ export interface McpCallOutcome {
 	guardDetails: Record<string, unknown>;
 	failure?:
 		| { error: "tool_error" }
-		| { error: "call_failed"; message: string }
+		| { error: "call_failed" | "aborted"; message: string }
 		| { error: "url_elicitation_required"; action: string };
 	uiOpen?: boolean;
 }
@@ -164,7 +163,8 @@ export async function callMcpTool(
 			content: guarded.content,
 			guardDetails: guardedMcpDetails(guarded),
 			failure: {
-				error: "call_failed",
+				// Only the caller's own signal is a cancel; a server failure or timeout is not.
+				error: signal?.aborted ? "aborted" : "call_failed",
 				message: guarded.outputGuard ? "output truncated; see outputGuard.fullOutputPath" : message,
 			},
 		};
