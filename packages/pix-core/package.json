@@ -66,7 +66,7 @@
 		"@xynogen/pix-todo": "^0.5.1",
 		"@xynogen/pix-ask": "^0.4.6",
 		"@xynogen/pix-optimizer": "^1.4.1",
-		"@xynogen/pix-gate": "^0.5.5",
+		"@xynogen/pix-gate": "^0.6.0",
 		"@xynogen/pix-notify": "^0.1.7",
 		"@xynogen/pix-subagent": "^0.11.4"
 	},

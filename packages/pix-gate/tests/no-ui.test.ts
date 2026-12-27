@@ -58,17 +58,29 @@ describe("no-UI shell gate", () => {
 	});
 
 	test("passes tiers below dangerous", async () => {
-		for (const command of ["git stash drop", "cat .npmrc", "ls"]) {
+		for (const command of ["git stash drop", "ls"]) {
 			expect(await run("bash", { command })).toBeUndefined();
 		}
 	});
 
-	test("AFK and YOLO still allow dangerous commands", async () => {
-		for (const mode of ["afk", "yolo"] as const) {
-			for (const [command] of DANGEROUS) {
-				expect(await run("bash", { command }, mode)).toBeUndefined();
-			}
+	test("AFK denies dangerous commands, YOLO allows them", async () => {
+		for (const [command] of DANGEROUS) {
+			expect((await run("bash", { command }, "afk"))?.reason).toStartWith("[AFK][DANGEROUS]");
+			expect(await run("bash", { command }, "yolo")).toBeUndefined();
 		}
+	});
+
+	test("shell access to a protected path is blocked like the file tools", async () => {
+		for (const tool of ["bash", "proc", "powershell"]) {
+			const result = await run(tool, { command: "cat .npmrc" });
+			expect(result?.block).toBe(true);
+			expect(result?.reason).toStartWith("[WARN]");
+			expect(result?.reason).toContain("(no UI, auto-blocked)");
+		}
+		// A riskier but passing command concern must not hide the path.
+		expect((await run("bash", { command: "git stash drop; cat .npmrc" }))?.block).toBe(true);
+		for (const mode of ["afk", "yolo"] as const)
+			expect(await run("bash", { command: "cat .npmrc" }, mode)).toBeUndefined();
 	});
 
 	test("file tools block warn and block paths", async () => {

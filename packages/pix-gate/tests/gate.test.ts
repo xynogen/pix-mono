@@ -112,12 +112,12 @@ describe("unattendedGateDecision", () => {
 		expect(unattendedGateDecision(createEventBus(), 5)).toBeUndefined();
 	});
 
-	test("AFK allows yellow concerns and denies red concerns", () => {
+	test("AFK allows warn and risky concerns and denies dangerous and above", () => {
 		const events = createEventBus();
 		setUnattendedMode(events, "afk");
 		expect(unattendedGateDecision(events, 1)).toBe("allow");
 		expect(unattendedGateDecision(events, 2)).toBe("allow");
-		expect(unattendedGateDecision(events, 3)).toBe("allow");
+		expect(unattendedGateDecision(events, 3)).toBe("deny");
 		expect(unattendedGateDecision(events, 4)).toBe("deny");
 		expect(unattendedGateDecision(events, 5)).toBe("deny");
 	});
@@ -474,6 +474,31 @@ describe("classify", () => {
 // ── extractPathsFromBash ─────────────────────────────────────────────────────
 
 describe("extractPathsFromBash", () => {
+	test("finds bare secret file names, but not their look-alikes", () => {
+		for (const name of [
+			".npmrc",
+			".pypirc",
+			".netrc",
+			".envrc",
+			".git-credentials",
+			".pgpass",
+			".vault-token",
+			"id_rsa",
+			"id_ed25519",
+			"config/.npmrc",
+		]) {
+			expect(extractPathsFromBash(`cat ${name}`, false)).toEqual([name]);
+			expect(extractPathsFromBash(`cat "${name}"; ls`, false)).toEqual([name]);
+		}
+		for (const command of [
+			"cat id_rsa.pub",
+			"cat .npmrc.example",
+			"echo my.npmrc-notes",
+			"echo valid_rsa",
+		])
+			expect(extractPathsFromBash(command, false)).toEqual([]);
+	});
+
 	test("does not treat the jq .key selector as a key file", () => {
 		expect(extractPathsFromBash("jq '.key' data.json")).toEqual([]);
 		expect(extractPathsFromBash("jq -r '.key' data.json")).toEqual([]);

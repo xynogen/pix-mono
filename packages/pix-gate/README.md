@@ -26,7 +26,7 @@ Intercepts every tool call and classifies it against severity rules before it ru
 | `dangerous` | destructive git (including force-push), recursive delete, `chmod 777`, `curl … \| sh` | 30s auto-deny confirmation |
 | `risky` | — | 60s allow-first dialog; silently passes non-interactive |
 
-Without a UI, shell commands of tier `dangerous` and above are blocked and lower tiers pass, unless a session mode or `autoApprove` pattern already allows them. File tools block every `block` and `warn` path without a UI.
+Without a UI, `block` and `warn` paths are blocked in file tools and shell commands alike. Shell commands of tier `dangerous` and above are blocked too, and `risky` ones pass. A session mode can still allow any of these, and an `autoApprove` pattern can allow a shell command.
 
 **Privileged auth redirect** — bash `sudo`/`ssh` can't have their password/passphrase auto-typed, so they are hard-blocked and redirected to the dedicated tool (`sudo_run`/`ssh_run`) with no bypass, but *only when that tool is installed* (pix-sudo/pix-ssh are opt-in; without them the bash form is the only path and passes through). This is **guarding** (stop + redirect); the softer **steering** of non-privileged stand-ins (`cat`→`read`, `grep`→`grep`, …) lives in [`pix-nudge`](https://www.npmjs.com/package/@xynogen/pix-nudge).
 
@@ -34,7 +34,7 @@ Auto-approve patterns and extra rules go in the `gate` section of `~/.pi/agent/p
 
 **Away notifications** — while a dialog is open, the gate holds the shared **agent-state** coordinator `blocked` (via `withAgentBlock` from [`@xynogen/pix-runtime`](https://www.npmjs.com/package/@xynogen/pix-runtime)), so [`pix-notify`](https://www.npmjs.com/package/@xynogen/pix-notify) can alert an away user. Pairs with the session modes below:
 
-- `/afk` — yellow gates auto-allow, red/root auto-deny, so only stops requiring attention surface.
+- `/afk` — `warn` and `risky` gates auto-allow; `dangerous`, `block`, `critical` and root auto-deny, so only stops requiring attention surface.
 - `/yolo` — every tier including red auto-approves (capable models only).
 
 Bare `sudo` in bash is always redirected to `sudo_run`, regardless of mode.
@@ -52,11 +52,11 @@ Bare `sudo` in bash is always redirected to `sudo_run`, regardless of mode.
 `/afk` toggles AFK mode (away-from-keyboard) for unattended runs. It is a shared
 session-only toggle shown in the status bar.
 
-When ON, yellow (medium-risk) permission gates auto-allow, while red (dangerous)
-gates and sudo prompts auto-deny:
+When ON, `warn` and `risky` gates auto-allow, while `dangerous`, `block` and
+`critical` gates and sudo prompts auto-deny:
 
 ```text
-AFK mode on — yellow gates auto-allow; red and sudo auto-deny.
+AFK mode on — warn and risky gates auto-allow; dangerous, critical and root auto-deny.
 ```
 
 When OFF (the default), normal approval prompts are restored:
@@ -66,9 +66,9 @@ AFK mode off — approval prompts restored.
 ```
 
 The point is to let the agent keep working on safe, medium-risk actions while you
-are away, without silently permitting destructive ones. It pairs with
+are away, without silently permitting destructive ones such as a force-push. It pairs with
 [`pix-notify`](https://www.npmjs.com/package/@xynogen/pix-notify): you still get
-a sound when something needs you (a red gate or root), and auto-deny turns
+a sound when something needs you (a denied gate or root), and auto-deny turns
 that into a stop rather than an approval.
 
 ### `/yolo`
@@ -116,7 +116,7 @@ will still catch a bad call. To close that gap, while either mode is active a
 short banner is injected into every turn via `before_agent_start`, telling the
 model the safety net is off and what it now owns:
 
-- **AFK** — plan around auto-deny of red and root; do not depend on a denied step
+- **AFK** — plan around auto-deny of `dangerous` and above, and of root; do not depend on a denied step
   succeeding; stop and summarize when a denial blocks progress.
 - **YOLO** — before any red or root action, state in the reply why it is
   necessary, its blast radius and worst-case fallout, and whether it is

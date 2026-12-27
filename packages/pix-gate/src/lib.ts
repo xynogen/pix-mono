@@ -564,7 +564,7 @@ export function extractPathsFromBash(command: string, windows = true): string[] 
 	const cmd = windows ? command.replace(/\\/g, "/") : command;
 	const out: string[] = [];
 	const re =
-		/(?:^|[\s=><|;&"'`(])((?:\.\.\/|\.\/|\/|~\/|[A-Za-z]:\/|\$env:\w+\/|%\w+%\/|\$\{?\w+\}?\/|\.[A-Za-z0-9_-]+\/)[^\s"'`<>|;&)]+|(?:\.env(?:\.[A-Za-z0-9_-]+)?|[A-Za-z0-9_./-]+\.(?:pem|key|p12|pfx|ppk|crt|cer|env|envrc|netrc)|(?:[A-Za-z0-9_.-]+\/)*(?:credentials|service-account|secrets?)\.(?:json|ya?ml|toml))(?![A-Za-z0-9]))/g;
+		/(?:^|[\s=><|;&"'`(])((?:\.\.\/|\.\/|\/|~\/|[A-Za-z]:\/|\$env:\w+\/|%\w+%\/|\$\{?\w+\}?\/|\.[A-Za-z0-9_-]+\/)[^\s"'`<>|;&)]+|(?:\.env(?:\.[A-Za-z0-9_-]+)?|[A-Za-z0-9_./-]+\.(?:pem|key|p12|pfx|ppk|crt|cer|env|envrc|netrc)|(?:[A-Za-z0-9_.-]+\/)*(?:credentials|service-account|secrets?)\.(?:json|ya?ml|toml))(?![A-Za-z0-9])|(?:[A-Za-z0-9_.-]+\/)*(?:\.(?:npmrc|pypirc|netrc|envrc|git-credentials|pgpass|vault-token)|id_(?:rsa|dsa|ecdsa|ed25519))(?![\w.-]))/g;
 	for (const m of cmd.matchAll(re)) out.push(m[1] ?? "");
 	return out;
 }
@@ -651,7 +651,7 @@ export function isCircuitBreaker(command: string): boolean {
 /**
  * Unattended-mode gate decision for a concern tier (1 risky … 5 critical).
  *   yolo — auto-allow every tier, including red/critical.
- *   afk  — auto-allow yellow (tier < 4), auto-deny red (tier >= 4).
+ *   afk  — auto-allow warn and risky (tier < 3), auto-deny dangerous and above (tier >= 3).
  *   off  — undefined (fall through to the interactive dialog).
  */
 export function unattendedGateDecision(
@@ -660,6 +660,6 @@ export function unattendedGateDecision(
 ): "allow" | "deny" | undefined {
 	const mode = getUnattendedMode(events);
 	if (mode === "yolo" || mode === "nuclear") return "allow";
-	if (mode === "afk") return tier >= 4 ? "deny" : "allow";
+	if (mode === "afk") return tier >= 3 ? "deny" : "allow";
 	return undefined;
 }

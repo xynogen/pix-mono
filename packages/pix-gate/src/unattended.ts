@@ -120,10 +120,10 @@ export function unattendedBanner(events: EventBus): string | undefined {
 	if (mode === "afk") {
 		return [
 			'<pix-unattended mode="afk">',
-			"AFK MODE ACTIVE. The user is away. Medium-risk (yellow) gates auto-approve; RED/",
+			"AFK MODE ACTIVE. The user is away. Warn and risky gates auto-approve; dangerous and",
 			"critical commands and root (sudo_run) auto-DENY and will fail. No human will",
 			"confirm anything this turn.",
-			"Plan around the auto-deny: do not depend on a red or root step succeeding. State",
+			"Plan around the auto-deny: do not depend on a denied or root step succeeding. State",
 			"the intent and consequence of any gated action. When a denied step blocks",
 			"progress, stop and summarize what needs the user.",
 			"</pix-unattended>",
@@ -147,14 +147,15 @@ export default function registerUnattended(pi: ExtensionAPI): void {
 	});
 
 	pi.registerCommand("afk", {
-		description: "Toggle AFK mode — yellow gates auto-allow; red and root auto-deny",
+		description:
+			"Toggle AFK mode — warn and risky gates auto-allow; dangerous, critical and root auto-deny",
 		handler: async (_args, ctx) => {
 			const turningOn = getUnattendedMode(pi.events) !== "afk";
 			setUnattendedMode(pi.events, turningOn ? "afk" : "off");
 			syncStatus(pi.events, ctx.ui);
 			ctx.ui.notify(
 				turningOn
-					? "AFK mode on — yellow gates auto-allow; red and root auto-deny."
+					? "AFK mode on — warn and risky gates auto-allow; dangerous, critical and root auto-deny."
 					: "AFK mode off — approval prompts restored.",
 				turningOn ? "warning" : "info",
 			);

@@ -10,7 +10,7 @@
  *   dangerous — yellow, deny-first dialog
  *   risky     — allow-first dialog
  *   sudo      — hard block, must use sudo_run tool instead (no bypass)
- *   No-UI fallback: critical/dangerous auto-block (can't show dialog)
+ *   No-UI fallback: critical/dangerous and protected paths auto-block (can't show dialog)
  *
  * Config: ~/.pi/agent/pix.json (the `gate` section)
  *   guardrails: "off"              — disable built-in rules entirely
@@ -244,8 +244,7 @@ function register(pi: ExtensionAPI): void {
 		for (const redirect of AUTH_REDIRECTS) {
 			const runs = bash?.[redirect.label] ?? redirect.match(command);
 			if (!runs || !isRegistered(redirect.tool)) continue;
-			const tier = Math.max(SEVERITY_TIER.dangerous, ...concerns.map((c) => c.tier));
-			if (unattendedGateDecision(pi.events, tier) === "deny") {
+			if (unattendedGateDecision(pi.events, SEVERITY_TIER.dangerous) === "deny") {
 				return { block: true, reason: `[AFK] ${redirect.label} is denied while user is away.` };
 			}
 			// One surface only: the block reason renders as the tool-error card and
@@ -280,9 +279,9 @@ function register(pi: ExtensionAPI): void {
 
 		if (canAutoApprove(command, autoApprove, breaker)) return undefined;
 
-		// No UI: auto-block dangerous+ severity, pass anything lower.
+		// No UI: block protected paths (like the file tools) and dangerous+ commands; risky passes.
 		if (!ctx.hasUI) {
-			if (highest.tier >= SEVERITY_TIER.dangerous) {
+			if (highest.tier >= SEVERITY_TIER.warn) {
 				return {
 					block: true,
 					reason: `[${highest.label}] ${highest.detail} (no UI, auto-blocked). This needs user approval and no UI is available: report back or use a safer command. Do not try to bypass the gate.${sshInfoSteer}`,
