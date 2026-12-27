@@ -36,6 +36,10 @@ const session = {
 	steer: async () => {
 		log.push("steer");
 	},
+	dispose: () => {
+		log.push("dispose");
+		listeners.clear();
+	},
 	abort: async () => {
 		log.push("abort");
 	},
@@ -229,6 +233,35 @@ describe("runAgent", () => {
 		expect(listeners.size).toBe(1);
 		abort.abort();
 		expect(log).not.toContain("abort");
+	});
+
+	test("a failed or aborted startup disposes the session", async () => {
+		const abort = new AbortController();
+		for (const [bind, signal] of [
+			[async () => Promise.reject(new Error("bind failed")), undefined],
+			[async () => abort.abort(new Error("early stop")), abort.signal],
+		] as const) {
+			log.length = 0;
+			onBind = bind;
+			await expect(runAgent(ctx, "general", "task", { pi, signal })).rejects.toThrow();
+			expect(log.filter((l) => l === "dispose")).toHaveLength(1);
+			expect(listeners.size).toBe(0);
+		}
+	});
+
+	test("a failing parent context leaves only the usage reporter attached", async () => {
+		const broken = {
+			...(ctx as object),
+			sessionManager: {
+				getBranch: () => {
+					throw new Error("no branch");
+				},
+			},
+		} as never;
+		await expect(runAgent(broken, "general", "task", { pi, inheritContext: true })).rejects.toThrow(
+			"no branch",
+		);
+		expect(listeners.size).toBe(1);
 	});
 
 	test("abort while binding extensions rejects before the session is handed out", async () => {

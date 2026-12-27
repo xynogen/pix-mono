@@ -730,6 +730,10 @@ async function buildSession(run: AgentRun): Promise<AgentSession> {
 			},
 		});
 		options.signal?.throwIfAborted();
+	} catch (error) {
+		// Nobody else holds this session yet, so release it and its listeners here.
+		session.dispose();
+		throw error;
 	} finally {
 		cleanupStartupAbort();
 	}
@@ -743,6 +747,10 @@ async function promptWithTurnLimit(
 	run: AgentRun,
 ): Promise<ResumeResult> {
 	const { ctx, agentConfig, options } = run;
+	// Build the effective prompt first: it can throw, and nothing is attached yet.
+	const parentContext = options.inheritContext ? buildParentContext(ctx) : "";
+	const effectivePrompt = parentContext ? parentContext + prompt : prompt;
+
 	// Track turns for graceful max_turns enforcement via the shared helper.
 	const maxTurns = normalizeMaxTurns(options.maxTurns ?? agentConfig?.maxTurns);
 	const turnLimit = attachTurnLimit(session, {
@@ -756,15 +764,6 @@ async function promptWithTurnLimit(
 
 	const collector = collectResponseText(session);
 	const cleanupAbort = forwardAbortSignal(session, options.signal);
-
-	// Build the effective prompt: optionally prepend parent context
-	let effectivePrompt = prompt;
-	if (options.inheritContext) {
-		const parentContext = buildParentContext(ctx);
-		if (parentContext) {
-			effectivePrompt = parentContext + prompt;
-		}
-	}
 
 	try {
 		options.signal?.throwIfAborted();
