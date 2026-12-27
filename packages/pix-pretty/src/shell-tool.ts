@@ -287,6 +287,40 @@ export function gatedCancellation(action: string): {
 	};
 }
 
+/** Gated result details plus the approval fields. */
+export interface GatedResultDetails extends GatedCommandDetails {
+	reason?: string;
+	cancellationKind?: GatedCancellationKind;
+}
+
+/** The fields every result of one call shares; a blank reason is left out. */
+export function gatedBase<B extends { command: string }>(
+	base: B,
+	reason: string | undefined,
+): B & { reason?: string } {
+	const trimmed = reason?.trim();
+	return trimmed ? { ...base, reason: trimmed } : base;
+}
+
+/** Stream the waiting or running state of a gated command. */
+export function gatedProgress<B extends object>(
+	onUpdate: AgentToolUpdateCallback<B & { outcome: "awaiting-approval" | "running" }> | undefined,
+	base: B,
+	outcome: "awaiting-approval" | "running",
+	text: string,
+): void {
+	onUpdate?.({ content: [{ type: "text", text }], details: { ...base, outcome } });
+}
+
+/** Tool result for an approval overlay that closed without approval. */
+export function gatedCancelResult<B extends object>(base: B, action: string) {
+	const { outcome, cancellationKind, text } = gatedCancellation(action);
+	return {
+		content: [{ type: "text" as const, text }],
+		details: { ...base, outcome, cancellationKind },
+	};
+}
+
 export function outputLineCount(output: string): number {
 	const normalized = normalizeLineEndings(output).replace(/^\n+|\n+$/g, "");
 	return normalized ? normalized.split("\n").length : 0;

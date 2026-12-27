@@ -5,8 +5,11 @@ import { icon } from "../src/icon-catalog.ts";
 import { renderCollapsed } from "../src/render-row.ts";
 import {
 	collapseProgressFrames,
+	gatedBase,
 	gatedCancellation,
+	gatedCancelResult,
 	gatedCommandMeta,
+	gatedProgress,
 	registerShellTool,
 	type ShellToolOptions,
 	safeOneLine,
@@ -42,6 +45,21 @@ describe("gated command helpers", () => {
 		expect(gatedCancellation("cancelled")).toMatchObject({
 			outcome: "cancelled",
 			cancellationKind: "missing-password",
+		});
+	});
+
+	it("gatedBase, gatedProgress and gatedCancelResult share one base", () => {
+		expect(gatedBase({ command: "ls" }, "  ")).toEqual({ command: "ls" });
+		const base = gatedBase({ command: "ls" }, " why ");
+		expect(base).toEqual({ command: "ls", reason: "why" });
+		const updates: unknown[] = [];
+		gatedProgress((update) => updates.push(update), base, "running", "go");
+		expect(updates).toEqual([
+			{ content: [{ type: "text", text: "go" }], details: { ...base, outcome: "running" } },
+		]);
+		expect(gatedCancelResult(base, "denied")).toEqual({
+			content: [{ type: "text", text: "Cancelled — Denied by user." }],
+			details: { ...base, outcome: "denied", cancellationKind: "denied" },
 		});
 	});
 

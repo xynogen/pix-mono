@@ -1,77 +1,16 @@
-/** sudo_run result details and the result objects built from them. */
+/** sudo_run result details, and the fields every result of one call shares. */
 
-import type { OverlayResult } from "@xynogen/pix-pretty/gate-overlay";
-import { gatedCancellation } from "@xynogen/pix-pretty/shell-tool";
-import type { FileView } from "@xynogen/pix-runtime/files";
-import type { AgentToolUpdateCallback } from "@xynogen/pix-runtime/host";
+import { type GatedResultDetails, gatedBase } from "@xynogen/pix-pretty/shell-tool";
 
-export type SudoOutcome =
-	| "awaiting-approval"
-	| "running"
-	| "success"
-	| "denied"
-	| "timed-out"
-	| "cancelled"
-	| "error";
-
-export type SudoCancellationKind = "denied" | "timeout" | "missing-password" | "aborted";
 export type SudoErrorKind = "no-ui" | "authentication" | "execution" | "no-result" | "exit-code";
 
-export interface SudoResultDetails {
+export interface SudoResultDetails extends GatedResultDetails {
 	_type: "sudoResult";
-	command: string;
-	reason?: string;
-	outcome: SudoOutcome;
-	exitCode?: number;
-	lineCount?: number;
-	truncated?: boolean;
-	cancellationKind?: SudoCancellationKind;
 	errorKind?: SudoErrorKind;
-	_render?: string;
-	/** Set by file actions: what the result card draws. */
-	view?: FileView;
 }
 
 export type SudoDetailFields = Omit<SudoResultDetails, "_type" | "command" | "reason">;
 
-export function makeDetails(
-	command: string,
-	reason: string | undefined,
-	fields: SudoDetailFields,
-): SudoResultDetails {
-	return {
-		_type: "sudoResult",
-		command,
-		...(reason?.trim() ? { reason: reason.trim() } : {}),
-		...fields,
-	};
-}
-
-export function updatePresentation(
-	onUpdate: AgentToolUpdateCallback<SudoResultDetails> | undefined,
-	command: string,
-	reason: string | undefined,
-	outcome: "awaiting-approval" | "running",
-): void {
-	onUpdate?.({
-		content: [
-			{
-				type: "text",
-				text: outcome === "awaiting-approval" ? "Awaiting root approval…" : "Running as root…",
-			},
-		],
-		details: makeDetails(command, reason, { outcome }),
-	});
-}
-
-export function cancelResult(
-	command: string,
-	reason: string | undefined,
-	action: OverlayResult["action"],
-): { content: { type: "text"; text: string }[]; details: SudoResultDetails } {
-	const { outcome, cancellationKind, text } = gatedCancellation(action);
-	return {
-		content: [{ type: "text", text }],
-		details: makeDetails(command, reason, { outcome, cancellationKind }),
-	};
+export function sudoBase(command: string, reason: string | undefined) {
+	return gatedBase({ _type: "sudoResult" as const, command }, reason);
 }

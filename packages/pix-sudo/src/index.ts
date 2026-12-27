@@ -26,7 +26,12 @@
 
 import { type OverlayResult, type OverlayUI, showOverlay } from "@xynogen/pix-pretty/gate-overlay";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
-import { gatedCommandOutput, gatedRejectionFields } from "@xynogen/pix-pretty/shell-tool";
+import {
+	gatedCancelResult,
+	gatedCommandOutput,
+	gatedProgress,
+	gatedRejectionFields,
+} from "@xynogen/pix-pretty/shell-tool";
 import { getUnattendedMode } from "@xynogen/pix-runtime";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import { editSchema, prepareEditArguments, readText } from "@xynogen/pix-runtime/files";
@@ -45,13 +50,7 @@ import {
 	validateSudoPassword,
 } from "./lib.ts";
 import { renderSudoCall, renderSudoResult } from "./render.ts";
-import {
-	cancelResult,
-	makeDetails,
-	type SudoDetailFields,
-	type SudoResultDetails,
-	updatePresentation,
-} from "./result.ts";
+import { type SudoDetailFields, type SudoResultDetails, sudoBase } from "./result.ts";
 
 export type { SudoResultDetails } from "./result.ts";
 
@@ -93,14 +92,10 @@ type SudoToolResult = {
 	isError?: boolean;
 };
 
-function fail(
-	{ command: rawCommand, reason, ...rest }: SudoParams,
-	text: string,
-	fields: SudoDetailFields,
-): SudoToolResult {
+function fail(params: SudoParams, text: string, fields: SudoDetailFields): SudoToolResult {
 	return {
 		content: [{ type: "text", text }],
-		details: makeDetails(displayCommand({ command: rawCommand, reason, ...rest }), reason, fields),
+		details: { ...sudoBase(displayCommand(params), params.reason), ...fields },
 		...(fields.outcome === "error" ? { isError: true } : {}),
 	};
 }
@@ -197,10 +192,11 @@ function commandResult(params: SudoParams, result: SudoResult): SudoToolResult {
 	const output = gatedCommandOutput(result, `Exit code: ${result.code}`, labelled);
 	return {
 		content: output.content,
-		details: makeDetails(displayCommand(params), params.reason, {
+		details: {
+			...sudoBase(displayCommand(params), params.reason),
 			...output.fields,
 			...(result.view ? { view: result.view } : {}),
-		}),
+		},
 		isError: output.isError,
 	};
 }
@@ -214,7 +210,7 @@ async function runSudo(
 	session: RootSession,
 ): Promise<SudoToolResult> {
 	const command = displayCommand(params);
-	const { reason } = params;
+	const base = sudoBase(command, params.reason);
 	if (params.action && params.action !== "command") {
 		if (!params.path) throw new Error("path is required for file actions");
 		if (params.action === "write" && typeof params.content !== "string")
@@ -241,7 +237,7 @@ async function runSudo(
 			errorKind: "no-ui",
 		});
 
-	updatePresentation(update, command, reason, "awaiting-approval");
+	gatedProgress(update, base, "awaiting-approval", "Awaiting root approval…");
 
 	// A remembered password or a valid PAM ticket skips the password stage (confirm only).
 	signal?.throwIfAborted();
@@ -275,7 +271,7 @@ async function runSudo(
 	// Cached ticket needs no password; otherwise a blank password is a cancel.
 	const missingPassword = !cached && !overlayResult.password?.trim();
 	if (overlayResult.action !== "approved" || missingPassword)
-		return cancelResult(command, reason, overlayResult.action);
+		return gatedCancelResult(base, overlayResult.action);
 
 	if (validation.error)
 		return fail(params, `sudo_run failed: ${getErrorMessage(validation.error)}`, {
@@ -288,7 +284,7 @@ async function runSudo(
 		ctx.ui.notify("Root allowed for this session — until /nuclear is off or /new.", "warning");
 	}
 
-	updatePresentation(update, command, reason, "running");
+	gatedProgress(update, base, "running", "Running as root…");
 	// Password validation (`sudo -v`) only gates the overlay; its ticket may not
 	// carry over to a new process, so the command gets the password again.
 	const password = overlayResult.password || remembered;
@@ -387,13 +383,12 @@ function register(pi: ExtensionAPI): void {
 								: `sudo_run failed: ${getErrorMessage(error)}`,
 						},
 					],
-					details: makeDetails(
-						displayCommand(params),
-						params.reason,
-						cancelled
-							? { outcome: "cancelled", cancellationKind: "aborted" }
-							: { outcome: "error", errorKind: "execution" },
-					),
+					details: {
+						...sudoBase(displayCommand(params), params.reason),
+						...(cancelled
+							? { outcome: "cancelled" as const, cancellationKind: "aborted" as const }
+							: { outcome: "error" as const, errorKind: "execution" as const }),
+					},
 					isError: !cancelled,
 				}),
 				execute: ({ update }) => runSudo(params, signal, update, ctx, pi.events, session),

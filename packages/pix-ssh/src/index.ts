@@ -38,7 +38,9 @@ import {
 } from "@xynogen/pix-pretty/gate-overlay";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import {
+	gatedCancelResult,
 	gatedCommandOutput,
+	gatedProgress,
 	gatedRejectionFields,
 	outputLineCount,
 } from "@xynogen/pix-pretty/shell-tool";
@@ -94,13 +96,7 @@ import {
 	validateFile,
 } from "./operation.ts";
 import { renderSshCall, renderSshResult } from "./render.ts";
-import {
-	cancelResult,
-	makeDetails,
-	type SshDetailFields,
-	type SshResultDetails,
-	updatePresentation,
-} from "./result.ts";
+import { type SshDetailFields, type SshResultDetails, sshBase } from "./result.ts";
 
 export { validatorFor } from "./auth.ts";
 export { missingSshTools } from "./operation.ts";
@@ -142,6 +138,8 @@ interface Call {
 	fileAction: boolean;
 	spec: HostSpec;
 	host: string;
+	/** Detail fields shared by this call's results. */
+	base: ReturnType<typeof sshBase>;
 	controlPath: string;
 	key: string;
 	creds: HostCreds;
@@ -160,7 +158,7 @@ function fail(
 ): SshToolResult {
 	return {
 		content: [{ type: "text", text }],
-		details: makeDetails(call.command, host, call.sudo, call.reason, fields),
+		details: { ...sshBase(call, host), ...fields },
 		...(fields.outcome === "error" ? { isError: true } : {}),
 	};
 }
@@ -441,7 +439,6 @@ function commandResult(
 	loginPassword: string | undefined,
 ): SshToolResult {
 	const { operation, host, key } = call;
-	const { sudo } = operation;
 	// SSH auth failure → drop the bad login password from the cache so the next call re-prompts.
 	if (detectSshFailure(result.code, result.stderr)) {
 		credCache.delete(key);
@@ -466,10 +463,7 @@ function commandResult(
 	);
 	return {
 		content: output.content,
-		details: makeDetails(operation.command, host, sudo, operation.reason, {
-			...output.fields,
-			...via,
-		}),
+		details: { ...call.base, ...output.fields, ...via },
 		isError: output.isError,
 	};
 }
@@ -481,7 +475,7 @@ function runApproved(
 	onUpdate: AgentToolUpdateCallback<SshResultDetails> | undefined,
 ) {
 	const { operation, host, spec, controlPath, sig, params } = call;
-	const { action, command, sudo, reason, direction, source, destination, recursive } = operation;
+	const { action, command, sudo, direction, source, destination, recursive } = operation;
 	const loginPassword = call.creds.loginPassword;
 	const sudoPassword = call.creds.sudoPassword;
 	const via = authVia(loginPassword, connection);
@@ -496,33 +490,23 @@ function runApproved(
 					text: cancelled ? "ssh_run cancelled." : `ssh_run failed: ${getErrorMessage(error)}`,
 				},
 			],
-			details: makeDetails(
-				command,
-				host,
-				sudo,
-				reason,
-				cancelled
-					? { outcome: "cancelled", cancellationKind: "aborted" }
-					: { outcome: "error", errorKind: "execution" },
-			),
+			details: {
+				...call.base,
+				...(cancelled
+					? { outcome: "cancelled" as const, cancellationKind: "aborted" as const }
+					: { outcome: "error" as const, errorKind: "execution" as const }),
+			},
 			isError: !cancelled,
 		}),
 		execute: async ({ update, onCleanup }): Promise<SshToolResult> => {
 			let spinnerFrame = 0;
 			const updateTransferPresentation = () => {
 				const verb = direction === "download" ? "Downloading from" : "Uploading to";
-				updatePresentation(
-					update,
-					command,
-					host,
-					sudo,
-					reason,
-					"running",
-					`${SPINNER[spinnerFrame] ?? ""} ${verb} ${host}…`,
-				);
+				const text = `${SPINNER[spinnerFrame] ?? ""} ${verb} ${host}…`;
+				gatedProgress(update, call.base, "running", text);
 			};
 			if (action === "file") updateTransferPresentation();
-			else updatePresentation(update, command, host, sudo, reason, "running");
+			else gatedProgress(update, call.base, "running", `Running on ${host}…`);
 			// ponytail: spinner shows liveness only; SCP has no stable byte-progress API.
 			// Use an SFTP client with byte callbacks if percentage progress is needed.
 			const spinnerTimer =
@@ -567,14 +551,15 @@ function runApproved(
 				return {
 					content: [{ type: "text", text: result.stdout }],
 					structuredContent: result.stdout,
-					details: makeDetails(command, host, sudo, reason, {
+					details: {
+						...call.base,
 						outcome: "success",
 						exitCode: 0,
 						...via,
 						lineCount: outputLineCount(result.stdout),
 						_render: result.stdout,
 						...(result.view ? { view: result.view } : {}),
-					}),
+					},
 				};
 			}
 			const result =
@@ -604,7 +589,7 @@ function runApproved(
 								text: "Host key reset. Retry the SSH operation; the command or transfer was not rerun.",
 							},
 						],
-						details: makeDetails(command, host, sudo, reason, { outcome: "cancelled" }),
+						details: { ...call.base, outcome: "cancelled" },
 					}
 				);
 			}
@@ -670,14 +655,8 @@ async function execute(
 			errorKind: "no-ui",
 		});
 
-	updatePresentation(
-		onUpdate,
-		operation.command,
-		host,
-		operation.sudo,
-		operation.reason,
-		"awaiting-approval",
-	);
+	const base = sshBase(operation, host);
+	gatedProgress(onUpdate, base, "awaiting-approval", "Awaiting approval…");
 	// Keep original target for execution so alias-specific IdentityFile,
 	// ProxyJump, and other SSH config options still apply.
 	const call: Call = {
@@ -686,6 +665,7 @@ async function execute(
 		fileAction,
 		spec,
 		host,
+		base,
 		controlPath: controlPathFor(effectiveSpec),
 		key,
 		creds: credCache.get(key) ?? {},
@@ -730,13 +710,7 @@ async function execute(
 		overlayResult.action === "approved" &&
 		((needLogin && !collected.login) || (needSudo && !collected.sudo));
 	if (overlayResult.action !== "approved" || missing)
-		return cancelResult(
-			operation.command,
-			host,
-			operation.sudo,
-			operation.reason,
-			overlayResult.action,
-		);
+		return gatedCancelResult(base, overlayResult.action);
 
 	// Plain "Allow — …" approves this call only. "session" is the sole way to skip later prompts:
 	// for non-privileged commands it remembers the host; under /nuclear, for root it relies on the
