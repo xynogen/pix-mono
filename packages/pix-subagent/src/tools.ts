@@ -1,7 +1,6 @@
 /**
- * tools.ts — The 4 LLM-callable tool definitions:
- *   agent          — spawn a sub-agent (fg or bg)
- *   agent_control  — discover, inspect, steer, or stop agents
+ * tools.ts — the `agent` tool: spawn a sub-agent (fg or bg).
+ * `agent_control` lives in ./control.ts.
  *
  * Design notes:
  * - volatile model/type catalogs live behind agent_control, not the agent schema.
@@ -21,45 +20,27 @@
 import { lookupBenchmark } from "@xynogen/pix-data";
 import { commandPreview } from "@xynogen/pix-pretty/command-preview";
 import { bodyText, frameToolResult, glyphBody, titleBlock } from "@xynogen/pix-pretty/frame";
-import { hideCollapsedToolCall, renderCall, renderTitle } from "@xynogen/pix-pretty/render-row";
+import { renderTitle } from "@xynogen/pix-pretty/render-row";
 import { getTextContent, makeErrorResult } from "@xynogen/pix-pretty/result";
 import { Text, truncateToWidth } from "@xynogen/pix-pretty/tui";
 import { describeActivity, formatContext } from "@xynogen/pix-pretty/widget-format";
 import { type CollapseState, tickCollapse } from "@xynogen/pix-runtime/collapse";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import { defineTool } from "@xynogen/pix-runtime/host";
-import { agentDir, projectRel } from "@xynogen/pix-runtime/paths";
 import { Type } from "typebox";
 import { type AgentManager, DEFAULT_MAX_RETAINED } from "./agent-manager.ts";
-import {
-	getAgentConversation,
-	getAgentLastTurns,
-	normalizeMaxTurns,
-	SUBAGENT_TOOL_NAMES,
-} from "./agent-runner.ts";
+import { normalizeMaxTurns, SUBAGENT_TOOL_NAMES } from "./agent-runner.ts";
 import { BUILTIN_TOOL_NAMES, getAgentConfig, getAvailableTypes, getConfig } from "./agent-types.ts";
+import { textResult } from "./control.ts";
 import { resolveAgentInvocationConfig } from "./invocation-config.ts";
-import {
-	listAvailable,
-	type ModelEntry,
-	type ModelRegistry,
-	resolveModel,
-} from "./model-resolver.ts";
+import { resolveModel } from "./model-resolver.ts";
 import {
 	agentFinishedParts,
 	formatAgentCall,
 	formatAgentFinishedLine,
 	formatAgentRunningLine,
-	renderAgentUtilityResult,
 } from "./tool-render.ts";
-import type {
-	AgentActivity,
-	AgentDetails,
-	AgentInfoResultDetails,
-	AgentInvocation,
-	AgentResultDetails,
-	AgentSteerResultDetails,
-} from "./types.ts";
+import type { AgentActivity, AgentDetails, AgentInvocation } from "./types.ts";
 import { getSessionContextUsage, type SessionLike } from "./usage.ts";
 
 export {
@@ -82,16 +63,6 @@ export {
 } from "./tool-render.ts";
 export type { AgentActivity, AgentDetails, Theme } from "./types.ts";
 
-function textResult(
-	msg: string,
-	details?: AgentDetails | AgentInfoResultDetails | AgentResultDetails | AgentSteerResultDetails,
-) {
-	return {
-		content: [{ type: "text" as const, text: msg }],
-		details: details as unknown,
-	};
-}
-
 /** Strip provider prefix + date suffix for a compact model label. e.g. "anthropic/claude-haiku-4-5-20251001" → "haiku-4-5" */
 export function shortModelLabel(model: { provider: string; id: string; name?: string }): string {
 	// prefer name, strip "Claude " prefix
@@ -100,256 +71,10 @@ export function shortModelLabel(model: { provider: string; id: string; name?: st
 	return id;
 }
 
-// ── compact tool description + on-demand discovery ──────────────────────────
+// ── compact tool description ────────────────────────────────────────────────
 
 export function buildAgentToolDescription(): string {
 	return "Launch a sub-agent only for delegated work; use direct tools for known tasks. Call agent_control(action:'info') to discover types, models, or active IDs. Keep prompts self-contained and never fork/inherit parent context. Use thinking medium or high; anything above high requires prior user approval after a concrete benefit and cost/latency justification. Omit model to inherit the parent model.";
-}
-
-export function agentTypeGuidance(): string {
-	return `Pass one type name to agent.type. Custom agents: ${projectRel("agents")}/*.md or ${agentDir()}/agents/*.md (project overrides global).`;
-}
-
-function normalizeQuery(query: unknown): string {
-	return typeof query === "string" ? query.trim().toLocaleLowerCase() : "";
-}
-
-function boundedLimit(limit: unknown): number {
-	return typeof limit === "number" && Number.isFinite(limit)
-		? Math.max(1, Math.min(50, Math.floor(limit)))
-		: 20;
-}
-
-export function listAgentTypes(query?: string, limit = 20): string[] {
-	const needle = normalizeQuery(query);
-	return getAvailableTypes()
-		.map((name) => {
-			const cfg = getAgentConfig(name);
-			const description = (cfg?.description ?? name).replace(/\s+/g, " ").trim();
-			const tools = cfg?.builtinToolNames;
-			return {
-				name,
-				line: `- ${name}: ${description} (tools:${!tools || tools.length === BUILTIN_TOOL_NAMES.length ? "*" : tools.join(",")})`,
-				search: `${name} ${description}`.toLocaleLowerCase(),
-			};
-		})
-		.filter((entry) => !needle || entry.search.includes(needle))
-		.slice(0, boundedLimit(limit))
-		.map((entry) => entry.line);
-}
-
-export function listAgentModels(registry: ModelRegistry, query?: string, limit = 20): string[] {
-	const needle = normalizeQuery(query);
-	return listAvailable(registry)
-		.filter((line) => !needle || line.toLocaleLowerCase().includes(needle))
-		.slice(0, boundedLimit(limit));
-}
-
-export function describeParentModel(registry: ModelRegistry, model?: ModelEntry): string {
-	if (!model) return "unknown";
-	const id = `${model.provider}/${model.id}`;
-	return listAvailable(registry).find((line) => line === id || line.startsWith(`${id}  —`)) ?? id;
-}
-
-export function createAgentInfoTool(reloadCustomAgents: () => void, manager?: AgentManager) {
-	return defineTool({
-		name: "agent_info",
-		label: "Agent Info",
-		renderShell: "self",
-		description:
-			"List runtime agent types, available models, or agent IDs (running plus retained finished).",
-		parameters: Type.Object({
-			kind: Type.Enum(["types", "models", "active"] as const, {
-				type: "string",
-				description:
-					'Catalog: "types" = roles/tools; "models" = available models; "active" = agent IDs (running/queued plus retained finished, so completed IDs stay recoverable).',
-			}),
-			query: Type.Optional(Type.String({ description: "Optional text filter." })),
-			limit: Type.Optional(
-				Type.Number({
-					description: "Maximum results (default 20, max 50).",
-					minimum: 1,
-					maximum: 50,
-				}),
-			),
-		}),
-		renderCall(args, theme, renderCtx) {
-			const text = new Text("", 0, 0);
-			if (
-				hideCollapsedToolCall(renderCtx.state as CollapseState, renderCtx.expanded, (value) =>
-					text.setText(value),
-				)
-			)
-				return text;
-			const kind = String(args.kind ?? "types");
-			const query = typeof args.query === "string" && args.query ? ` “${args.query}”` : "";
-			text.setText(`${renderTitle(theme, "agent_info", renderCtx)} ${kind}${query}`);
-			return text;
-		},
-
-		renderResult(result, { expanded, isPartial }, theme, renderCtx) {
-			return renderAgentUtilityResult(result, expanded, isPartial, theme, renderCtx);
-		},
-
-		async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
-			const query = params.query as string | undefined;
-			const limit = boundedLimit(params.limit);
-			if (params.kind === "types") reloadCustomAgents();
-			let lines: string[];
-			let rows: AgentInfoResultDetails["rows"];
-			let heading: string;
-			let guidance: string;
-			let parent = "";
-			if (params.kind === "models") {
-				lines = listAgentModels(ctx.modelRegistry, query, limit);
-				heading = "Available models";
-				guidance =
-					"Pass provider/id or a fuzzy name to agent.model; omit model to inherit the parent.";
-				parent = `Current parent: ${describeParentModel(ctx.modelRegistry, ctx.model)}\n\n`;
-			} else if (params.kind === "active") {
-				const needle = normalizeQuery(query);
-				// Show running/queued first, then retained finished agents (still in the
-				// ring buffer) so their IDs stay recoverable for agent_control result.
-				const rank = (s: string) => (s === "running" || s === "queued" ? 0 : 1);
-				rows = (manager?.listAgents() ?? [])
-					.sort((a, b) => rank(a.status) - rank(b.status))
-					.map((record) => ({
-						id: record.id,
-						status: record.status,
-						type: record.type,
-						modelName: record.invocation?.modelName,
-						description: record.description,
-					}))
-					.filter(
-						(row) =>
-							!needle ||
-							`${row.id} ${row.status} ${row.type} ${row.modelName ?? ""} ${row.description}`
-								.toLocaleLowerCase()
-								.includes(needle),
-					)
-					.slice(0, limit);
-				lines = rows.map(
-					(row) =>
-						`${row.id}  — ${row.status} · ${row.type}${row.modelName ? ` [${row.modelName}]` : ""} · ${row.description}`,
-				);
-				heading = "Agents";
-				guidance = "Pass an ID to agent_control with action steer/stop/result.";
-			} else {
-				lines = listAgentTypes(query, limit);
-				heading = "Available agent types";
-				guidance = agentTypeGuidance();
-			}
-			return textResult(
-				`${parent}${heading}${query ? ` matching “${query}”` : ""}:\n${lines.join("\n") || "(none)"}\n\n${guidance}`,
-				{
-					_type: "agent-info",
-					kind: params.kind,
-					query,
-					count: lines.length,
-					rows,
-					guidance,
-				},
-			);
-		},
-	});
-}
-
-// ── agent_control tool ───────────────────────────────────────────────────────
-
-export function createAgentControlTool(
-	manager: AgentManager,
-	agentActivity: Map<string, AgentActivity>,
-	reloadCustomAgents: () => void,
-) {
-	const info = createAgentInfoTool(reloadCustomAgents, manager);
-	const result = createAgentResultTool(manager, agentActivity);
-	const steer = createAgentSteerTool(manager);
-	return defineTool({
-		name: SUBAGENT_TOOL_NAMES.CONTROL,
-		label: "Agent Control",
-		renderShell: "self",
-		description:
-			"Inspect agent types/models/active IDs, retrieve output, redirect a running agent, or stop it.",
-		parameters: Type.Object({
-			action: Type.Enum(["info", "result", "steer", "stop"] as const, {
-				type: "string",
-				description: "Operation to perform.",
-			}),
-			kind: Type.Optional(
-				Type.Enum(["types", "models", "active"] as const, {
-					type: "string",
-					description: "For info: catalog to list. Defaults to active.",
-				}),
-			),
-			agent_id: Type.Optional(Type.String({ description: "For result/steer/stop: agent ID." })),
-			message: Type.Optional(Type.String({ description: "For steer: instruction to inject." })),
-			force: Type.Optional(
-				Type.Boolean({
-					description:
-						"For stop: force-kill immediately instead of the default graceful stop (which asks the agent to summarize its progress first, so partial work isn't lost).",
-				}),
-			),
-			query: Type.Optional(Type.String({ description: "For info: optional text filter." })),
-			limit: Type.Optional(
-				Type.Number({ description: "For info: max results (default 20, max 50).", minimum: 1 }),
-			),
-			verbose: Type.Optional(
-				Type.Boolean({ description: "For result: return full conversation history." }),
-			),
-			turns: Type.Optional(
-				Type.Number({ description: "For result: return only last N turns.", minimum: 1 }),
-			),
-		}),
-		renderCall: renderCall(
-			"agent_control",
-			(args) =>
-				args.action === "info" || !args.action
-					? String(args.kind ?? "active")
-					: String(args.agent_id ?? ""),
-			(args) => String(args.action ?? "info"),
-		),
-		renderResult(result, { expanded, isPartial }, theme, renderCtx) {
-			return renderAgentUtilityResult(result, expanded, isPartial, theme, renderCtx);
-		},
-		async execute(toolCallId, params, signal, onUpdate, ctx) {
-			if (params.action === "info") {
-				return info.execute(
-					toolCallId,
-					{ kind: params.kind ?? "active", query: params.query, limit: params.limit },
-					signal,
-					onUpdate,
-					ctx,
-				);
-			}
-			if (!params.agent_id)
-				return makeErrorResult(`Missing required 'agent_id' for ${params.action}.`, undefined);
-			if (params.action === "result") {
-				return result.execute(
-					toolCallId,
-					{
-						agent_id: params.agent_id,
-						verbose: params.verbose,
-						turns: params.turns,
-					},
-					signal,
-					onUpdate,
-					ctx,
-				);
-			}
-			return steer.execute(
-				toolCallId,
-				{
-					agent_id: params.agent_id,
-					action: params.action,
-					message: params.message,
-					force: params.force,
-				},
-				signal,
-				onUpdate,
-				ctx,
-			);
-		},
-	});
 }
 
 // ── agent tool ───────────────────────────────────────────────────────────────
@@ -508,15 +233,7 @@ export function createAgentTool(
 			}
 			reloadCustomAgents();
 
-			// Resolve agent type — accept the new `type` key, with the legacy
-			// `subagent_type` spelling kept as a fallback so RPC/older callers
-			// and persisted invocations don't break. The typed schema no longer
-			// declares the legacy key, so read it via a loose record view.
-			const looseParams = params as Record<string, unknown>;
-			const rawType =
-				(params.type as string | undefined) ??
-				(looseParams.subagent_type as string | undefined) ??
-				"general";
+			const rawType = (params.type as string | undefined) ?? "general";
 			const resolvedKey =
 				getAvailableTypes().find((t) => t.toLowerCase() === rawType.toLowerCase()) ?? rawType;
 			const subagentType = getAvailableTypes().includes(resolvedKey) ? resolvedKey : "general";
@@ -525,13 +242,10 @@ export function createAgentTool(
 			const displayName = getConfig(subagentType).displayName;
 			const customConfig = getAgentConfig(subagentType);
 
-			// Accept new short keys plus the legacy long spellings (backward compat).
 			const resolvedConfig = resolveAgentInvocationConfig(customConfig, {
 				model: params.model as string | undefined,
 				thinking: params.thinking as string | undefined,
 				turns: params.turns as number | undefined,
-				// Legacy spelling — read via the loose view since the schema dropped it.
-				max_turns: looseParams.max_turns as number | undefined,
 			});
 
 			// Resolve model — ALWAYS compute modelName (the pix twist)
@@ -879,276 +593,6 @@ async function runForeground(
  */
 export function runsInBackground(background: unknown): boolean {
 	return background !== false;
-}
-
-// ── agent_result tool ────────────────────────────────────────────────────────
-
-export function createAgentResultTool(
-	manager: AgentManager,
-	agentActivity: Map<string, AgentActivity>,
-) {
-	return defineTool({
-		name: "agent_result",
-		label: "Agent Result",
-		renderShell: "self",
-		description:
-			"Retrieve a previous agent result by ID. Results are delivered automatically; do not use this to wait or poll. verbose=true returns full conversation history. turns=N returns only the last N turns — also works for agents stopped or aborted mid-task.",
-		parameters: Type.Object({
-			agent_id: Type.String({
-				description: "The agent ID returned by the agent tool.",
-			}),
-			verbose: Type.Optional(
-				Type.Boolean({
-					description:
-						"true = full conversation history; false (default) = latest assistant text only.",
-				}),
-			),
-			turns: Type.Optional(
-				Type.Number({
-					description:
-						"Return only the last N turns (assistant + tool activity). Takes precedence over verbose. Useful for recovering partial work from a terminated agent.",
-					minimum: 1,
-				}),
-			),
-		}),
-
-		renderCall(args, theme, renderCtx) {
-			const text = new Text("", 0, 0);
-			if (
-				hideCollapsedToolCall(renderCtx.state as CollapseState, renderCtx.expanded, (value) =>
-					text.setText(value),
-				)
-			)
-				return text;
-			text.setText(
-				renderTitle(theme, "agent_result", renderCtx) +
-					" " +
-					theme.fg("accent", args.agent_id as string),
-			);
-			return text;
-		},
-
-		renderResult(result, { expanded, isPartial }, theme, renderCtx) {
-			return renderAgentUtilityResult(result, expanded, isPartial, theme, renderCtx);
-		},
-
-		async execute(_toolCallId, params) {
-			const id = params.agent_id as string;
-			const record = manager.getRecord(id);
-			if (!record) {
-				return makeErrorResult(
-					`Agent not found: "${id}". Only the last ${DEFAULT_MAX_RETAINED} finished agents are kept per session (older ones are evicted), or the ID is wrong.`,
-					{
-						_type: "agent-result",
-						agentId: id,
-						status: "not-found",
-						verbose: params.verbose === true,
-						hasOutput: false,
-					},
-				);
-			}
-
-			// Suppress the pending completion nudge (result was consumed)
-			record.resultConsumed = true;
-
-			const turns =
-				typeof params.turns === "number" && Number.isFinite(params.turns) && params.turns >= 1
-					? Math.floor(params.turns)
-					: undefined;
-			if (turns != null && record.session) {
-				const text = getAgentLastTurns(record.session, turns) || "No conversation history yet.";
-				return textResult(text, {
-					_type: "agent-result",
-					agentId: id,
-					status: record.status,
-					verbose: false,
-					turns,
-					hasOutput: text !== "No conversation history yet.",
-				});
-			}
-
-			if (params.verbose && record.session) {
-				const convo = getAgentConversation(record.session);
-				const text = convo || "No conversation history yet.";
-				return textResult(text, {
-					_type: "agent-result",
-					agentId: id,
-					status: record.status,
-					verbose: true,
-					hasOutput: Boolean(convo),
-				});
-			}
-
-			const activity = agentActivity.get(id);
-			const output =
-				record.status === "running" ? activity?.responseText?.trim() : record.result?.trim();
-			const text =
-				output ||
-				(record.status === "running"
-					? "Agent is still running. No output yet."
-					: record.error?.trim() || "No output.");
-			return textResult(text, {
-				_type: "agent-result",
-				agentId: id,
-				status: record.status,
-				verbose: false,
-				hasOutput: Boolean(output),
-			});
-		},
-	});
-}
-
-// ── agent_steer tool (polymorphic: steer | stop) ────────────────────────────
-
-export function createAgentSteerTool(manager: AgentManager) {
-	return defineTool({
-		name: "agent_steer",
-		label: "Steer Agent",
-		renderShell: "self",
-		description:
-			"Redirect or stop a running agent. steer delivers a message after its current tool call; stop asks it to summarize its progress and finish (pass force: true to hard-kill immediately instead).",
-		parameters: Type.Object({
-			agent_id: Type.String({ description: "The agent ID to steer or stop." }),
-			action: Type.Optional(
-				Type.Enum(["steer", "stop"] as const, {
-					type: "string",
-					description:
-						'Required choice when provided. Enter exactly "steer" (default) to redirect with a message or "stop" to halt it (graceful by default: it summarizes progress first; pass force: true to hard-kill).',
-					default: "steer",
-				}),
-			),
-			message: Type.Optional(
-				Type.String({
-					description:
-						"The steering message to inject. Required for action='steer', ignored for action='stop'.",
-				}),
-			),
-			force: Type.Optional(
-				Type.Boolean({
-					description:
-						"For action='stop': force-kill immediately. Default (false) is a graceful stop that asks the agent to summarize its progress first, so partial findings aren't thrown away.",
-				}),
-			),
-		}),
-
-		renderCall(args, theme, renderCtx) {
-			const text = new Text("", 0, 0);
-			if (
-				hideCollapsedToolCall(renderCtx.state as CollapseState, renderCtx.expanded, (value) =>
-					text.setText(value),
-				)
-			)
-				return text;
-			const action = (args.action as string) || "steer";
-			const label = action === "stop" ? "agent_stop" : "agent_steer";
-			text.setText(
-				renderTitle(theme, label, renderCtx) +
-					" " +
-					theme.fg(action === "stop" ? "error" : "accent", args.agent_id as string),
-			);
-			return text;
-		},
-
-		renderResult(result, { expanded, isPartial }, theme, renderCtx) {
-			return renderAgentUtilityResult(result, expanded, isPartial, theme, renderCtx);
-		},
-
-		async execute(_toolCallId, params) {
-			const id = params.agent_id as string;
-			const action = ((params.action as string) || "steer") as "steer" | "stop";
-			const details = (outcome: AgentSteerResultDetails["outcome"]): AgentSteerResultDetails => ({
-				_type: "agent-steer",
-				agentId: id,
-				action,
-				outcome,
-			});
-			const record = manager.getRecord(id);
-			if (!record) return makeErrorResult(`Agent not found: "${id}".`, details("not-found"));
-
-			// ── stop action ───────────────────────────────────────────
-			if (action === "stop") {
-				const force = params.force === true;
-
-				// Graceful stop (default): steer a halt-and-summarize message so the
-				// agent wraps up and its final summary still fires back, instead of
-				// hard-killing mid-task and losing every partial finding.
-				if (!force) {
-					const outcome = manager.requestStop(id);
-					if (outcome === "stopped") {
-						return textResult(
-							`Agent "${id}" was queued and has been stopped before it started.`,
-							details("stopped"),
-						);
-					}
-					if (outcome === "not-running") {
-						const existing = record.result ?? "";
-						return textResult(
-							`Agent "${id}" is not running (status: ${record.status}).${existing ? `\nPartial output:\n${existing}` : ""}`,
-							details("already-finished"),
-						);
-					}
-					return textResult(
-						`Stop requested for agent "${id}" — it will summarize its progress and finish shortly; the summary is delivered automatically. To force-kill instead, retry with force: true.`,
-						details("stopped"),
-					);
-				}
-
-				// Force-kill: abort immediately, keeping only whatever partial text
-				// already streamed out.
-				const stopped = manager.abort(id);
-				if (!stopped) {
-					// Already finished — return whatever result it produced
-					const existing = record.result ?? "";
-					return textResult(
-						`Agent "${id}" is not running (status: ${record.status}).${existing ? `\nPartial output:\n${existing}` : ""}`,
-						details("already-finished"),
-					);
-				}
-
-				// Wait briefly for the session to flush its partial response text
-				// into record.result (the .then() handler runs async after abort).
-				await new Promise((r) => setTimeout(r, 200));
-
-				const partial = record.result ?? "";
-				const lines = [
-					`Agent "${id}" force-stopped.`,
-					partial
-						? `Partial output saved. Use agent_control(action: "result", agent_id: "${id}") to retrieve it.`
-						: "No output was captured before the agent was stopped.",
-				];
-				return textResult(lines.join("\n"), details("stopped"));
-			}
-
-			// ── steer action: inject message ──────────────────────────
-			const message = params.message as string | undefined;
-			if (!message) {
-				return makeErrorResult(
-					"Missing required 'message' parameter for steer action.",
-					details("invalid"),
-				);
-			}
-
-			if (record.session) {
-				try {
-					await record.session.steer(message);
-					return textResult(`Steering message delivered to agent "${id}".`, details("delivered"));
-				} catch (err) {
-					return makeErrorResult(
-						`Failed to steer agent: ${getErrorMessage(err)}`,
-						details("error"),
-					);
-				}
-			}
-
-			// Session not ready yet — queue the steer
-			if (!record.pendingSteers) record.pendingSteers = [];
-			record.pendingSteers.push(message);
-			return textResult(
-				`Agent "${id}" session not yet ready. Steer queued and will be delivered on session start.`,
-				details("queued"),
-			);
-		},
-	});
 }
 
 // ── shared helpers ───────────────────────────────────────────────────────────

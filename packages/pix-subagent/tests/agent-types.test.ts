@@ -103,10 +103,6 @@ test("caller params.turns always wins over agentConfig.maxTurns", () => {
 	const r1 = resolveAgentInvocationConfig(customConfig, { turns: 5 });
 	expect(r1.maxTurns).toBe(5);
 
-	// Legacy max_turns spelling also wins
-	const r2 = resolveAgentInvocationConfig(customConfig, { max_turns: 3 });
-	expect(r2.maxTurns).toBe(3);
-
 	// Caller silent → config maxTurns applies as default
 	const r3 = resolveAgentInvocationConfig(customConfig, {});
 	expect(r3.maxTurns).toBe(10);

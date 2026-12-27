@@ -1,8 +1,7 @@
 /**
  * types.ts — Type definitions for the pix-subagent system.
  *
- * Ported from tintinweb/pi-subagents (MIT) with trimmed deferred fields:
- * memory, isolation, worktree, joinMode, scheduling.
+ * Ported from tintinweb/pi-subagents (MIT).
  */
 
 import type { ThinkingLevel } from "@xynogen/pix-data/ai";

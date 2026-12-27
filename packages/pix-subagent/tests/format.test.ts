@@ -1,15 +1,17 @@
 import { expect, test } from "bun:test";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import { registerAgents } from "../src/agent-types.ts";
-import type { ModelRegistry } from "../src/model-resolver.ts";
 import {
 	agentTypeGuidance,
-	buildAgentToolDescription,
 	createAgentControlTool,
-	createAgentInfoTool,
-	createAgentSteerTool,
-	createAgentTool,
 	describeParentModel,
+	listAgentModels,
+	listAgentTypes,
+} from "../src/control.ts";
+import type { ModelRegistry } from "../src/model-resolver.ts";
+import {
+	buildAgentToolDescription,
+	createAgentTool,
 	fmtTokenCount,
 	formatAgentCall,
 	formatAgentCompletedLine,
@@ -19,8 +21,6 @@ import {
 	formatTokens,
 	formatToolUses,
 	formatTurns,
-	listAgentModels,
-	listAgentTypes,
 } from "../src/tools.ts";
 import { describeActivity, formatSpeed } from "../src/ui/widget.ts";
 
@@ -49,18 +49,15 @@ test("agent_control exposes consolidated action enum", () => {
 	expect(action.enum).toEqual(["info", "result", "steer", "stop"]);
 });
 
-test("agent_info exposes kind as a string enum with actionable guidance", () => {
-	const tool = createAgentInfoTool(() => {});
+test("agent_control exposes kind as a string enum", () => {
+	const tool = createAgentControlTool({} as never, new Map(), () => {});
 	const parameters = tool.parameters as {
-		properties: { kind: { type?: string; enum?: string[]; description?: string } };
+		properties: { kind: { type?: string; enum?: string[] } };
 	};
 	const kind = parameters.properties.kind;
 
 	expect(kind.type).toBe("string");
 	expect(kind.enum).toEqual(["types", "models", "active"]);
-	expect(kind.description).toBe(
-		'Catalog: "types" = roles/tools; "models" = available models; "active" = agent IDs (running/queued plus retained finished, so completed IDs stay recoverable).',
-	);
 });
 
 test("agent info lists active IDs usable by agent_control", async () => {
@@ -152,19 +149,6 @@ test("agent exposes thinking as a guided string enum", () => {
 	expect(thinking?.description).toContain('"medium" (default)');
 	expect(thinking?.description).toContain('or "high"');
 	expect(thinking?.description).toContain("user explicitly approves");
-});
-
-test("agent_steer exposes action as a guided string enum", () => {
-	const tool = createAgentSteerTool({} as never);
-	const parameters = tool.parameters as {
-		properties: { action: { type?: string; enum?: string[]; description?: string } };
-	};
-	const action = parameters.properties.action;
-
-	expect(action?.type).toBe("string");
-	expect(action?.enum).toEqual(["steer", "stop"]);
-	expect(action?.description).toContain('exactly "steer"');
-	expect(action?.description).toContain('"stop"');
 });
 
 test("agent type discovery explains dynamic custom-agent locations", () => {

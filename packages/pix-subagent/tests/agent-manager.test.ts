@@ -6,9 +6,6 @@
  */
 
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { type AgentSession, createEventBus } from "@earendil-works/pi-coding-agent";
 import {
 	__resetAgentRunnersForTests,
@@ -20,7 +17,7 @@ import {
 	type OnAgentStart,
 } from "../src/agent-manager.ts";
 import type { ResumeResult, RunResult } from "../src/agent-runner.ts";
-import { createAgentSteerTool } from "../src/tools.ts";
+import { createAgentControlTool } from "../src/control.ts";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -246,7 +243,6 @@ describe("AgentManager", () => {
 		expect(calls[0]!.signal?.aborted).toBe(true);
 	});
 
-	// 4. spawn cwd validation
 	// requestStop: graceful stop steers a summarize message, keeps agent running
 	test("requestStop() on running agent → steers summarize, stays running", () => {
 		const steers: string[] = [];
@@ -290,39 +286,6 @@ describe("AgentManager", () => {
 		installFakeRunAgent();
 		manager = new AgentManager(undefined, 4);
 		expect(manager.requestStop("nope")).toBe("not-running");
-	});
-
-	test("spawn with relative cwd throws", () => {
-		installFakeRunAgent();
-		manager = new AgentManager(undefined, 4);
-		expect(() =>
-			manager.spawn(pi, ctx, "general", "task", {
-				description: "test",
-				cwd: "relative/path",
-			}),
-		).toThrow("absolute path");
-	});
-
-	test("spawn with non-existent absolute cwd throws", () => {
-		installFakeRunAgent();
-		manager = new AgentManager(undefined, 4);
-		expect(() =>
-			manager.spawn(pi, ctx, "general", "task", {
-				description: "test",
-				cwd: "/nonexistent-dir-xyz",
-			}),
-		).toThrow("does not exist");
-	});
-
-	test("spawn with undefined cwd is fine", () => {
-		installFakeRunAgent();
-		manager = new AgentManager(undefined, 4);
-		// Should not throw
-		const id = manager.spawn(pi, ctx, "general", "task", {
-			description: "test",
-			cwd: undefined,
-		});
-		expect(id).toBeTruthy();
 	});
 
 	// 5. abortAll()
@@ -533,100 +496,6 @@ describe("AgentManager", () => {
 		expect(await resumed).toMatchObject({ status: "stopped", error: "aborted" });
 	});
 
-	// ── hasRunning ──────────────────────────────────────────────────────────
-
-	test("hasRunning() returns false with no agents", () => {
-		manager = new AgentManager(undefined, 4);
-		expect(manager.hasRunning()).toBe(false);
-	});
-
-	test("hasRunning() returns true when an agent is running", () => {
-		installFakeRunAgent();
-		manager = new AgentManager(undefined, 4);
-		manager.spawn(pi, ctx, "general", "task", {
-			description: "test",
-			isBackground: true,
-		});
-		expect(manager.hasRunning()).toBe(true);
-	});
-
-	test("hasRunning() returns true when an agent is queued", () => {
-		installFakeRunAgent();
-		manager = new AgentManager(undefined, 1);
-		manager.spawn(pi, ctx, "general", "task 1", {
-			description: "first",
-			isBackground: true,
-		});
-		manager.spawn(pi, ctx, "general", "task 2", {
-			description: "second",
-			isBackground: true,
-		});
-		expect(manager.hasRunning()).toBe(true);
-	});
-
-	test("hasRunning() returns false after all agents complete", async () => {
-		const calls = installFakeRunAgent();
-		manager = new AgentManager(undefined, 4);
-		manager.spawn(pi, ctx, "general", "task", {
-			description: "test",
-			isBackground: true,
-		});
-		calls[0]!.resolve();
-		await new Promise((r) => setTimeout(r, 10));
-		expect(manager.hasRunning()).toBe(false);
-	});
-
-	// ── waitForAll ─────────────────────────────────────────────────────────
-
-	test("waitForAll() resolves when all agents complete", async () => {
-		const calls = installFakeRunAgent();
-		manager = new AgentManager(undefined, 4);
-
-		manager.spawn(pi, ctx, "general", "task 1", {
-			description: "first",
-			isBackground: true,
-		});
-		manager.spawn(pi, ctx, "general", "task 2", {
-			description: "second",
-			isBackground: true,
-		});
-
-		// Resolve both after a tick
-		setTimeout(() => {
-			calls[0]!.resolve();
-			calls[1]!.resolve();
-		}, 5);
-
-		await manager.waitForAll();
-
-		expect(manager.hasRunning()).toBe(false);
-		const agents = manager.listAgents();
-		expect(agents.every((a) => a.status === "completed")).toBe(true);
-	});
-
-	test("waitForAll() drains queue (maxConcurrent=1, 2 agents)", async () => {
-		const calls = installFakeRunAgent();
-		manager = new AgentManager(undefined, 1);
-
-		manager.spawn(pi, ctx, "general", "task 1", {
-			description: "first",
-			isBackground: true,
-		});
-		manager.spawn(pi, ctx, "general", "task 2", {
-			description: "second",
-			isBackground: true,
-		});
-
-		// Resolve agents as they start
-		setTimeout(() => calls[0]!.resolve(), 5);
-		setTimeout(() => calls[1]?.resolve(), 20);
-
-		await manager.waitForAll();
-
-		expect(manager.hasRunning()).toBe(false);
-		expect(calls.length).toBe(2); // both were actually started
-	});
-
 	// ── listAgents ordering ────────────────────────────────────────────────
 
 	test("listAgents() returns all spawned agents", () => {
@@ -707,29 +576,9 @@ describe("AgentManager", () => {
 		await new Promise((r) => setTimeout(r, 10));
 	});
 
-	// ── bypassQueue ────────────────────────────────────────────────────────
+	// ── concurrency limit ──────────────────────────────────────────────────
 
-	test("bypassQueue: true starts immediately even at concurrency limit", () => {
-		installFakeRunAgent();
-		manager = new AgentManager(undefined, 1);
-
-		// Fill the single slot
-		manager.spawn(pi, ctx, "general", "task 1", {
-			description: "first",
-			isBackground: true,
-		});
-
-		// Bypass should start immediately despite limit
-		const bypassId = manager.spawn(pi, ctx, "general", "task 2", {
-			description: "bypass",
-			isBackground: true,
-			bypassQueue: true,
-		});
-
-		expect(manager.getRecord(bypassId)?.status).toBe("running");
-	});
-
-	test("without bypassQueue, excess agents are queued", () => {
+	test("excess agents are queued", () => {
 		installFakeRunAgent();
 		manager = new AgentManager(undefined, 1);
 
@@ -819,7 +668,6 @@ describe("AgentManager", () => {
 		manager.dispose();
 
 		expect(manager.listAgents()).toEqual([]);
-		expect(manager.hasRunning()).toBe(false);
 	});
 
 	// ── abort edge cases ───────────────────────────────────────────────────
@@ -1046,12 +894,14 @@ describe("completion callback and queued stop", () => {
 
 	test("throwing onComplete on a failed queued start keeps draining", async () => {
 		const calls = installFakeRunAgent();
-		manager = new AgentManager(throwing, 1);
+		let starts = 0;
+		// The second start throws, as a queued agent leaves the queue.
+		manager = new AgentManager(throwing, 1, () => {
+			if (++starts === 2) throw new Error("start boom");
+		});
 		const first = manager.spawn(pi, ctx, "general", "1", bg("first"));
-		const dir = mkdtempSync(join(tmpdir(), "subagent-"));
-		const broken = manager.spawn(pi, ctx, "general", "2", { ...bg("broken"), cwd: dir });
+		const broken = manager.spawn(pi, ctx, "general", "2", bg("broken"));
 		const last = manager.spawn(pi, ctx, "general", "3", bg("last"));
-		rmSync(dir, { recursive: true });
 		const run = manager.getRecord(first)!.promise!;
 
 		calls[0]!.resolve();
@@ -1080,7 +930,7 @@ describe("completion callback and queued stop", () => {
 		manager.spawn(pi, ctx, "general", "1", bg("first"));
 		const queued = manager.spawn(pi, ctx, "general", "2", bg("second"));
 
-		const result = await createAgentSteerTool(manager).execute(
+		const result = await createAgentControlTool(manager, new Map(), () => {}).execute(
 			"call",
 			{ agent_id: queued, action: "stop" },
 			undefined,

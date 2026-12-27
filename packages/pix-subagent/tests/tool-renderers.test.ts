@@ -1,12 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { COLLAPSED_TOOL_GLYPH, padIcon } from "@xynogen/pix-pretty/render-row";
-import {
-	createAgentControlTool,
-	createAgentInfoTool,
-	createAgentResultTool,
-	createAgentSteerTool,
-	createAgentTool,
-} from "../src/tools.ts";
+import { createAgentControlTool } from "../src/control.ts";
+import { createAgentTool } from "../src/tools.ts";
 
 // Markers are width-normalized (padIcon) so wide and narrow glyphs share a column.
 const OK = padIcon(COLLAPSED_TOOL_GLYPH.success);
@@ -120,8 +115,8 @@ function renderCall(
 
 describe("expanded subagent result framing", () => {
 	test("frames completed agent_info result green but leaves collapsed summary unframed", async () => {
-		const tool = createAgentInfoTool(() => {});
-		const result = await execute(tool, { kind: "models", limit: 5 }, ctx);
+		const tool = createAgentControlTool({} as never, new Map(), () => {});
+		const result = await execute(tool, { action: "info", kind: "models", limit: 5 }, ctx);
 		expectFrame(renderFramed(tool, result, true), "success");
 		expectUnframed(renderFramed(tool, result, false));
 		expectUnframed(renderFramed(tool, result, true, true));
@@ -141,7 +136,7 @@ describe("expanded subagent result framing", () => {
 		);
 		expectFrame(
 			renderFramed(
-				createAgentInfoTool(() => {}),
+				createAgentControlTool({} as never, new Map(), () => {}),
 				errorResult,
 				true,
 				false,
@@ -184,8 +179,12 @@ describe("expanded subagent result framing", () => {
 				error: status === "error" ? "failed" : undefined,
 				resultConsumed: false,
 			};
-			const tool = createAgentResultTool({ getRecord: () => record } as never, new Map());
-			return [tool, await execute(tool, { agent_id: "abc123" })] as const;
+			const tool = createAgentControlTool(
+				{ getRecord: () => record } as never,
+				new Map(),
+				() => {},
+			);
+			return [tool, await execute(tool, { action: "result", agent_id: "abc123" })] as const;
 		};
 
 		let [tool, result] = await resultFor("completed");
@@ -199,15 +198,19 @@ describe("expanded subagent result framing", () => {
 		expectUnframed(renderFramed(tool, result, true));
 		expectFrame(renderFramed(tool, result, true, false, true), "error");
 
-		tool = createAgentResultTool({ getRecord: () => undefined } as never, new Map());
-		result = await execute(tool, { agent_id: "missing" });
+		tool = createAgentControlTool({ getRecord: () => undefined } as never, new Map(), () => {});
+		result = await execute(tool, { action: "result", agent_id: "missing" });
 		expectFrame(renderFramed(tool, result, true), "error");
 	});
 
 	test("frames delivered agent_steer green and failures red without framing queued warnings", async () => {
-		let tool = createAgentSteerTool({
-			getRecord: () => ({ status: "running", session: { steer: async () => {} } }),
-		} as never);
+		let tool = createAgentControlTool(
+			{
+				getRecord: () => ({ status: "running", session: { steer: async () => {} } }),
+			} as never,
+			new Map(),
+			() => {},
+		);
 		let result = await execute(tool, {
 			agent_id: "abc123",
 			action: "steer",
@@ -216,23 +219,31 @@ describe("expanded subagent result framing", () => {
 		expectFrame(renderFramed(tool, result, true), "success");
 		expectUnframed(renderFramed(tool, result, false));
 
-		tool = createAgentSteerTool({ getRecord: () => undefined } as never);
+		tool = createAgentControlTool({ getRecord: () => undefined } as never, new Map(), () => {});
 		result = await execute(tool, { agent_id: "missing", action: "steer", message: "focus" });
 		expectFrame(renderFramed(tool, result, true), "error");
 
-		tool = createAgentSteerTool({ getRecord: () => ({ status: "queued" }) } as never);
+		tool = createAgentControlTool(
+			{ getRecord: () => ({ status: "queued" }) } as never,
+			new Map(),
+			() => {},
+		);
 		result = await execute(tool, { agent_id: "abc123", action: "steer", message: "focus" });
 		expectUnframed(renderFramed(tool, result, true));
 
-		tool = createAgentSteerTool({
-			getRecord: () => ({
-				status: "running",
-				result: "partial",
-				session: { steer: async () => {} },
-			}),
-			abort: () => true,
-			requestStop: () => "steered" as const,
-		} as never);
+		tool = createAgentControlTool(
+			{
+				getRecord: () => ({
+					status: "running",
+					result: "partial",
+					session: { steer: async () => {} },
+				}),
+				abort: () => true,
+				requestStop: () => "steered" as const,
+			} as never,
+			new Map(),
+			() => {},
+		);
 		result = await execute(tool, { agent_id: "abc123", action: "stop" });
 		expectUnframed(renderFramed(tool, result, true));
 		expectFrame(renderFramed(tool, result, true, false, true), "error");
@@ -241,18 +252,17 @@ describe("expanded subagent result framing", () => {
 
 describe("subagent utility compact renderers", () => {
 	test("use the self-rendered shell so compact status marks have no box padding", () => {
-		expect(createAgentInfoTool(() => {}).renderShell).toBe("self");
-		expect(createAgentResultTool({} as never, new Map()).renderShell).toBe("self");
-		expect(createAgentSteerTool({} as never).renderShell).toBe("self");
+		const tool = createAgentControlTool({} as never, new Map(), () => {});
+		expect(tool.renderShell).toBe("self");
 	});
 
 	test("hide the separate call heading after collapse and restore it on expansion", () => {
-		const cases: Array<[unknown, Record<string, unknown>]> = [
-			[createAgentInfoTool(() => {}), { kind: "types" }],
-			[createAgentResultTool({} as never, new Map()), { agent_id: "abc123" }],
-			[createAgentSteerTool({} as never), { agent_id: "abc123", action: "steer" }],
-		];
-		for (const [tool, args] of cases) {
+		const tool = createAgentControlTool({} as never, new Map(), () => {});
+		for (const args of [
+			{ action: "info", kind: "types" },
+			{ action: "result", agent_id: "abc123" },
+			{ action: "steer", agent_id: "abc123" },
+		]) {
 			expect(renderCall(tool, args, true)).toBe("");
 			expect(renderCall(tool, args, true, true)).not.toBe("");
 		}
@@ -396,8 +406,8 @@ describe("subagent utility compact renderers", () => {
 			};
 			const manager = { getRecord: () => record };
 			const activity = new Map([["abc123", { responseText: "Partial output" }]]);
-			const tool = createAgentResultTool(manager as never, activity as never);
-			const result = await execute(tool, { agent_id: "abc123", verbose: false });
+			const tool = createAgentControlTool(manager as never, activity as never, () => {});
+			const result = await execute(tool, { action: "result", agent_id: "abc123", verbose: false });
 			const output = render(tool, result);
 			expect(output).toContain(`${marker} agent_control result abc123 · ${label}`);
 			const exact = (result as { content: { text: string }[] }).content[0]?.text ?? "";
@@ -405,8 +415,12 @@ describe("subagent utility compact renderers", () => {
 			expect(record.resultConsumed).toBe(true);
 		}
 
-		const tool = createAgentResultTool({ getRecord: () => undefined } as never, new Map());
-		const result = await execute(tool, { agent_id: "missing", verbose: false });
+		const tool = createAgentControlTool(
+			{ getRecord: () => undefined } as never,
+			new Map(),
+			() => {},
+		);
+		const result = await execute(tool, { action: "result", agent_id: "missing", verbose: false });
 		expect(render(tool, result)).toContain(`${ERR} agent_control result missing · not found`);
 	});
 
@@ -419,8 +433,8 @@ describe("subagent utility compact renderers", () => {
 				messages: [{ role: "assistant", content: [{ type: "text", text: "Full chat" }] }],
 			},
 		};
-		const tool = createAgentResultTool({ getRecord: () => record } as never, new Map());
-		const result = await execute(tool, { agent_id: "abc123", verbose: true });
+		const tool = createAgentControlTool({ getRecord: () => record } as never, new Map(), () => {});
+		const result = await execute(tool, { action: "result", agent_id: "abc123", verbose: true });
 		expect((result as { details: { verbose: boolean } }).details.verbose).toBe(true);
 		expect(render(tool, result, true)).toContain(
 			(result as { content: { text: string }[] }).content[0]?.text ?? "",
@@ -429,21 +443,29 @@ describe("subagent utility compact renderers", () => {
 
 	test("agent steer and stop outcomes are metadata-driven", async () => {
 		const steerRecord = { status: "running", session: { steer: async () => {} } };
-		let tool = createAgentSteerTool({ getRecord: () => steerRecord } as never);
+		let tool = createAgentControlTool(
+			{ getRecord: () => steerRecord } as never,
+			new Map(),
+			() => {},
+		);
 		let result = await execute(tool, { agent_id: "abc123", action: "steer", message: "focus" });
 		expect(render(tool, result)).toContain(`${OK} agent_control steer abc123 · delivered`);
 
 		const queuedRecord: { status: string; pendingSteers?: string[] } = { status: "queued" };
-		tool = createAgentSteerTool({ getRecord: () => queuedRecord } as never);
+		tool = createAgentControlTool({ getRecord: () => queuedRecord } as never, new Map(), () => {});
 		result = await execute(tool, { agent_id: "abc123", action: "steer", message: "focus" });
 		expect(render(tool, result)).toContain(`${WARN} agent_control steer abc123 · queued`);
 
 		const stoppedRecord = { status: "running", result: "partial" };
-		tool = createAgentSteerTool({
-			getRecord: () => stoppedRecord,
-			abort: () => true,
-			requestStop: () => "steered" as const,
-		} as never);
+		tool = createAgentControlTool(
+			{
+				getRecord: () => stoppedRecord,
+				abort: () => true,
+				requestStop: () => "steered" as const,
+			} as never,
+			new Map(),
+			() => {},
+		);
 		result = await execute(tool, { agent_id: "abc123", action: "stop" });
 		expect(render(tool, result)).toContain(
 			`${STOP} agent_control stop abc123 · summarizing progress`,
@@ -451,11 +473,15 @@ describe("subagent utility compact renderers", () => {
 		expect(render(tool, result, true)).toContain("Stop requested for agent");
 
 		// force:true hard-kills and keeps the old partial-output path.
-		tool = createAgentSteerTool({
-			getRecord: () => stoppedRecord,
-			abort: () => true,
-			requestStop: () => "steered" as const,
-		} as never);
+		tool = createAgentControlTool(
+			{
+				getRecord: () => stoppedRecord,
+				abort: () => true,
+				requestStop: () => "steered" as const,
+			} as never,
+			new Map(),
+			() => {},
+		);
 		result = await execute(tool, { agent_id: "abc123", action: "stop", force: true });
 		expect(render(tool, result)).toContain(
 			`${STOP} agent_control stop abc123 · partial output saved`,
@@ -463,28 +489,40 @@ describe("subagent utility compact renderers", () => {
 	});
 
 	test("agent steer covers not-found, invalid, already-finished, and execution errors", async () => {
-		let tool = createAgentSteerTool({ getRecord: () => undefined } as never);
+		let tool = createAgentControlTool({ getRecord: () => undefined } as never, new Map(), () => {});
 		let result = await execute(tool, { agent_id: "missing", action: "steer", message: "focus" });
 		expect(render(tool, result)).toContain(`${ERR} agent_control steer missing · not found`);
 
-		tool = createAgentSteerTool({ getRecord: () => ({ status: "running" }) } as never);
+		tool = createAgentControlTool(
+			{ getRecord: () => ({ status: "running" }) } as never,
+			new Map(),
+			() => {},
+		);
 		result = await execute(tool, { agent_id: "abc123", action: "steer" });
 		expect(render(tool, result)).toContain(`${ERR} agent_control steer abc123 · invalid`);
 
-		tool = createAgentSteerTool({
-			getRecord: () => ({ status: "completed", result: "done" }),
-			abort: () => false,
-			requestStop: () => "not-running" as const,
-		} as never);
+		tool = createAgentControlTool(
+			{
+				getRecord: () => ({ status: "completed", result: "done" }),
+				abort: () => false,
+				requestStop: () => "not-running" as const,
+			} as never,
+			new Map(),
+			() => {},
+		);
 		result = await execute(tool, { agent_id: "abc123", action: "stop" });
 		expect(render(tool, result)).toContain(`${WARN} agent_control stop abc123 · already finished`);
 
-		tool = createAgentSteerTool({
-			getRecord: () => ({
-				status: "running",
-				session: { steer: async () => Promise.reject(new Error("transport failed")) },
-			}),
-		} as never);
+		tool = createAgentControlTool(
+			{
+				getRecord: () => ({
+					status: "running",
+					session: { steer: async () => Promise.reject(new Error("transport failed")) },
+				}),
+			} as never,
+			new Map(),
+			() => {},
+		);
 		result = await execute(tool, { agent_id: "abc123", action: "steer", message: "focus" });
 		expect(render(tool, result)).toContain(`${ERR} agent_control steer abc123 · error`);
 	});

@@ -114,21 +114,6 @@ describe("maxTurns precedence", () => {
 		expect(r.maxTurns).toBe(5);
 	});
 
-	test("legacy params.max_turns wins over config.maxTurns", () => {
-		const r = resolveAgentInvocationConfig(makeConfig({ maxTurns: 20 }), {
-			max_turns: 3,
-		});
-		expect(r.maxTurns).toBe(3);
-	});
-
-	test("params.turns wins over params.max_turns (new key takes priority)", () => {
-		const r = resolveAgentInvocationConfig(makeConfig(), {
-			turns: 7,
-			max_turns: 99,
-		});
-		expect(r.maxTurns).toBe(7);
-	});
-
 	test("config.maxTurns used as default", () => {
 		const r = resolveAgentInvocationConfig(makeConfig({ maxTurns: 15 }), {});
 		expect(r.maxTurns).toBe(15);

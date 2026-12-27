@@ -65,12 +65,6 @@ exports[`captures registered agent, control and utility render states 1`] = `
 {"label":"utility metadata-free error","width":80,"surface":"host-self","rows":["","   transport failed                                                             ","<error>────────────────────────────────────────────────────────────────────────────────</error>"]}
 {"label":"agent_control hidden call","width":80,"surface":"host-self","rows":[]}
 {"label":"agent_control restored call","width":80,"surface":"host-self","rows":["","<muted>○︎ </muted> <toolTitle+bold>agent_control · stop</toolTitle+bold> <dim>agent-one</dim>                                               "]}
-{"label":"agent_info hidden call","width":80,"surface":"host-self","rows":[]}
-{"label":"agent_info restored call","width":80,"surface":"host-self","rows":["","<muted>○︎ </muted> <toolTitle+bold>agent_info</toolTitle+bold> models                                                            "]}
-{"label":"agent_result hidden call","width":80,"surface":"host-self","rows":[]}
-{"label":"agent_result restored call","width":80,"surface":"host-self","rows":["","<muted>○︎ </muted> <toolTitle+bold>agent_result</toolTitle+bold> <accent>agent-one</accent>                                                       "]}
-{"label":"agent_steer hidden call","width":80,"surface":"host-self","rows":[]}
-{"label":"agent_steer restored call","width":80,"surface":"host-self","rows":["","<muted>○︎ </muted> <toolTitle+bold>agent_stop</toolTitle+bold> <error>agent-one</error>                                                         "]}
 {"label":"same background launched","width":80,"surface":"host-self","rows":["","<dim>  ⎿  Launched </dim><muted>[test/model-one]</muted> — result auto-delivered on completion"]}
 {"label":"same background completed","width":120,"surface":"host-self","rows":["","<success>✓︎ </success> <toolTitle+bold>agent</toolTitle+bold> <dim>Explore</dim><muted> · </muted><dim>Check</dim><muted> · [test/model-one] · ↻︎ 5≤8 · ⚒︎ 3 · ▤︎ 12.4K/100.0K (12%) · 55 t/s · 12.0s · </muted><success>completed</success>"]}
 {"label":"same background evicted","width":120,"surface":"host-self","rows":["","<success>✓︎ </success> <toolTitle+bold>agent</toolTitle+bold> <dim>Explore</dim><muted> · </muted><dim>Check</dim><muted> · [test/model-one] · ↻︎ 5≤8 · ⚒︎ 3 · ▤︎ 12.4K/100.0K (12%) · 55 t/s · 12.0s · </muted><success>completed</success>"]}"

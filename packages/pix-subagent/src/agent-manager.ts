@@ -1,16 +1,14 @@
 /**
  * agent-manager.ts — Tracks agents, background execution, resume support.
  *
- * All agents run in background and are subject to a configurable concurrency
- * limit (default: 4). Excess agents are queued and auto-started as running
- * agents complete.
+ * Agents run in the foreground or background. Background agents are subject to
+ * a configurable concurrency limit (default: 4); excess ones are queued and
+ * auto-started as running agents complete.
  */
 
-import { isAbsolute } from "node:path";
 import type { Api, Model } from "@xynogen/pix-data/ai";
 import { onAbort } from "@xynogen/pix-runtime/abort";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
-import { statSync } from "@xynogen/pix-runtime/fs";
 import type { AgentSession, ExtensionAPI, ExtensionContext } from "@xynogen/pix-runtime/host";
 import { uniqueLfid } from "@xynogen/pix-runtime/lfid";
 import {
@@ -54,28 +52,6 @@ export type CompactionInfo = {
 /** Default max concurrent background agents. */
 const DEFAULT_MAX_CONCURRENT = 4;
 
-/**
- * Validate a caller-supplied SpawnOptions.cwd. `undefined`/`null` mean "unset"
- * (parent cwd). Anything else must be an absolute path to an existing
- * directory — curated errors instead of TypeErrors from path/fs internals
- * (RPC callers send arbitrary JSON: null, numbers, file paths).
- */
-function assertValidSpawnCwd(cwd: unknown): asserts cwd is string | undefined | null {
-	if (cwd == null) return;
-	if (typeof cwd !== "string" || !isAbsolute(cwd)) {
-		throw new Error(`SpawnOptions.cwd must be an absolute path: "${String(cwd)}"`);
-	}
-	let isDirectory = false;
-	try {
-		isDirectory = statSync(cwd).isDirectory();
-	} catch {
-		throw new Error(`SpawnOptions.cwd does not exist: "${cwd}"`);
-	}
-	if (!isDirectory) {
-		throw new Error(`SpawnOptions.cwd is not a directory: "${cwd}"`);
-	}
-}
-
 interface SpawnArgs {
 	pi: ExtensionAPI;
 	endActivity?: () => void;
@@ -93,14 +69,6 @@ interface SpawnOptions {
 	inheritContext?: boolean;
 	thinkingLevel?: ThinkingLevel;
 	isBackground?: boolean;
-	/**
-	 * Skip the maxConcurrent queue check for this spawn — start immediately even
-	 * if the configured concurrency limit would otherwise queue it. Used by the
-	 * scheduler so a fired job can't be deferred past its trigger window.
-	 */
-	bypassQueue?: boolean;
-	/** Working directory for the agent (absolute path). Default: parent session cwd. */
-	cwd?: string;
 	/** Resolved invocation snapshot captured for UI display. */
 	invocation?: AgentInvocation;
 	/** Parent abort signal — when aborted, the subagent is also stopped. */
@@ -172,11 +140,7 @@ export class AgentManager {
 		prompt: string,
 		options: SpawnOptions,
 	): string {
-		// Validate before the queue branch — a queued spawn should fail at the
-		// call, not minutes later at drain. Throw (not warn): programmatic callers
-		// can fix and retry; the RPC layer converts throws into error envelopes.
 		options.signal?.throwIfAborted();
-		assertValidSpawnCwd(options.cwd);
 
 		// LFID (agent-happy-walrus-42): the parent model must type this ID back
 		// for steer/stop/resume, so it must survive re-typing. Unique vs live set.
@@ -219,18 +183,14 @@ export class AgentManager {
 				: {}),
 		};
 
-		if (
-			options.isBackground &&
-			!options.bypassQueue &&
-			this.runningBackground >= this.maxConcurrent
-		) {
+		if (options.isBackground && this.runningBackground >= this.maxConcurrent) {
 			// Queue it — will be started when a running agent completes
 			this.queue.push({ id, args });
 			return id;
 		}
 
-		// startAgent can throw (e.g. strict worktree-isolation failure) — clean
-		// up the record so callers don't see an orphan in `listAgents()`.
+		// startAgent can throw — clean up the record so callers don't see an
+		// orphan in `listAgents()`.
 		try {
 			this.startAgent(id, record, args);
 		} catch (err) {
@@ -247,15 +207,8 @@ export class AgentManager {
 		record: AgentRecord,
 		{ pi, ctx, type, prompt, options, endActivity }: SpawnArgs,
 	) {
-		// Re-validate a caller-supplied cwd: queued spawns can start minutes after
-		// spawn()'s check, and the directory may be gone by then (TOCTOU). Same
-		// curated errors; drainQueue parks a throw on the record as an error.
-		assertValidSpawnCwd(options.cwd);
-		const customCwd = options.cwd ?? undefined;
-
 		record.status = "running";
 		record.startedAt = Date.now();
-		if (options.isBackground) this.runningBackground++;
 		this.onStart?.(record);
 
 		// Wire parent abort signal to stop the subagent when the parent is interrupted
@@ -277,13 +230,6 @@ export class AgentManager {
 			isolated: options.isolated,
 			inheritContext: options.inheritContext,
 			thinkingLevel: options.thinkingLevel,
-			// Worktree wins for the working dir (the agent must run in the copy —
-			// which, with a custom cwd, was created from that target). Config stays
-			// with the parent project when a caller-supplied cwd is in play; it must
-			// stay undefined otherwise so plain worktree runs keep resolving config
-			// (incl. relative extension paths and memory) inside the worktree copy.
-			cwd: customCwd,
-			configCwd: customCwd !== undefined ? ctx.cwd : undefined,
 			allowedToolNames: options.allowedToolNames,
 			onWarning: options.onWarning,
 			signal: record.abortController?.signal,
@@ -346,6 +292,8 @@ export class AgentManager {
 				return "";
 			});
 
+		// Counted only once the start succeeded, so a throwing start cannot leak a slot.
+		if (options.isBackground) this.runningBackground++;
 		this.inFlight.add(id);
 		record.promise = promise.finally(() => this.inFlight.delete(id));
 	}
@@ -378,8 +326,8 @@ export class AgentManager {
 				this.startAgent(next.id, record, next.args);
 			} catch (err) {
 				next.args.endActivity?.();
-				// Late failure (e.g. strict worktree-isolation) — surface on the record
-				// so the user/agent can see it via /agents, then keep draining.
+				// Late failure — surface on the record so the user/agent can see it,
+				// then keep draining.
 				record.status = "error";
 				record.error = getErrorMessage(err);
 				this.finalize(record);
@@ -570,11 +518,6 @@ export class AgentManager {
 		}
 	}
 
-	/** Whether any agents are still running or queued. */
-	hasRunning(): boolean {
-		return [...this.agents.values()].some((r) => !isTerminal(r));
-	}
-
 	/** Abort all running and queued agents immediately. */
 	abortAll(): number {
 		let count = 0;
@@ -599,21 +542,6 @@ export class AgentManager {
 			}
 		}
 		return count;
-	}
-
-	/** Wait for all running and queued agents to complete (including queued ones). */
-	async waitForAll(): Promise<void> {
-		// Loop because drainQueue respects the concurrency limit — as running
-		// agents finish they start queued ones, which need awaiting too.
-		while (true) {
-			this.drainQueue();
-			const pending = [...this.agents.values()]
-				.filter((r) => r.status === "running" || r.status === "queued")
-				.map((r) => r.promise)
-				.filter(Boolean);
-			if (pending.length === 0) break;
-			await Promise.allSettled(pending);
-		}
 	}
 
 	dispose() {

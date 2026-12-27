@@ -12,12 +12,10 @@ import type { AgentConfig, ThinkingLevel } from "./types.ts";
 interface AgentInvocationParams {
 	model?: string;
 	thinking?: string;
-	/** Max turns — new short key. */
+	/** Max turns. */
 	turns?: number;
 	inherit_context?: boolean;
 	isolated?: boolean;
-	// Legacy spellings — kept so older callers / persisted invocations still resolve.
-	max_turns?: number;
 }
 
 export function resolveAgentInvocationConfig(
@@ -38,7 +36,7 @@ export function resolveAgentInvocationConfig(
 		modelInput: params.model ?? agentConfig?.model,
 		modelFromParams: params.model != null,
 		thinking: (params.thinking ?? agentConfig?.thinking ?? "medium") as ThinkingLevel,
-		maxTurns: params.turns ?? params.max_turns ?? agentConfig?.maxTurns,
+		maxTurns: params.turns ?? agentConfig?.maxTurns,
 		inheritContext: params.inherit_context ?? agentConfig?.inheritContext ?? false,
 		isolated: params.isolated ?? agentConfig?.isolated ?? false,
 	};

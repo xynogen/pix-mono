@@ -15,8 +15,9 @@ import type { ExtensionAPI, ExtensionContext } from "@xynogen/pix-runtime/host";
 import { AgentManager } from "./agent-manager.ts";
 import { registerAgents } from "./agent-types.ts";
 import { registerAgentCommand } from "./command.ts";
+import { createAgentControlTool } from "./control.ts";
 import { loadCustomAgents } from "./custom-agents.ts";
-import { type AgentActivity, createAgentControlTool, createAgentTool } from "./tools.ts";
+import { type AgentActivity, createAgentTool } from "./tools.ts";
 import type { NotificationDetails } from "./types.ts";
 import {
 	COMMAND_RESULT_TYPE,

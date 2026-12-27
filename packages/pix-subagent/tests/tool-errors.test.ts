@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { registerAgents } from "../src/agent-types.ts";
-import { createAgentControlTool, createAgentTool } from "../src/tools.ts";
+import { createAgentControlTool } from "../src/control.ts";
+import { createAgentTool } from "../src/tools.ts";
 
 interface Result {
 	content: { type: string; text?: string }[];

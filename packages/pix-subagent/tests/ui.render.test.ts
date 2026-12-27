@@ -12,15 +12,9 @@ import {
 } from "../src/agent-manager.ts";
 import type { RunOptions, RunResult } from "../src/agent-runner.ts";
 import { getAgentConfig, getAllTypes, registerAgents } from "../src/agent-types.ts";
+import type { createAgentControlTool } from "../src/control.ts";
 import registerPixSubagent from "../src/index.ts";
-import {
-	type AgentActivity,
-	type AgentDetails,
-	createAgentInfoTool,
-	createAgentResultTool,
-	createAgentSteerTool,
-	formatContext,
-} from "../src/tools.ts";
+import { type AgentActivity, type AgentDetails, formatContext } from "../src/tools.ts";
 import type { AgentConfig, AgentRecord, NotificationDetails } from "../src/types.ts";
 import { registerNotificationRenderer } from "../src/ui/notification.ts";
 import { AgentWidget, type UICtx } from "../src/ui/widget.ts";
@@ -84,9 +78,9 @@ test("captures registered agent, control and utility render states", async () =>
 	const clock = spyOn(Date, "now").mockReturnValue(NOW);
 	const bench = spyOn(benchlm, "getCached").mockReturnValue([]);
 	const models = spyOn(modelgrep, "getCached").mockReturnValue([]);
-	const tools = new Map<string, ReturnType<typeof createAgentInfoTool>>();
+	const tools = new Map<string, ReturnType<typeof createAgentControlTool>>();
 	const host = {
-		registerTool(tool: ReturnType<typeof createAgentInfoTool>) {
+		registerTool(tool: ReturnType<typeof createAgentControlTool>) {
 			tools.set(tool.name, tool);
 		},
 		registerMessageRenderer() {},
@@ -379,23 +373,16 @@ test("captures registered agent, control and utility render states", async () =>
 				render(control, result(undefined, "transport failed  "), true, false, true),
 			),
 		);
-		for (const tool of [
-			control,
-			createAgentInfoTool(() => {}),
-			createAgentResultTool({} as never, new Map()),
-			createAgentSteerTool({} as never),
-		]) {
-			expect(tool.renderShell).toBe("self");
-			const callArgs = { action: "stop", kind: "models", agent_id: "agent-one" };
-			const call = tool.renderCall?.(callArgs as never, theme as never, ctx());
-			captures.push(capture(`${tool.name} hidden call`, call));
-			captures.push(
-				capture(
-					`${tool.name} restored call`,
-					tool.renderCall?.(callArgs as never, theme as never, ctx(true)),
-				),
-			);
-		}
+		expect(control.renderShell).toBe("self");
+		const callArgs = { action: "stop", kind: "models", agent_id: "agent-one" };
+		const call = control.renderCall?.(callArgs as never, theme as never, ctx());
+		captures.push(capture(`${control.name} hidden call`, call));
+		captures.push(
+			capture(
+				`${control.name} restored call`,
+				control.renderCall?.(callArgs as never, theme as never, ctx(true)),
+			),
+		);
 		// The same background component caches the terminal row after its manager record disappears.
 		let live: AgentRecord | undefined = record();
 		const { createAgentTool } = await import("../src/tools.ts");
@@ -671,7 +658,7 @@ test("captures registered lifecycle delivery and consumption without a real runn
 	const clearIntervalSpy = spyOn(globalThis, "clearInterval").mockImplementation(((id: number) => {
 		intervals.delete(id);
 	}) as never);
-	const tools = new Map<string, ReturnType<typeof createAgentInfoTool>>();
+	const tools = new Map<string, ReturnType<typeof createAgentControlTool>>();
 	const hooks = new Map<string, (event: unknown, ctx: unknown) => void>();
 	const notifications: { details: NotificationDetails; content: string }[] = [];
 	let widget: { render(): string[]; invalidate(): void } | undefined;
@@ -700,7 +687,7 @@ test("captures registered lifecycle delivery and consumption without a real runn
 		return deferred.promise;
 	});
 	const host = {
-		registerTool(tool: ReturnType<typeof createAgentInfoTool>) {
+		registerTool(tool: ReturnType<typeof createAgentControlTool>) {
 			tools.set(tool.name, tool);
 		},
 		registerMessageRenderer() {},

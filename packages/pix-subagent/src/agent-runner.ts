@@ -162,22 +162,6 @@ export interface RunOptions {
 	isolated?: boolean;
 	inheritContext?: boolean;
 	thinkingLevel?: ThinkingLevel;
-	/** Override working directory (e.g. for worktree isolation). */
-	cwd?: string;
-	/**
-	 * Where .pi config is discovered (project extensions, skills, pi settings,
-	 * agent memory). Default: same as the working directory. The manager sets
-	 * this to the parent session's cwd when `SpawnOptions.cwd` points the
-	 * working directory elsewhere — the agent works *there* but carries the
-	 * parent project's config (the target's `.pi` extensions never execute).
-	 *
-	 * WARNING for future callers: if you pass `cwd` pointing at a directory the
-	 * user didn't open, you almost certainly must pass `configCwd` too —
-	 * omitting it makes the target's `.pi` extensions execute in this process.
-	 * (Worktree isolation is the one intentional exception: its copy IS the
-	 * parent's repo, so config resolving inside it is correct.)
-	 */
-	configCwd?: string;
 	/** Called on tool start/end with activity info. */
 	onToolActivity?: (activity: ToolActivity) => void;
 	/** Called for config warnings (unknown tool names, extension misconfig). */
@@ -507,14 +491,11 @@ export async function runAgent(
 	const config = getConfig(type);
 	const agentConfig = getAgentConfig(type);
 
-	// Resolve working directory: worktree override > parent cwd
-	const effectiveCwd = options.cwd ?? ctx.cwd;
-	// Filesystem work happens in effectiveCwd; config discovery in configCwd.
-	// They differ only for SpawnOptions.cwd spawns (config stays with the parent).
-	const configCwd = options.configCwd ?? effectiveCwd;
+	// Filesystem work and .pi config discovery both use the parent's cwd.
+	const cwd = ctx.cwd;
 
 	options.signal?.throwIfAborted();
-	const env = await detectEnv(effectiveCwd);
+	const env = await detectEnv(cwd);
 	options.signal?.throwIfAborted();
 
 	// Get parent system prompt for append-mode agents
@@ -541,7 +522,7 @@ export async function runAgent(
 	// Build system prompt from agent config
 	let systemPrompt: string;
 	if (agentConfig) {
-		systemPrompt = buildAgentPrompt(agentConfig, effectiveCwd, env, parentSystemPrompt, extras);
+		systemPrompt = buildAgentPrompt(agentConfig, cwd, env, parentSystemPrompt, extras);
 	} else {
 		// Unknown type fallback: spread the canonical general config (defensive —
 		// unreachable in practice since index.ts resolves unknown types before calling runAgent).
@@ -549,7 +530,7 @@ export async function runAgent(
 		if (!fallback) throw new Error(`No fallback config available for unknown type "${type}"`);
 		systemPrompt = buildAgentPrompt(
 			{ ...fallback, name: type },
-			effectiveCwd,
+			cwd,
 			env,
 			parentSystemPrompt,
 			extras,
@@ -585,7 +566,7 @@ export async function runAgent(
 	const noExtensions = extensions === false;
 
 	const extensionsSpec = Array.isArray(extensions)
-		? parseExtensionsSpec(extensions, configCwd)
+		? parseExtensionsSpec(extensions, cwd)
 		: undefined;
 	const keepNames = extensionsSpec?.names ?? new Set<string>();
 	// `exclude_extensions:` is a denylist applied AFTER the include set — exclude wins.
@@ -619,7 +600,7 @@ export async function runAgent(
 				};
 
 	const loader = new DefaultResourceLoader({
-		cwd: configCwd,
+		cwd,
 		agentDir,
 		noExtensions,
 		additionalExtensionPaths,
@@ -679,10 +660,10 @@ export async function runAgent(
 	});
 
 	const sessionOpts: NonNullable<Parameters<typeof createAgentSession>[0]> = {
-		cwd: effectiveCwd,
+		cwd,
 		agentDir,
-		sessionManager: SessionManager.inMemory(effectiveCwd),
-		settingsManager: SettingsManager.create(configCwd, agentDir),
+		sessionManager: SessionManager.inMemory(cwd),
+		settingsManager: SettingsManager.create(cwd, agentDir),
 		model,
 		tools: allowedTools,
 		resourceLoader: loader,
