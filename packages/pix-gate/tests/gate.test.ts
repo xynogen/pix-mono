@@ -308,6 +308,29 @@ describe("classifyBash shell-fed text", () => {
 		expect(shellPaths(command, units, false).paths).toContain(".env");
 	});
 
+	// Runs the Windows reading on every host, so Linux catches what only the Windows job saw.
+	test("on Windows a search regex is not a path, but file arguments still are", async () => {
+		const paths = async (command: string) =>
+			shellPaths(command, (await classifyBash(command, rules)).units ?? [], true).paths;
+		for (const command of [
+			String.raw`grep -nE 'process\.env' src`,
+			String.raw`grep -n "process\.env" src`,
+			String.raw`cd x && rg 'process\.env'`,
+		])
+			expect([command, await paths(command)]).toEqual([command, []]);
+		for (const command of [
+			String.raw`grep -n 'process\.env' .env`,
+			String.raw`grep -e 'C:\app\.env' src`,
+			String.raw`grep -f 'C:\app\.env' src`,
+			String.raw`grep KEY 'C:\app\.env'`,
+			String.raw`grep -E "x\.y" "C:\app\.env"`,
+			String.raw`grep -r "a\" x" C:\app\.env`,
+			String.raw`cat 'C:\app\.env'`,
+			String.raw`echo grep 'C:\app\.env'`,
+		])
+			expect([command, (await paths(command)).join(" ").includes(".env")]).toEqual([command, true]);
+	});
+
 	test("unparseable fed text keeps the outer command's facts", async () => {
 		const result = await classifyBash(`sudo ls; echo "don't" | sh`, rules);
 		expect(result).toMatchObject({ parsed: true, sudo: true });

@@ -570,6 +570,26 @@ export function extractPathsFromBash(command: string, windows = true): string[] 
 }
 
 /**
+ * A quoted `grep`/`rg` pattern with a `\`, after boolean flags only. A flag that takes a value
+ * (`-e`, `-f`, `-g`) does not match, so the quoted word after it stays a path. No space or
+ * redirect in the pattern, so a match cannot swallow a following command.
+ */
+const SEARCH_PATTERN =
+	/((?:^|[|;&(\n])\s*(?:(?:e|f)?grep(?:\s+-[nEFPrRilvwxcohHsqIaz]+)*|rg(?:\s+-[nFPilvwxcohHsqIaz]+)*)\s+)(?:'([^'\s<>;&$`]*\\[^'\s<>;&$`]*)'|"([^"\s<>;&$`]*\\[^"\s<>;&$`]*)")/g;
+
+/** Command and units without their search patterns, for the Windows reading. */
+function withoutSearchPatterns(command: string, units: string[]): string[] {
+	const patterns = [...command.matchAll(SEARCH_PATTERN)].map((m) => m[2] ?? m[3] ?? "");
+	// The parser drops the quotes, so a unit holds the bare pattern. Its first match is that one.
+	const bare = units.map((unit) =>
+		/^\s*(?:(?:e|f)?grep|rg)\s/.test(unit)
+			? patterns.reduce((text, pattern) => text.replace(pattern, ""), unit)
+			: unit,
+	);
+	return [command.replace(SEARCH_PATTERN, "$1"), ...bare];
+}
+
+/**
  * Paths a shell command names, and those it writes (redirect or `tee` target).
  * `units` are the Bash AST texts, where escapes are resolved (`\.env` → `.env`).
  */
@@ -583,7 +603,8 @@ export function shellPaths(
 		/'[^']*'|"(?:[^"\\]|\\.)*"|\\(.)/g,
 		(match, char: string | undefined) => char ?? match,
 	);
-	const texts = windows ? [command, ...units] : [command, unescaped, ...units];
+	// Read as Windows paths, the regex `process\.env` would name the file `process/.env`.
+	const texts = windows ? withoutSearchPatterns(command, units) : [command, unescaped, ...units];
 	const writeRe = /(?:>>?|\btee\s+(?:-\S+\s+)*)\s*["']?([^\s"'`;&|<>)]+)/g;
 	return {
 		paths: [...new Set(texts.flatMap((text) => extractPathsFromBash(text, windows)))],
