@@ -75,7 +75,9 @@ export default function registerAsk(pi: ExtensionAPI): void {
 					};
 				}
 
-				if (!ctx.hasUI) {
+				// ctx.ui.custom() only works in the TUI; RPC (ACP) and headless modes use the
+				// dialog sub-protocol via rpcFallback.
+				if (ctx.mode !== "tui" || !ctx.hasUI) {
 					const result = await rpcFallback(ctx.ui, typed, signal);
 					// Same rule as the TUI path: keep partial answers, decline only when empty.
 					const text =

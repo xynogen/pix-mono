@@ -445,6 +445,7 @@ describe("registerAsk", () => {
 		if (!tool) throw new Error("ask_user not registered");
 
 		await tool.execute("id", { questions: [qSingle] }, undefined, undefined, {
+			mode: "tui",
 			hasUI: true,
 			ui: {
 				custom: async (
@@ -489,6 +490,7 @@ describe("registerAsk", () => {
 		if (!tool) throw new Error("ask_user not registered");
 
 		await tool.execute("id", { questions: [qSingle] }, undefined, undefined, {
+			mode: "tui",
 			hasUI: true,
 			ui: {
 				custom: async () => ({
@@ -536,16 +538,54 @@ describe("registerAsk", () => {
 		expect(text).not.toBe("User cancelled the questionnaire");
 	});
 
-	test("headless multi-select ignores duplicates and non-integers", async () => {
+	test("rpc mode uses the select dialogs instead of ctx.ui.custom()", async () => {
+		let customCalls = 0;
+		let tool: { execute: (...args: any[]) => Promise<unknown> } | undefined;
+		const { default: registerAsk } = await import("../src/index.ts");
+		registerAsk({
+			events: createEventBus(),
+			registerTool(definition: typeof tool) {
+				tool = definition;
+			},
+		} as never);
+		if (!tool) throw new Error("ask_user not registered");
+
+		const chosen = `${qSingle.options[0]?.label} — ${qSingle.options[0]?.description}`;
+		const result = (await tool.execute("id", { questions: [qSingle] }, undefined, undefined, {
+			mode: "rpc",
+			hasUI: true,
+			ui: {
+				custom: async () => {
+					customCalls++;
+					return undefined;
+				},
+				select: async () => chosen,
+				input: async () => undefined,
+			},
+		})) as { content: Array<{ text: string }> };
+
+		expect(customCalls).toBe(0);
+		expect(result.content[0]?.text).toContain(String(qSingle.options[0]?.label));
+	});
+
+	test("headless multi-select toggles options via select and confirms", async () => {
 		const { rpcFallback } = await import("../src/rpc.ts");
+		const { SENTINEL_NEXT } = await import("../src/schema.ts");
 		const multi = { ...qSingle, multiSelect: true };
+		let calls = 0;
 		const result = await rpcFallback(
-			{ select: async () => undefined, input: async () => "1, 1, 1.5, 2" },
+			{
+				select: async (_title, items) => {
+					calls++;
+					if (calls === 1) return items[0]; // select REST
+					if (calls === 2) return items[0]; // toggle REST off (now prefixed with ✓)
+					if (calls === 3) return items[1]; // select GraphQL
+					return SENTINEL_NEXT;
+				},
+				input: async () => undefined,
+			},
 			{ questions: [multi] } as never,
 		);
-		expect(result.answers[0]?.selected).toEqual([
-			multi.options[0]?.label ?? "",
-			multi.options[1]?.label ?? "",
-		]);
+		expect(result.answers[0]?.selected).toEqual([multi.options[1]?.label ?? ""]);
 	});
 });

@@ -1,10 +1,11 @@
 import type { ExtensionUIContext } from "@xynogen/pix-runtime/host";
 import type { Params } from "./schema.ts";
-import { SENTINEL_FREEFORM } from "./schema.ts";
+import { SENTINEL_FREEFORM, SENTINEL_NEXT } from "./schema.ts";
 import type { QuestionAnswer, QuestionnaireResult } from "./types.ts";
 
 // ── RPC / non-TUI fallback ─────────────────────────────────────────────
-// Used when ctx.hasUI is false (headless / JSON / print mode).
+// Used in RPC (including ACP) and headless modes, where ctx.ui.custom() is unavailable.
+// Only select() is used for choosing: some RPC clients (pi-acp) do not implement input().
 
 export async function rpcFallback(
 	ui: Pick<ExtensionUIContext, "select" | "input">,
@@ -24,32 +25,34 @@ export async function rpcFallback(
 		const header = q.header;
 
 		if (q.multiSelect) {
-			const lines = q.options.map((o, idx) => `${idx + 1}. ${o.label} — ${o.description}`);
-			const raw = await ui.input(
-				`${header}: ${q.question}\n\n${lines.join("\n")}\n\nEnter numbers separated by commas:`,
-				"e.g. 1,3",
-				{ signal },
-			);
-			if (signal?.aborted || raw == null) {
-				cancelled = true;
-				break;
+			const selected = new Set<string>();
+			const label = (o: (typeof q.options)[number]) =>
+				`${selected.has(o.label) ? "✓ " : ""}${o.label} — ${o.description}`;
+			for (;;) {
+				const items = q.options.map(label);
+				items.push(SENTINEL_NEXT);
+				const chosen = await ui.select(`${header}: ${q.question}`, items, { signal });
+				if (signal?.aborted || chosen == null) {
+					cancelled = true;
+					break;
+				}
+				if (chosen === SENTINEL_NEXT) break;
+				const opt = q.options.find((o) => label(o) === chosen);
+				if (!opt) {
+					cancelled = true;
+					break;
+				}
+				if (selected.has(opt.label)) selected.delete(opt.label);
+				else selected.add(opt.label);
 			}
-			const indices = [
-				...new Set(
-					String(raw)
-						.split(",")
-						.map((s) => Number(s.trim()))
-						.filter((n) => Number.isInteger(n) && n >= 1 && n <= q.options.length),
-				),
-			];
-			const selected = indices.map((n) => q.options[n - 1]?.label ?? "");
-			if (selected.length > 0) {
+			if (cancelled) break;
+			if (selected.size > 0) {
 				answers.push({
 					questionIndex: i,
 					question: q.question,
 					kind: "multi",
 					answer: null,
-					selected,
+					selected: [...selected],
 				});
 			} else {
 				cancelled = true;

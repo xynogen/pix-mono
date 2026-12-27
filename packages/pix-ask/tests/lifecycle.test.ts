@@ -49,6 +49,7 @@ function harness(controller: AbortController, delayed = false) {
 		controller.signal,
 		undefined,
 		{
+			mode: "tui",
 			hasUI: true,
 			ui: {
 				custom: (factory: Factory, options: unknown) => {

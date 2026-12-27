@@ -72,8 +72,8 @@ for (const kind of ["select", "multi", "freeform"] as const) {
 		expect(result.details).toMatchObject({ answers: [{ answer: "REST" }], cancelled: true });
 		expect(result.content).toEqual([{ type: "text", text: expect.stringContaining("REST") }]);
 		expect({ selects, inputs }).toEqual({
-			selects: kind === "multi" ? 1 : 2,
-			inputs: kind === "select" ? 0 : 1,
+			selects: 2,
+			inputs: kind === "freeform" ? 1 : 0,
 		});
 		expect(getEventListeners(controller.signal, "abort")).toHaveLength(0);
 		complete("late answer");
@@ -87,7 +87,9 @@ for (const kind of ["select", "multi", "freeform"] as const) {
 		let inputs = 0;
 		const reply = () => {
 			controller.abort();
-			return kind === "multi" ? "1" : "REST";
+			return kind === "multi"
+				? `${question.options[0]?.label} — ${question.options[0]?.description}`
+				: "REST";
 		};
 		const ui: UI = {
 			select: async () => {
@@ -106,8 +108,8 @@ for (const kind of ["select", "multi", "freeform"] as const) {
 		);
 		expect(result).toEqual({ answers: [], cancelled: true });
 		expect({ selects, inputs }).toEqual({
-			selects: kind === "multi" ? 0 : 1,
-			inputs: kind === "select" ? 0 : 1,
+			selects: 1,
+			inputs: kind === "freeform" ? 1 : 0,
 		});
 	});
 }
