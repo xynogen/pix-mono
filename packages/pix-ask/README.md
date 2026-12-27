@@ -13,7 +13,7 @@ Registers the `ask_user` tool — up to 4 structured multiple-choice questions i
 - Each question: 2–4 options with labels + descriptions. Supports multi-select and markdown side-by-side previews.
 - Every question appends a "Type something." free-form row, so the user can reject all options.
 - **Multi-select** → also appends a "Confirm" row to commit the checked options.
-- Non-interactive (RPC/JSON) mode falls back to text prompts.
+- RPC clients (Paseo, ACP) do not get the tool: the model asks in chat. JSON and print modes return an error.
 
 **Away notifications** — while the dialog is open, `ask_user` holds the shared agent-state coordinator `blocked` (via `withAgentBlock` from [`@xynogen/pix-runtime`](https://www.npmjs.com/package/@xynogen/pix-runtime)). [`@xynogen/pix-notify`](https://www.npmjs.com/package/@xynogen/pix-notify) uses that state to play a sound when a question waits.
 

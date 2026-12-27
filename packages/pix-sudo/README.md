@@ -19,7 +19,7 @@ The password goes to `sudo -S -v` via stdin — never written to disk, pix-sudo 
 
 Output is truncated to 50 KB / 2000 lines. Without a UI (JSON/print mode) the tool is blocked immediately.
 
-In RPC mode (ACP clients, Paseo) the password goes into a masked `zenity`/macOS dialog on the machine that runs Pi. For a fully remote setup, set `gate.passwordInput` to `"client"` in `~/.pi/agent/pix.json` (or `/pix` → Gate → RPC password). The password is then typed in the client and is **not masked**; the client can show and log it. This also applies to `pix-ssh` password prompts.
+In RPC mode (ACP clients, Paseo) the password goes into a masked `zenity`/macOS dialog on the machine that runs Pi. For a fully remote setup, set `gate.passwordInput` to `"client"` in `~/.pi/agent/pix.json` (or `/pix` → Gate → RPC password in the Pi terminal). The password is then typed in the client and is **not masked**; the client can show and log it. This also applies to `pix-ssh` password prompts.
 
 **Away notifications** — while the dialog is open, `sudo_run` holds the shared agent-state coordinator `blocked` (via `withAgentBlock` from [`@xynogen/pix-runtime`](https://www.npmjs.com/package/@xynogen/pix-runtime)). If [`@xynogen/pix-notify`](https://www.npmjs.com/package/@xynogen/pix-notify) is installed, it plays a sound (or a herdr notification inside a herdr pane) when a root command waits on approval.
 

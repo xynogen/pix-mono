@@ -67,7 +67,6 @@ async function captureBtw(onStage = (_stage: string) => {}) {
 		let widget: { render(width: number): readonly string[] } | undefined;
 		let reads = 0;
 		const ctx = {
-			mode: "tui",
 			cwd: "/fixture-project",
 			model,
 			sessionManager: {

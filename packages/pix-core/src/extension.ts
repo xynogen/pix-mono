@@ -19,6 +19,7 @@ import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import { readFileSync } from "@xynogen/pix-runtime/fs";
 import type { ExtensionAPI } from "@xynogen/pix-runtime/host";
 import { once } from "@xynogen/pix-runtime/once";
+import { isRpcHost } from "@xynogen/pix-runtime/platform";
 import { extensionsSection } from "@xynogen/pix-runtime/sections";
 import registerCompaction from "./compaction.ts";
 import deferNonCoreTools from "./defer-tools.ts";
@@ -76,6 +77,9 @@ const MEMBERS: readonly (PixExtension | string)[] = [
 	registerLoop,
 ];
 
+/** Core's own terminal-only factories. Member packages guard themselves, for standalone installs. */
+const TUI_ONLY: ReadonlySet<PixExtension | string> = new Set([registerPlanMode, registerLoop]);
+
 /** pix.json `extensions.disabled`; empty until pix-runtime has loaded the config. */
 function disabledMembers(): readonly string[] {
 	try {
@@ -104,8 +108,10 @@ export default async function (pi: ExtensionAPI): Promise<void> {
 		});
 	});
 	const failed: string[] = [];
+	const rpc = isRpcHost();
 	// ponytail: sequential on purpose. Parallel import() under Pi's jiti loader returns broken modules.
 	for (const [i, member] of MEMBERS.entries()) {
+		if (rpc && TUI_ONLY.has(member)) continue;
 		const name = typeof member === "string" ? member : member.name || `#${i}`;
 		// Read after pix-runtime ran, so pix.json is live. A disabled member is never imported.
 		if (typeof member === "string" && isMemberDisabled(member, disabledMembers())) continue;

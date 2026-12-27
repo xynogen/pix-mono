@@ -1,11 +1,5 @@
 import { checkArgs } from "@xynogen/pix-runtime/files";
-import {
-	MAX_HEADER_LENGTH,
-	MAX_LABEL_LENGTH,
-	type Params,
-	ParamsSchema,
-	type RpcParamsSchema,
-} from "./schema.ts";
+import { MAX_HEADER_LENGTH, MAX_LABEL_LENGTH, type Params, ParamsSchema } from "./schema.ts";
 
 const FIX = "Fix: resend the call with only these fields corrected.";
 
@@ -54,7 +48,7 @@ function bundledSubsetRows(params: Params): string[] {
  */
 export function prepareAskArguments(
 	input: unknown,
-	schema: typeof ParamsSchema | typeof RpcParamsSchema = ParamsSchema,
+	schema: typeof ParamsSchema = ParamsSchema,
 ): Params {
 	const object = input && typeof input === "object" && !Array.isArray(input);
 	const args = (object ? { ...input } : input) as Record<string, unknown>;

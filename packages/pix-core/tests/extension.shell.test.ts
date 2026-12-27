@@ -93,7 +93,6 @@ test("core awaits member factories in order and skips a failing member", async (
 			"agent_before_settle",
 			"agent_settled",
 			"session_start",
-			"before_agent_start",
 			"tool_call",
 			"session_start",
 			"before_agent_start",

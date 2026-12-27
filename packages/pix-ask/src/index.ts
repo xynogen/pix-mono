@@ -14,18 +14,12 @@ import { onAbort } from "@xynogen/pix-runtime/abort";
 import { type CollapseState, tickCollapse } from "@xynogen/pix-runtime/collapse";
 import type { ExtensionAPI } from "@xynogen/pix-runtime/host";
 import { once } from "@xynogen/pix-runtime/once";
+import { hostSupports } from "@xynogen/pix-runtime/platform";
 import { prepareAskArguments } from "./args.ts";
 import { buildResponseText } from "./helpers.ts";
 import { AskQuestionnaire } from "./questionnaire.ts";
-import { rpcFallback } from "./rpc.ts";
 import type { Params } from "./schema.ts";
-import {
-	MAX_OPTIONS,
-	MAX_QUESTIONS,
-	MIN_OPTIONS,
-	ParamsSchema,
-	RpcParamsSchema,
-} from "./schema.ts";
+import { MAX_OPTIONS, MAX_QUESTIONS, MIN_OPTIONS, ParamsSchema } from "./schema.ts";
 import type { QuestionAnswer, QuestionnaireResult } from "./types.ts";
 
 // ── Re-exports (consumed by tests and single-select-layout) ───────────
@@ -60,34 +54,22 @@ const TUI_VARIANT = {
 	prepareArguments: (input: unknown) => prepareAskArguments(input),
 };
 
-const RPC_VARIANT = {
-	description: `Ask the user one single-select question (${MIN_OPTIONS}-${MAX_OPTIONS} options) when requirements are ambiguous.`,
-	promptSnippet: "Ask the user one single-select question when requirements are ambiguous",
-	promptGuidelines: [
-		"When the user must pick one option, ask with ask_user instead of a text list. Ask one question per call. To let the user pick several items, write a numbered list in the reply instead.",
-	],
-	parameters: RpcParamsSchema,
-	prepareArguments: (input: unknown) => prepareAskArguments(input, RpcParamsSchema),
-};
-
 // ── Tool registration ──────────────────────────────────────────────────
 
 export default function registerAsk(pi: ExtensionAPI): void {
+	// The questionnaire is a terminal overlay, so RPC clients do not get the tool.
+	if (!hostSupports({ terminal: true })) return;
 	once(pi, "pix-ask", () => {
-		registerAskTool(pi, TUI_VARIANT);
-		// The mode is known only at session start; the same name replaces the tool.
-		pi.on("session_start", (_event, ctx) => {
-			if (ctx.mode !== "tui") registerAskTool(pi, RPC_VARIANT);
-		});
+		registerAskTool(pi);
 	});
 }
 
-function registerAskTool(pi: ExtensionAPI, variant: typeof TUI_VARIANT | typeof RPC_VARIANT): void {
+function registerAskTool(pi: ExtensionAPI): void {
 	pi.registerTool({
 		name: "ask_user",
 		label: "Ask",
 		renderShell: "self",
-		...variant,
+		...TUI_VARIANT,
 		executionMode: "sequential",
 
 		async execute(_toolCallId, params, signal, _onUpdate, ctx) {
@@ -109,19 +91,12 @@ function registerAskTool(pi: ExtensionAPI, variant: typeof TUI_VARIANT | typeof 
 				};
 			}
 
-			// ctx.ui.custom() only works in the TUI; RPC (ACP) and headless modes use the
-			// dialog sub-protocol via rpcFallback.
 			if (ctx.mode !== "tui" || !ctx.hasUI) {
-				const result = await rpcFallback(ctx.ui, typed, signal);
-				// Same rule as the TUI path: keep partial answers, decline only when empty.
-				const answered =
-					result.cancelled && !result.answers.length
-						? "User cancelled the questionnaire"
-						: buildResponseText(result.answers, typed.questions);
-				const text = result.answerInChat
-					? `${result.answers.length ? `${answered} ` : ""}The user wants to type an answer to "${result.answerInChat}", but this client returned no text. Ask them to reply in chat, then stop and wait.`
-					: answered;
-				return { content: [{ type: "text", text }], details: result };
+				return {
+					content: [{ type: "text", text: "ask_user needs the Pi terminal. Ask in chat instead." }],
+					isError: true,
+					details: { answers: [], cancelled: true },
+				};
 			}
 
 			const result = await (async () => {

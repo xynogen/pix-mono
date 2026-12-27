@@ -8,6 +8,7 @@
 import { showTransientMessage } from "@xynogen/pix-pretty/transient-error";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import type { ExtensionAPI, ExtensionCommandContext } from "@xynogen/pix-runtime/host";
+import { hostSupports } from "@xynogen/pix-runtime/platform";
 import type { AgentManager } from "./agent-manager.ts";
 import { normalizeMaxTurns } from "./agent-runner.ts";
 import { getAgentConfig, getAvailableTypes, resolveType } from "./agent-types.ts";
@@ -64,11 +65,11 @@ export function registerAgentCommand(
 	agentActivity: Map<string, AgentActivity>,
 	reloadCustomAgents: () => void,
 ): void {
+	// The result is a TUI-only entry. The Agent tool still works over RPC.
+	if (!hostSupports({ terminal: true })) return;
 	pi.registerCommand("agent", {
 		description: "Launch a background sub-agent without interrupting the main agent",
 		handler: async (rawArgs: string, ctx: ExtensionCommandContext) => {
-			// The result is a TUI-only entry. The Agent tool still works on other hosts.
-			if (ctx.mode === "rpc") return ctx.ui.notify("/agent needs the Pi terminal.", "warning");
 			reloadCustomAgents();
 			const args = parseAgentArgs(rawArgs);
 			if (typeof args === "string" || !args.prompt) {

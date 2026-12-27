@@ -73,3 +73,30 @@ export function currentPlatform(): HostPlatform {
 	cached ??= hostPlatform();
 	return cached;
 }
+
+/**
+ * True when an RPC client (Paseo, ACP bridges) drives this process. Extensions use it
+ * while loading, before `ctx.mode` exists, to leave terminal-only features unregistered.
+ * ponytail: reads the CLI flag, so an SDK host that embeds Pi is not detected.
+ */
+export function isRpcHost(argv: readonly string[] = process.argv): boolean {
+	return argv[argv.lastIndexOf("--mode") + 1] === "rpc";
+}
+
+/** What a feature needs from the host to do its whole job. */
+export interface HostRequirements {
+	/** Operating systems it works on. Omit for all. */
+	os?: readonly HostOs[];
+	/** It needs Pi's own terminal UI, which an RPC client does not have. */
+	terminal?: boolean;
+}
+
+/** The one gate for registration: a feature that returns false here is not registered at all. */
+export function hostSupports(
+	needs: HostRequirements,
+	os: HostOs = currentPlatform().os,
+	argv: readonly string[] = process.argv,
+): boolean {
+	if (needs.os && !needs.os.includes(os)) return false;
+	return !(needs.terminal && isRpcHost(argv));
+}

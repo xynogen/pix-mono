@@ -25,9 +25,10 @@ import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import { type FSWatcher, watch } from "@xynogen/pix-runtime/fs";
 import type { ExtensionAPI, ExtensionContext } from "@xynogen/pix-runtime/host";
 import { once } from "@xynogen/pix-runtime/once";
+import { hostSupports } from "@xynogen/pix-runtime/platform";
 import { Type } from "typebox";
 import { fail, type ProcParams, runAction } from "./actions.ts";
-import { MAX_LOG_LINES, type ProcMeta, procLabel, statusLine } from "./format.ts";
+import { MAX_LOG_LINES, type ProcMeta, procLabel } from "./format.ts";
 import { PROC_DIR, ProcManager } from "./manager.ts";
 import { MODAL_LOG_LINES, ProcModal, type ProcModalResult } from "./modal.ts";
 import { renderProcCall, renderProcResult } from "./render.ts";
@@ -244,41 +245,34 @@ function register(pi: ExtensionAPI): void {
 	});
 
 	// ── /proc user command — inspect + stop without the model ────────────────
+	// The panel is a terminal overlay. The proc tool still works over RPC.
+	if (!hostSupports({ terminal: true })) return;
 	pi.registerCommand("proc", {
 		description: "Manage long-lived processes: list, view logs, stop, remove (pix-proc)",
 		handler: async (_args, ctx) => {
-			if (ctx.mode !== "rpc" && typeof ctx.ui.custom === "function") {
-				// Copies, so the modal can see a status change between refreshes.
-				const snapshot = () => visibleProcs(Date.now()).map((m) => ({ ...m }));
-				let refresh: ReturnType<typeof setInterval> | undefined;
-				const result = await ctx.ui
-					.custom<ProcModalResult | undefined>(
-						(tui, theme, kb, done) => {
-							const modal = new ProcModal(
-								snapshot(),
-								async (h) => (await mgr.logsTail(h, MODAL_LOG_LINES))?.lines ?? [],
-								tui,
-								theme,
-								kb,
-								done,
-							);
-							refresh = setInterval(() => modal.refresh(snapshot()), POLL_MS);
-							return modal;
-						},
-						{ overlay: true, overlayOptions: modalOverlayOptions() },
-					)
-					.finally(() => clearInterval(refresh));
-				if (!result) return;
-				const r = result.kind === "stop" ? await mgr.stop(result.handle) : mgr.rm(result.handle);
-				ctx.ui.notify(r.note, r.ok ? "info" : "warning");
-				return;
-			}
-			// No TUI (headless/RPC): a plain list is the only view.
-			const all = mgr.list();
-			ctx.ui.notify(
-				all.length ? all.map((m) => statusLine(m, Date.now())).join("\n") : "no processes",
-				"info",
-			);
+			// Copies, so the modal can see a status change between refreshes.
+			const snapshot = () => visibleProcs(Date.now()).map((m) => ({ ...m }));
+			let refresh: ReturnType<typeof setInterval> | undefined;
+			const result = await ctx.ui
+				.custom<ProcModalResult | undefined>(
+					(tui, theme, kb, done) => {
+						const modal = new ProcModal(
+							snapshot(),
+							async (h) => (await mgr.logsTail(h, MODAL_LOG_LINES))?.lines ?? [],
+							tui,
+							theme,
+							kb,
+							done,
+						);
+						refresh = setInterval(() => modal.refresh(snapshot()), POLL_MS);
+						return modal;
+					},
+					{ overlay: true, overlayOptions: modalOverlayOptions() },
+				)
+				.finally(() => clearInterval(refresh));
+			if (!result) return;
+			const r = result.kind === "stop" ? await mgr.stop(result.handle) : mgr.rm(result.handle);
+			ctx.ui.notify(r.note, r.ok ? "info" : "warning");
 		},
 	});
 }

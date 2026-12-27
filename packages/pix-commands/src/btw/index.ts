@@ -9,6 +9,7 @@ import type {
 	ExtensionAPI,
 	ExtensionCommandContext,
 } from "@xynogen/pix-runtime/host";
+import { hostSupports } from "@xynogen/pix-runtime/platform";
 import { type BtwMessageDetails, registerBtwRenderer } from "./render.ts";
 import { BTW_CTX_TURNS, buildContextPreamble, runBtw, snapshotMainSettings } from "./session.ts";
 import { type BtwWidgetJob, hasVisibleJobs, renderBtwWidget } from "./widget.ts";
@@ -57,6 +58,8 @@ export function shortModelName(model: { name?: string; id: string }): string {
 }
 
 export function registerBtw(pi: ExtensionAPI): void {
+	// The answer is a TUI-only entry: an RPC client would pay for a reply nobody sees.
+	if (!hostSupports({ terminal: true })) return;
 	registerBtwRenderer(pi);
 
 	const jobs = new Map<number, BtwJob>();
@@ -133,8 +136,6 @@ export function registerBtw(pi: ExtensionAPI): void {
 	pi.registerCommand("btw", {
 		description: "Ask a side question with recent context, without interrupting the main agent",
 		handler: async (rawArgs, ctx) => {
-			// The answer is a TUI-only entry: other hosts would pay for a reply nobody sees.
-			if (ctx.mode === "rpc") return ctx.ui.notify("/btw needs the Pi terminal.", "warning");
 			latestUi = ctx.ui;
 
 			// The last N main-session turns go in as read-only text by default. An aside

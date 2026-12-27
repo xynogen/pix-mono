@@ -97,7 +97,6 @@ async function captureStt(onStage = (_stage: string) => {}) {
 		let unlistened = false;
 		const ctx = {
 			hasUI: true,
-			mode: "tui",
 			model: { provider: "fixture", id: "selected-model" },
 			ui: {
 				onTerminalInput: (callback: typeof input) => {

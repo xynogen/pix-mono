@@ -39,7 +39,6 @@ function fixture() {
 			// SAFETY: The command uses only isIdle and ui from this test context.
 			start = async (task) => {
 				const context: Partial<Parameters<typeof options.handler>[1]> = {
-					mode: "tui",
 					isIdle: ctx.isIdle,
 					ui: ctx.ui as Partial<Parameters<typeof options.handler>[1]["ui"]> as Parameters<
 						typeof options.handler

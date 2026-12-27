@@ -18,6 +18,7 @@ import { registerChips } from "@xynogen/pix-pretty/chips";
 import { deleteAllKittyImages, getCapabilities } from "@xynogen/pix-pretty/tui";
 import type { ExtensionAPI } from "@xynogen/pix-runtime/host";
 import { once } from "@xynogen/pix-runtime/once";
+import { hostSupports } from "@xynogen/pix-runtime/platform";
 
 import codeBlocksExtension from "./code-blocks.ts";
 import { initCodeFrames } from "./code-frame.ts";
@@ -31,6 +32,8 @@ import workingExtension from "./working.ts";
 
 export default async function pixDisplayExtension(pi: ExtensionAPI): Promise<void> {
 	once(pi, "pix-display", () => {
+		// RPC clients render text themselves; only the message cleanup applies to them.
+		if (!hostSupports({ terminal: true })) return thinkingExtension(pi);
 		registerChips(pi);
 		thinkingExtension(pi);
 		codeBlocksExtension(pi);
@@ -62,6 +65,7 @@ export default async function pixDisplayExtension(pi: ExtensionAPI): Promise<voi
 			})();
 		});
 	});
+	if (!hostSupports({ terminal: true })) return;
 	// Markdown caches each render, so the engines must be ready before the transcript draws.
 	await Promise.all([startMath(), startMermaid()]);
 }

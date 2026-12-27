@@ -30,6 +30,7 @@ import type { ExtensionAPI } from "@xynogen/pix-runtime/host";
 import { once } from "@xynogen/pix-runtime/once";
 import { openTarget, runGit } from "@xynogen/pix-runtime/os";
 import { ownerRel, projectPath } from "@xynogen/pix-runtime/paths";
+import { hostSupports } from "@xynogen/pix-runtime/platform";
 import { type Static, Type } from "typebox";
 import { type CodeHealth, codeHealth, parseGitLog } from "./analyze.ts";
 import type { GraphData } from "./analyzer.ts";
@@ -568,29 +569,35 @@ export default function registerGraph(pi: ExtensionAPI): void {
 			if (activeCalls === 0) parseCache.entries.clear();
 		};
 
-		pi.registerCommand("graph", {
-			description: "Open the code graph (graph.html) in the browser",
-			handler: async (_args, ctx) => {
-				const html = join(cwd, OUT_DIR, "graph.html");
-				try {
-					// A graph from an older build or from graphify has no HTML yet. Render it from the JSON.
-					if (!existsSync(html)) {
-						const graph = loadGraph(cwd);
-						if (!graph) {
-							ctx.ui.notify('No graph yet. Ask the agent to run graph(action:"build").', "warning");
-							return;
+		// Opens a browser on the Pi machine, which an RPC client cannot see.
+		if (hostSupports({ terminal: true })) {
+			pi.registerCommand("graph", {
+				description: "Open the code graph (graph.html) in the browser",
+				handler: async (_args, ctx) => {
+					const html = join(cwd, OUT_DIR, "graph.html");
+					try {
+						// A graph from an older build or from graphify has no HTML yet. Render it from the JSON.
+						if (!existsSync(html)) {
+							const graph = loadGraph(cwd);
+							if (!graph) {
+								ctx.ui.notify(
+									'No graph yet. Ask the agent to run graph(action:"build").',
+									"warning",
+								);
+								return;
+							}
+							// A legacy graphify-out graph has no output dir yet.
+							mkdirSync(dirname(html), { recursive: true });
+							writeFileSync(html, renderGraphHtml(graph));
 						}
-						// A legacy graphify-out graph has no output dir yet.
-						mkdirSync(dirname(html), { recursive: true });
-						writeFileSync(html, renderGraphHtml(graph));
+						await openTarget(html);
+						ctx.ui.notify(`Opened ${OUT_DIR}/graph.html`, "info");
+					} catch (error) {
+						ctx.ui.notify(`Cannot open graph: ${getErrorMessage(error)}`, "error");
 					}
-					await openTarget(html);
-					ctx.ui.notify(`Opened ${OUT_DIR}/graph.html`, "info");
-				} catch (error) {
-					ctx.ui.notify(`Cannot open graph: ${getErrorMessage(error)}`, "error");
-				}
-			},
-		});
+				},
+			});
+		}
 
 		pi.registerTool({
 			name: "graph",

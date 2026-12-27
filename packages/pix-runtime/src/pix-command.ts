@@ -21,6 +21,7 @@ import {
 	pageBodyOffset,
 } from "./modal-frame.ts";
 import { isPackageLoaded } from "./once.ts";
+import { hostSupports } from "./platform.ts";
 import { type PixRuntime, pixRuntime } from "./runtime.ts";
 import { type DeepPartial, deepMerge, type SectionHandle } from "./schema.ts";
 import { collapseSection } from "./sections/collapse.ts";
@@ -298,28 +299,6 @@ function visibleSettings(pi: ExtensionAPI): SettingRow<unknown>[] {
 	);
 }
 
-function buildSummary(runtime: PixRuntime, settings: SettingRow<unknown>[]): string {
-	const lines = [`Pix Settings (${runtime.path})`, ""];
-	let lastSection = "";
-	for (const row of settings) {
-		if (row.section !== lastSection) {
-			if (lastSection) lines.push("");
-			lines.push(`[${row.section}]`);
-			lastSection = row.section;
-		}
-		const value = row.read(runtime.get(row.handle));
-		const isDefault = value === row.read(row.handle.defaults);
-		lines.push(`  ${row.label}: ${value}${isDefault ? "" : " *"}`);
-	}
-	const binaries = createBinariesTab({
-		env: binariesEnv(runtime),
-		theme: { fg: (_c, t) => t, bold: (t) => t },
-		requestRender: () => {},
-	});
-	lines.push("", "[Binaries]", ...binaries.summary());
-	return lines.join("\n");
-}
-
 export type PackageSettings = {
 	id: string;
 	label: string;
@@ -355,6 +334,8 @@ export function registerPixCommand(pi: ExtensionAPI, runtime: PixRuntime): void 
 	pi.events?.on(COMMAND_QUERY, (data: unknown) => {
 		if (data && typeof data === "object" && "registered" in data) data.registered = true;
 	});
+	// Every panel is a terminal overlay.
+	if (!hostSupports({ terminal: true })) return;
 	pi.registerCommand("pix", {
 		description:
 			"pix: open shared settings (edit pix.json); /pix <tab> opens a tab or Settings sub-tab",
@@ -381,18 +362,7 @@ export function registerPixCommand(pi: ExtensionAPI, runtime: PixRuntime): void 
 				notify(m: string, t?: "info" | "warning" | "error"): void;
 			};
 
-			if (ctx.mode === "rpc" || typeof ui.custom !== "function") {
-				ui.notify(
-					[
-						buildSummary(runtime, settings),
-						...panels.map((panel) => `[${panel.label}]`),
-						"",
-						`Read-only here. Edit ${runtime.path}, or run /pix in a terminal for these panels.`,
-					].join("\n"),
-					"info",
-				);
-				return;
-			}
+			if (!ui.custom) return ui.notify("/pix needs the Pi terminal.", "warning");
 
 			const custom = ui.custom;
 			// Every panel gets onLeave once /pix closes, so staged changes are confirmed or dropped.

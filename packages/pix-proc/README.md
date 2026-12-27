@@ -80,7 +80,7 @@ cap. The process keeps running. `logs`, `list`, and the widget report `capped`.
   - `esc` goes back, then closes. Each stop or remove shows a notification with the result.
   - The modal refreshes every second: status, uptime, and the open log tail stay current.
 
-Without a TUI (headless or RPC), `/proc` prints the process list as a notification.
+RPC clients (Paseo, ACP) do not get `/proc`; the `proc` tool works as usual.
 
 ## Limits
 

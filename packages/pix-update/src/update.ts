@@ -6,6 +6,7 @@ import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import { runBinary } from "@xynogen/pix-runtime/exec";
 import type { ExtensionAPI, ExtensionCommandContext } from "@xynogen/pix-runtime/host";
 import { ioTimeoutMs } from "@xynogen/pix-runtime/io";
+import { hostSupports } from "@xynogen/pix-runtime/platform";
 // ─── Pure logic (exported for tests) ─────────────────────────────────────────
 
 export const PACKAGE_NAME = "@earendil-works/pi-coding-agent";
@@ -218,6 +219,8 @@ async function updateAll(ctx: ExtensionCommandContext) {
 }
 
 export default function (pi: ExtensionAPI) {
+	// Terminal-only: an RPC client shows none of it.
+	if (!hostSupports({ terminal: true })) return;
 	(
 		pi as ExtensionAPI & {
 			registerFlag: (name: string, opts: unknown) => void;

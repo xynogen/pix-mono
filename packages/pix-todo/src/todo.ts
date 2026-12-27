@@ -11,8 +11,9 @@
 
 import { renderCall } from "@xynogen/pix-pretty/render-row";
 import { collapseDelayMs } from "@xynogen/pix-runtime/collapse";
-import { defineTool, type ExtensionAPI, type ExtensionContext } from "@xynogen/pix-runtime/host";
+import type { ExtensionAPI, ExtensionContext } from "@xynogen/pix-runtime/host";
 import { once } from "@xynogen/pix-runtime/once";
+import { hostSupports } from "@xynogen/pix-runtime/platform";
 import {
 	runTodoAction,
 	TODO_TOOL_SPEC,
@@ -97,13 +98,13 @@ function persistTodos(pi: ExtensionAPI, state: TodoState): void {
 	pi.appendEntry("todo-state", { todos, nextTodoId, ordered, remind });
 }
 
-function registerTodoTool(pi: ExtensionAPI, state: TodoState): () => void {
+function registerTodoTool(pi: ExtensionAPI, state: TodoState): void {
 	const focusCard = createFocusCard();
 
 	// Durable execution checklist for BUILD mode. Survives context compaction
 	// and session restore. Plans from `/plan` (.pi/plans/*.md) seed it
 	// from their tasks so execution stays anchored to the plan file.
-	const tool = defineTool({
+	pi.registerTool({
 		name: "todo",
 		label: "Todo",
 		// Avoid the default Box shell's one-cell x padding: Todo owns its compact
@@ -164,9 +165,6 @@ function registerTodoTool(pi: ExtensionAPI, state: TodoState): () => void {
 			return "error" in r ? fail(r.error) : ok(r.text);
 		},
 	});
-	pi.registerTool(tool);
-	// Pi cannot unregister a tool; "hidden" withdraws it.
-	return () => pi.registerTool({ ...tool, exposure: "hidden" });
 }
 
 /** Opt-in continue nudges plus the periodic open-items recitation. */
@@ -231,13 +229,11 @@ function registerReminders(pi: ExtensionAPI, state: TodoState): void {
 }
 
 /** Restore the checklist from session entries; drop the widget on shutdown. */
-function registerSession(pi: ExtensionAPI, state: TodoState, hideTool: () => void): void {
+function registerSession(pi: ExtensionAPI, state: TodoState): void {
 	pi.on("session_start", async (_event, ctx) => {
 		stopWidgetTimer(state);
 		state.ui?.setWidget?.(WIDGET_KEY, undefined);
 		Object.assign(state, createState(), { ui: ctx.ui });
-		// Other hosts cannot show the checklist.
-		if (ctx.mode === "rpc") return hideTool();
 		const entries = ctx.sessionManager.getEntries() as Array<{
 			type: string;
 			customType?: string;
@@ -263,10 +259,12 @@ function registerSession(pi: ExtensionAPI, state: TodoState, hideTool: () => voi
 }
 
 export default function registerTodo(pi: ExtensionAPI): void {
+	// Terminal-only: an RPC client shows none of it.
+	if (!hostSupports({ terminal: true })) return;
 	once(pi, "pix-todo", () => {
 		const state = createState();
-		const hideTool = registerTodoTool(pi, state);
+		registerTodoTool(pi, state);
 		registerReminders(pi, state);
-		registerSession(pi, state, hideTool);
+		registerSession(pi, state);
 	});
 }

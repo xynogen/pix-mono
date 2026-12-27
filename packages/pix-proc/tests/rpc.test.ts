@@ -58,11 +58,3 @@ test("RPC session start does not wait for the orphan dialog", async () => {
 	expect(killed).toEqual(["proc-dev"]);
 	await events.get("session_shutdown")!({}, { ui });
 });
-
-test("/proc lists processes as text in RPC mode", async () => {
-	restores.push(spyOn(ProcManager.prototype, "list").mockReturnValue([]));
-	const notes: string[] = [];
-	const ui = { custom: async () => undefined, notify: (message: string) => notes.push(message) };
-	await setup().command("", { mode: "rpc", ui });
-	expect(notes).toEqual(["no processes"]);
-});

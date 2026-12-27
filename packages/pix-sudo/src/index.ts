@@ -44,7 +44,7 @@ import { editSchema, prepareEditArguments, readText } from "@xynogen/pix-runtime
 import { initHashline } from "@xynogen/pix-runtime/hashline";
 import type { AgentToolUpdateCallback, EventBus, ExtensionAPI } from "@xynogen/pix-runtime/host";
 import { once } from "@xynogen/pix-runtime/once";
-import { currentPlatform } from "@xynogen/pix-runtime/platform";
+import { hostSupports } from "@xynogen/pix-runtime/platform";
 import { privilegedFileView } from "@xynogen/pix-runtime/privileged-files";
 import { runToolExecution } from "@xynogen/pix-runtime/tool-execution";
 import { Type } from "typebox";
@@ -324,7 +324,7 @@ function register(pi: ExtensionAPI): void {
 	const session: RootSession = { allowed: false, password: "", until: 0 };
 	// sudo does not exist on Windows (catalog: UNIX only). Registering the tool
 	// there only offers the model a command that can never run.
-	if (currentPlatform().os === "win32") return;
+	if (!hostSupports({ os: ["linux", "darwin", "android"] })) return;
 	pi.registerTool({
 		name: "sudo_run",
 		...({ exposure: "deferred" } as const),

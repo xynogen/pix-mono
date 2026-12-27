@@ -72,6 +72,8 @@ Only `read`, `bash`, `edit`, `write`, `tool_search`, and `codemode` are declared
 
 ## Plan mode
 
+RPC clients (Paseo, ACP) do not load the terminal-only features: `welcome`, `footer`, `update`, `todo`, `ask_user`, `/plan` and `/loop`. Change settings there through the `config` skill, because `/pix` is terminal-only too.
+
 Use `/plan` to create, edit, execute, or delete saved plans in `<project>/.pi/plans/`.
 Use `Shift+Tab` or `Ctrl+Alt+P` to toggle plan mode.
 Use `Tab` in an empty prompt to cycle the thinking level.

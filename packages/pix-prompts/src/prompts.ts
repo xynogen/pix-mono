@@ -19,6 +19,7 @@ import { join } from "node:path";
 import { existsSync, readFileSync } from "@xynogen/pix-runtime/fs";
 import type { ExtensionAPI } from "@xynogen/pix-runtime/host";
 import { moduleFile } from "@xynogen/pix-runtime/paths";
+import { isRpcHost } from "@xynogen/pix-runtime/platform";
 import { truncateStringToBytes } from "@xynogen/pix-runtime/utf8";
 
 /**
@@ -73,6 +74,9 @@ export function sopWithoutDirectives(sop: string): string {
 			`## 8. Diagrams\n\nThis client does not render Pix directives (\`::name\`, \`:name[...]\`). Never write them, also when a skill asks for them: use plain words, bold text, and Markdown tables.\n\n${diagrams.replace(" A few named values: `::bar`.", "")}`,
 	);
 }
+
+const RPC_NOTE =
+	"`ask_user` and `todo` do not exist in this client. When a skill asks for them, ask in chat and wait, and keep the task list in your reply.";
 
 /** Wrap file content in a labelled XML tag for provenance + idempotency. */
 function wrap(tag: string, content: string): string {
@@ -131,7 +135,9 @@ export default function registerPrompts(pi: ExtensionAPI): void {
 			if (prompt.includes(`path="${path}"`)) continue; // host already injected it
 			const raw = safeRead(path, maxBytes);
 			if (!raw) continue;
-			const content = path === ownSopMdPath && ctx.mode !== "tui" ? sopWithoutDirectives(raw) : raw;
+			let content = path === ownSopMdPath && ctx.mode !== "tui" ? sopWithoutDirectives(raw) : raw;
+			// Skills still name these tools; an RPC client does not have them.
+			if (path === ownSopMdPath && isRpcHost()) content += `\n${RPC_NOTE}`;
 			prompt = prompt ? `${prompt}\n\n${wrap(tag, content)}` : wrap(tag, content);
 		}
 

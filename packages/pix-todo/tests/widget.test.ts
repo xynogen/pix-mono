@@ -98,7 +98,6 @@ describe("todo progress widget", () => {
 			{ type: "custom", customType: "todo-state", data: { todos: items, ordered: true } },
 		];
 		const ctx = {
-			mode: "tui",
 			ui: {
 				setWidget(
 					_key: string,

@@ -21,6 +21,7 @@ import {
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import { rm } from "@xynogen/pix-runtime/fs";
 import type { ExtensionAPI, ExtensionContext } from "@xynogen/pix-runtime/host";
+import { hostSupports } from "@xynogen/pix-runtime/platform";
 import { listMicrophones, type Recording, startRecording } from "./audio.ts";
 import { cleanTranscript, cleanupModel, hasSlip } from "./cleanup.ts";
 import { voiceConfig } from "./config.ts";
@@ -157,8 +158,6 @@ function showWidget(ctx: ExtensionContext): void {
 }
 
 export async function toggleDictation(ctx: ExtensionContext): Promise<void> {
-	// Other hosts show no recording indicator and drop the pasted text.
-	if (ctx.mode === "rpc") return ctx.ui.notify("/stt needs the Pi terminal.", "warning");
 	if (!ctx.hasUI || phase?.kind === "transcribing") return;
 	if (!phase) {
 		try {
@@ -305,6 +304,8 @@ function listen(ctx: ExtensionContext): () => void {
 }
 
 export default function registerSttCommand(pi: ExtensionAPI): void {
+	// RPC clients show no recording indicator and drop the pasted text.
+	if (!hostSupports({ terminal: true })) return;
 	// Fallback only: the terminal listener consumes the key first when it runs.
 	pi.registerShortcut(voiceConfig.sttShortcut as KeyId, {
 		description: "Hold to dictate into the prompt, or tap to start and stop",
