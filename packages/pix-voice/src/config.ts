@@ -1,4 +1,10 @@
-import { config, onConfigChange, type PixRuntime, pixRuntime } from "@xynogen/pix-runtime/config";
+import {
+	config,
+	onConfigChange,
+	type PixRuntime,
+	pixRuntime,
+	saveSection,
+} from "@xynogen/pix-runtime/config";
 import { type VoiceConfig, voiceSection } from "@xynogen/pix-runtime/sections";
 
 export type { VoiceConfig };
@@ -22,16 +28,8 @@ export function voiceModel(
 	return kind === "stt" ? voiceConfig.sttNineRouterModel : voiceConfig.ttsNineRouterModel;
 }
 
-export function loadConfig(runtime: PixRuntime = pixRuntime()): VoiceConfig {
-	return { ...runtime.get(voiceSection) };
-}
-export async function saveConfig(
-	value: VoiceConfig,
-	runtime: PixRuntime = pixRuntime(),
-): Promise<void> {
-	const change = await runtime.update(voiceSection, value);
-	if (!change && JSON.stringify(runtime.get(voiceSection)) !== JSON.stringify(value))
-		throw new Error("Failed to save voice settings to pix.json");
+export function saveConfig(value: VoiceConfig, runtime: PixRuntime = pixRuntime()): Promise<void> {
+	return saveSection(voiceSection, "voice", value, runtime);
 }
 
 export const voiceConfig = { ...config(voiceSection) };

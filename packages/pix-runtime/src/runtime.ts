@@ -545,6 +545,18 @@ export function updateConfig<K extends string, T>(
 	return pixRuntime().update(section, patch, options);
 }
 
+/** Save a whole section. `update` swallows write errors, so check that the value took effect. */
+export async function saveSection<K extends string, T>(
+	section: SectionHandle<K, T>,
+	label: string,
+	value: T & DeepPartial<T>,
+	runtime: PixRuntime = pixRuntime(),
+): Promise<void> {
+	const change = await runtime.update(section, value);
+	if (!change && JSON.stringify(runtime.get(section)) !== JSON.stringify(value))
+		throw new Error(`Failed to save ${label} settings to pix.json`);
+}
+
 export function onConfigChange(listener: ConfigListener, options?: SubscribeOptions): () => void {
 	return pixRuntime().subscribe(listener, options);
 }

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { migrate } from "../src/migrations.ts";
 import { FileStorage, type StorageAdapter } from "../src/persistence.ts";
 import { SectionRegistry } from "../src/registry.ts";
-import { createRuntime } from "../src/runtime.ts";
+import { createRuntime, saveSection } from "../src/runtime.ts";
 import { defineSection, stripDefaults } from "../src/schema.ts";
 import { collapseSection } from "../src/sections/collapse.ts";
 import { compactionSection } from "../src/sections/compaction.ts";
@@ -614,5 +614,25 @@ describe("events and lifecycle", () => {
 		await runtime.update(collapseSection, { delaySec: 7 });
 		expect(readConfig(agentDir).optimizer).toEqual(optimizer);
 		expect(readConfig(agentDir).collapse).toEqual({ delaySec: 7 });
+	});
+});
+
+describe("saveSection", () => {
+	it("persists the value and accepts an unchanged one", async () => {
+		const { runtime, agentDir } = fresh();
+		const value = { ...runtime.get(collapseSection), delaySec: 7 };
+		await saveSection(collapseSection, "collapse", value, runtime);
+		await saveSection(collapseSection, "collapse", value, runtime);
+		expect(readConfig(agentDir).collapse).toEqual({ delaySec: 7 });
+	});
+
+	it("throws when the write fails", async () => {
+		const { runtime, agentDir } = fresh();
+		writeFileSync(join(agentDir, "pix.json"), "{");
+		const value = { ...runtime.get(collapseSection), delaySec: 7 };
+		await expect(saveSection(collapseSection, "collapse", value, runtime)).rejects.toThrow(
+			"Failed to save collapse settings to pix.json",
+		);
+		expect(readFileSync(join(agentDir, "pix.json"), "utf-8")).toBe("{");
 	});
 });
