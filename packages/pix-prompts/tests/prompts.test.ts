@@ -75,6 +75,7 @@ describe("pix-prompts host-aware injection", () => {
 		expect(rpc).not.toMatch(/::(card|bar|stacked|fold|image)|:badge|:spark/);
 		expect(rpc).toContain("## 7. Code Style");
 		expect(rpc).toContain("## 8. Diagrams");
+		expect(rpc).toContain("also when a skill asks for them");
 		expect(rpc).toContain("sequenceDiagram");
 		expect(rpc).toContain("Gather first.");
 	});

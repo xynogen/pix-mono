@@ -70,7 +70,7 @@ export function sopWithoutDirectives(sop: string): string {
 	return sop.replace(
 		/^## 8\. Display Directives\n[\s\S]*?^(\*\*Diagrams\.\*\*[\s\S]*?)^Rules:\n[\s\S]*?(?=^---$)/m,
 		(_section, diagrams: string) =>
-			`## 8. Diagrams\n\n${diagrams.replace(" A few named values: `::bar`.", "")}`,
+			`## 8. Diagrams\n\nThis client does not render Pix directives (\`::name\`, \`:name[...]\`). Never write them, also when a skill asks for them: use plain words, bold text, and Markdown tables.\n\n${diagrams.replace(" A few named values: `::bar`.", "")}`,
 	);
 }
 
