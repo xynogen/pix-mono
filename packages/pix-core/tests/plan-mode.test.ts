@@ -178,6 +178,53 @@ describe("attachModeKeys", () => {
 	});
 });
 
+it("runs /plan through arguments and select dialogs in RPC mode", async () => {
+	const cwd = mkdtempSync(join(tempDir(), "plan-rpc-"));
+	const sent: string[] = [];
+	const states: unknown[] = [];
+	const picks: ((options: string[]) => string | undefined)[] = [];
+	let command!: (args: string, ctx: ExtensionContext) => Promise<void>;
+	const pi = {
+		appendEntry: (_type: string, data: unknown) => states.push(data),
+		registerCommand: (_name: string, def: { handler: typeof command }) => {
+			command = def.handler;
+		},
+		registerShortcut() {},
+		on() {},
+		sendUserMessage: (text: string) => sent.push(text),
+	} as unknown as ExtensionAPI;
+	const ctx = {
+		cwd,
+		mode: "rpc",
+		ui: {
+			setStatus() {},
+			notify() {},
+			theme: { fg: (_role: string, text: string) => text },
+			select: async (_title: string, options: string[]) => picks.shift()?.(options),
+		},
+	} as unknown as ExtensionContext;
+	try {
+		registerPlanMode(pi);
+		await command("on", ctx);
+		await command("off", ctx);
+		expect(states).toEqual([{ enabled: true }, { enabled: false }]);
+		await command("new add login", ctx);
+		expect(sent.pop()).toEndWith("add login");
+		writeFileSync(join(cwd, ".pi/plans/a.md"), "---\ntitle: Auth\n---\n");
+		picks.push(
+			(o) => o[1],
+			() => "Execute",
+		);
+		await command("", ctx);
+		expect(sent.pop()).toContain(join(".pi", "plans", "a.md"));
+		expect(states.at(-1)).toEqual({ enabled: false });
+		await command("", ctx); // dismissed
+		expect(sent).toEqual([]);
+	} finally {
+		rmSync(cwd, { recursive: true, force: true });
+	}
+});
+
 describe("parsePlan", () => {
 	it("reads title, description, and body from frontmatter", () => {
 		const p = parsePlan("a.md", "---\ntitle: Auth\ndescription: Add login\n---\n# Plan\nstep");

@@ -170,6 +170,11 @@ export default function registerPlanMode(pi: ExtensionAPI): void {
 		}
 	}
 
+	function execute(ctx: ExtensionContext, path: string): void {
+		apply(ctx, false);
+		pi.sendUserMessage(`Execute the plan in \`${path}\`. Follow its tasks in order.`);
+	}
+
 	async function openModal(ctx: ExtensionContext): Promise<void> {
 		let requestRender = () => {};
 		const result = await ctx.ui.custom<PlanModalResult | undefined>(
@@ -216,13 +221,43 @@ export default function registerPlanMode(pi: ExtensionAPI): void {
 			ctx.ui.notify(`Deleted ${path}`, "info");
 			return openModal(ctx);
 		}
-		apply(ctx, false);
-		pi.sendUserMessage(`Execute the plan in \`${path}\`. Follow its tasks in order.`);
+		execute(ctx, path);
+	}
+
+	/** `/plan` for hosts without modals or a prompt bar to paste into (RPC/ACP). */
+	async function runWithoutModal(ctx: ExtensionContext, args: string): Promise<void> {
+		const [verb = "", ...rest] = args.trim().split(/\s+/);
+		const goal = rest.join(" ");
+		if (verb === "on" || verb === "off") return apply(ctx, verb === "on");
+		if (verb === "new" && goal) {
+			apply(ctx, true);
+			pi.sendUserMessage(`${PLAN_GUIDE}\n\n${goal}`);
+			return;
+		}
+		if (verb) return ctx.ui.notify("Usage: /plan [on | off | new <goal>]", "warning");
+
+		const toggle = `Turn plan mode ${enabled ? "off" : "on"}`;
+		const plans = listPlans(ctx.cwd);
+		// The file name keeps labels unique when titles repeat.
+		const labels = plans.map((plan) => `${plan.title} (${plan.file})`);
+		const picked = await ctx.ui.select("Plans — start one with /plan new <goal>", [
+			toggle,
+			...labels,
+		]);
+		if (picked === toggle) return apply(ctx, !enabled);
+		const plan = plans[labels.indexOf(picked ?? "")];
+		if (!plan) return;
+		const path = join(PLAN_DIR, plan.file);
+		const action = await ctx.ui.select(path, ["Execute", "Delete", "Cancel"]);
+		if (action === "Delete") {
+			rmSync(resolve(ctx.cwd, path));
+			ctx.ui.notify(`Deleted ${path}`, "info");
+		} else if (action === "Execute") execute(ctx, path);
 	}
 
 	pi.registerCommand("plan", {
 		description: `Manage saved plans (${PLAN_DIR}): new, execute, edit, delete, toggle plan mode`,
-		handler: async (_args, ctx) => openModal(ctx),
+		handler: (args, ctx) => (ctx.mode === "tui" ? openModal(ctx) : runWithoutModal(ctx, args)),
 	});
 
 	pi.registerShortcut(Key.ctrlAlt("p"), {
