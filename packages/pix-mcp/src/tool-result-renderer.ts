@@ -237,7 +237,7 @@ function highlightedBlock(
 	return slot.text ?? null;
 }
 
-export interface McpProxyToolCallInput {
+interface McpProxyToolCallInput {
 	tool?: string;
 	args?: string;
 	connect?: string;
@@ -249,7 +249,7 @@ export interface McpProxyToolCallInput {
 	action?: string;
 }
 
-export interface McpToolResultDisplay {
+interface McpToolResultDisplay {
 	lines: string[];
 	truncated: boolean;
 }

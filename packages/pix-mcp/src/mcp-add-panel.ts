@@ -1,11 +1,5 @@
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
-import {
-	frameModal,
-	MIN_MODAL_HEIGHT,
-	ModalPager,
-	modalWidth,
-	terminalModalHeight,
-} from "@xynogen/pix-pretty/modal-frame";
+import { ModalPager, modalWidth, renderModal } from "@xynogen/pix-pretty/modal-frame";
 import { dropLastGrapheme } from "@xynogen/pix-pretty/text";
 import { matchesKey, visibleWidth } from "@xynogen/pix-pretty/tui";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
@@ -715,20 +709,14 @@ export class McpAddPanel {
 			if (this.step !== "pickType") body.push("");
 			body.push(sanitizeRowContent(fg(t.error, sanitizeDisplayText(this.error))));
 		}
-		const result = frameModal({
+		return renderModal(this.tui, this.popupTheme, this.pager, {
 			width: mw,
-			maxHeight: terminalModalHeight(this.tui.terminal?.rows),
-			minHeight: MIN_MODAL_HEIGHT,
 			header,
 			body,
 			footer: this.footerRows(mw - 4),
-			bodyOffset: this.pager.bodyOffset,
-			selectedBodyLine: undefined,
 			color: t.border,
-			bg: (text) => this.popupTheme.bg("customMessageBg", text),
+			fg: undefined,
 		});
-		this.pager.sync(result);
-		return result.lines;
 	}
 
 	private bold(s: string): string {

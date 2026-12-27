@@ -5,7 +5,7 @@
 
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 
-export interface McpUiErrorContext {
+interface McpUiErrorContext {
 	server?: string;
 	tool?: string;
 	uri?: string;

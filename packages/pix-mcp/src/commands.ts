@@ -127,7 +127,7 @@ export async function authenticateServer(
 	}
 }
 
-export interface PanelFlowResult {
+interface PanelFlowResult {
 	configChanged: boolean;
 }
 

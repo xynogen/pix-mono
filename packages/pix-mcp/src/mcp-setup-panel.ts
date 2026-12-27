@@ -1,10 +1,8 @@
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import {
-	frameModal,
-	MIN_MODAL_HEIGHT,
 	ModalPager,
 	modalWidth,
-	terminalModalHeight,
+	renderModal,
 	wrapTextWithAnsi,
 } from "@xynogen/pix-pretty/modal-frame";
 import { matchesKey } from "@xynogen/pix-pretty/tui";
@@ -38,7 +36,7 @@ export interface SetupPanelCallbacks {
 	markSetupCompleted: () => void;
 }
 
-export interface SetupPanelOptions {
+interface SetupPanelOptions {
 	mode: "empty" | "setup";
 	onboardingState: McpOnboardingState;
 	keybindings?: PanelKeybindings;
@@ -407,10 +405,8 @@ export class McpSetupPanel {
 				: this.screen === "paths"
 					? this.pathCursor + 2
 					: this.actionCursor;
-		const result = frameModal({
+		return renderModal(this.tui, this.popupTheme, this.pager, {
 			width: mw,
-			maxHeight: terminalModalHeight(this.tui.terminal?.rows),
-			minHeight: MIN_MODAL_HEIGHT,
 			header,
 			body,
 			footer: [
@@ -424,13 +420,10 @@ export class McpSetupPanel {
 					guide("ctrl+c", "close"),
 				guide("←→/PgUp/PgDn", "inspect overflow"),
 			],
-			bodyOffset: this.pager.bodyOffset,
 			selectedBodyLine: this.pager.selectedLine(selectedBodyLine),
 			color: this.t.border,
-			bg: (text) => this.popupTheme.bg("customMessageBg", text),
+			fg: undefined,
 		});
-		this.pager.sync(result);
-		return result.lines;
 	}
 
 	private renderActions(): string[] {

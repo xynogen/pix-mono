@@ -3,7 +3,7 @@ import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import { dotJoin, widgetTitle } from "@xynogen/pix-pretty/render-row";
 import { fadeLine, fadeText } from "@xynogen/pix-pretty/text";
 import { mixColors, type Theme, visibleWidth } from "@xynogen/pix-pretty/tui";
-import type { TodoItem } from "./todo.ts";
+import type { TodoItem } from "./lib.ts";
 
 export function renderTodoWidget(
 	items: TodoItem[],

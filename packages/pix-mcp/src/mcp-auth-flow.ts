@@ -31,9 +31,9 @@ import { loadSdk } from "./sdk.ts";
 import type { ServerEntry } from "./types.ts";
 
 /** Auth status for a server */
-export type AuthStatus = "authenticated" | "expired" | "not_authenticated";
+type AuthStatus = "authenticated" | "expired" | "not_authenticated";
 
-export interface AuthenticateOptions {
+interface AuthenticateOptions {
 	onAuthorizationUrl?: (authorizationUrl: string) => void | Promise<void>;
 }
 

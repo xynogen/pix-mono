@@ -18,12 +18,12 @@ import { resolveMcpResultContent, transformMcpContent } from "./tool-registrar.t
 import type { ContentBlock, McpContent, ToolMetadata } from "./types.ts";
 import { maybeStartUiSession, type UiSessionRuntime } from "./ui-session.ts";
 
-export type McpCallTarget = Pick<
+type McpCallTarget = Pick<
 	ToolMetadata,
 	"originalName" | "inputSchema" | "resourceUri" | "uiResourceUri" | "uiStreamMode"
 >;
 
-export interface McpCallOutcome {
+interface McpCallOutcome {
 	content: ContentBlock[];
 	/** `mcpResult` / `outputGuard`, when the guard produced them. */
 	guardDetails: Record<string, unknown>;
@@ -34,7 +34,7 @@ export interface McpCallOutcome {
 	uiOpen?: boolean;
 }
 
-export interface McpCallOptions {
+interface McpCallOptions {
 	/** Expose the raw MCP result as `details.mcpResult`. */
 	rawResult?: boolean;
 	/** Report the UI as open for a UI tool even when no session started. */

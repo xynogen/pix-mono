@@ -25,7 +25,7 @@ export interface CachedTool {
 	uiStreamMode?: "eager" | "stream-first";
 }
 
-export interface CachedResource {
+interface CachedResource {
 	uri: string;
 	name: string;
 	description?: string;

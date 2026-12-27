@@ -80,7 +80,7 @@ export interface UiResourceCsp {
  * options object per the spec. `Record<PropertyKey, never>` models "an object
  * with no usable properties" — the exact serialized shape is `{}`.
  */
-export type UiResourcePermissionFlag = Record<PropertyKey, never>;
+type UiResourcePermissionFlag = Record<PropertyKey, never>;
 
 export interface UiResourcePermissions {
 	camera?: UiResourcePermissionFlag;
@@ -89,7 +89,7 @@ export interface UiResourcePermissions {
 	clipboardWrite?: UiResourcePermissionFlag;
 }
 
-export interface UiToolInfo {
+interface UiToolInfo {
 	id?: string | number;
 	tool: {
 		name: string;
@@ -180,7 +180,7 @@ export function extractUiPromptText(params: UiMessageParams): string | undefined
 /**
  * Structured UI handoff recovered from a canonical prompt envelope.
  */
-export interface UiPromptHandoff {
+interface UiPromptHandoff {
 	intent: string;
 	params: Record<string, unknown>;
 	raw: string;
@@ -270,7 +270,7 @@ export interface McpContent {
 export type ContentBlock = TextContent | ImageContent;
 
 // OAuth configuration (SDK handles auto-discovery and dynamic registration)
-export interface OAuthConfig {
+interface OAuthConfig {
 	/** OAuth grant type (defaults to authorization_code) */
 	grantType?: "authorization_code" | "client_credentials";
 	/** Pre-registered client ID (optional, dynamic registration used if not provided) */
@@ -341,7 +341,7 @@ export interface ServerEntry {
 }
 
 // Output guard tuning (settings.outputGuard object form)
-export interface McpOutputGuardSettings {
+interface McpOutputGuardSettings {
 	/** Maximum inline MCP text output bytes before truncation/spill-to-disk. Defaults to 51200 (50 KiB). */
 	maxBytes?: number;
 	/** Maximum inline MCP text output lines before truncation/spill-to-disk. Defaults to 2000. */
@@ -434,7 +434,7 @@ export interface McpPanelCallbacks {
 	) => import("./metadata-cache.ts").ServerCacheEntry | null;
 }
 
-export interface AddPanelResultForPanel {
+interface AddPanelResultForPanel {
 	cancelled: boolean;
 	configChanged: boolean;
 	serverName?: string;
@@ -524,7 +524,7 @@ export function getToolExposure(
 }
 
 /** A legacy `directTools` value, or the global `settings.directTools` fallback. */
-export type DirectToolsFilter = boolean | string[] | undefined;
+type DirectToolsFilter = boolean | string[] | undefined;
 
 /** Direct when exposure says `direct`. With no exposure set, the legacy `directTools` decides. */
 export function isDirectTool(
@@ -550,7 +550,7 @@ export function isToolHidden(
 	);
 }
 
-export function isToolExcluded(
+function isToolExcluded(
 	toolName: string,
 	serverName: string,
 	prefix: "server" | "none" | "short",

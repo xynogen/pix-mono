@@ -3,7 +3,7 @@ import type { EventBus } from "@xynogen/pix-runtime/host";
 import { ConsentError } from "./errors.ts";
 import { logger } from "./logger.ts";
 
-export type ToolConsentMode = "never" | "once-per-server" | "always";
+type ToolConsentMode = "never" | "once-per-server" | "always";
 
 export class ConsentManager {
 	private approvedServers = new Set<string>();

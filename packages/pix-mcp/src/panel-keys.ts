@@ -1,7 +1,7 @@
 import { Key, matchesKey } from "@xynogen/pix-pretty/tui";
 
 /** The `tui.select.*` keybinding ids the adapter panels resolve. */
-export type PanelSelectKeybinding =
+type PanelSelectKeybinding =
 	| "tui.select.up"
 	| "tui.select.down"
 	| "tui.select.pageUp"

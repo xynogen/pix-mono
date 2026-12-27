@@ -196,7 +196,7 @@ export function capToolName(name: string, key: string, forceHash = false): strin
 const SERVER_DESCRIPTION_CHARS = 80;
 
 /** First line of the configured server description, bounded for prompt text. */
-export function serverSummary(description: string | undefined): string {
+function serverSummary(description: string | undefined): string {
 	return truncateAtWord(description?.trim().split("\n", 1)[0] ?? "", SERVER_DESCRIPTION_CHARS);
 }
 

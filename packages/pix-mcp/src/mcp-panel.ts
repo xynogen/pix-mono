@@ -1,11 +1,5 @@
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
-import {
-	frameModal,
-	MIN_MODAL_HEIGHT,
-	ModalPager,
-	modalWidth,
-	terminalModalHeight,
-} from "@xynogen/pix-pretty/modal-frame";
+import { ModalPager, modalWidth, renderModal } from "@xynogen/pix-pretty/modal-frame";
 import { fuzzyFilter, matchesKey, visibleWidth, wrapTextWithAnsi } from "@xynogen/pix-pretty/tui";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import { ListFilter } from "@xynogen/pix-runtime/list-filter";
@@ -771,21 +765,16 @@ class McpPanel {
 		}
 		if (curLine) footer.push(row(curLine));
 
-		const result = frameModal({
+		return renderModal(this.tui, this.popupTheme, this.pager, {
 			width: mw,
-			maxHeight: terminalModalHeight(this.tui.terminal?.rows),
-			minHeight: MIN_MODAL_HEIGHT,
 			header,
 			body,
 			footer,
-			bodyOffset: this.pager.bodyOffset,
 			selectedBodyLine:
 				this.visibleItems.length > 0 ? this.pager.selectedLine(this.cursorIndex + 1) : undefined,
 			color: t.border,
-			bg: (text) => this.popupTheme.bg("customMessageBg", text),
+			fg: undefined,
 		});
-		this.pager.sync(result);
-		return result.lines;
 	}
 
 	private renderServerRow(server: ServerState, isCursor: boolean): string {

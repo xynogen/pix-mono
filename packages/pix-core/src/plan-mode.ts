@@ -36,7 +36,7 @@ const STATE_ENTRY = "pix-plan-mode";
 
 // Visible guide: /plan → "+ New plan" pastes this into the prompt bar as a chip for the user
 // to read, edit, and send. Nothing is injected into the system prompt.
-export const PLAN_GUIDE = `[PLAN MODE] Write an implementation plan. Do not change project code.
+const PLAN_GUIDE = `[PLAN MODE] Write an implementation plan. Do not change project code.
 Use any available tool to explore without changing project files. Never use tools to edit project code, install, commit, or delete.
 Save ONE plan with \`write\` to \`${PLAN_DIR}/YYYY-MM-DD-<feature-name>.md\`. Use \`edit\` or \`write\` to revise it. Both tools are restricted to this project's \`${PLAN_DIR}/\`.
 

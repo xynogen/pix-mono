@@ -45,7 +45,7 @@ export function getConfigPathFromArgv(): string | undefined {
 	return undefined;
 }
 
-export function interpolateEnvVars(value: string): string {
+function interpolateEnvVars(value: string): string {
 	return value
 		.replace(/\$\{(\w+)\}/g, (_, name) => process.env[name] ?? "")
 		.replace(/\$env:(\w+)/g, (_, name) => process.env[name] ?? "");

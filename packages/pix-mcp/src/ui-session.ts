@@ -19,7 +19,7 @@ import { startUiServer, type UiServerHandle, type UiServerOptions } from "./ui-s
 
 let activeGlimpseWindow: { close(): void } | null = null;
 
-export interface UiSessionRequest {
+interface UiSessionRequest {
 	serverName: string;
 	toolName: string;
 	toolArgs: Record<string, unknown>;

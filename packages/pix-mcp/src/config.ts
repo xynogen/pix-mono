@@ -51,29 +51,29 @@ interface ConfigSourceSpec {
 	scope: "global" | "project";
 }
 
-export interface ConfigDiscoveryPath {
+interface ConfigDiscoveryPath {
 	label: string;
 	path: string;
 	exists: boolean;
 }
 
-export interface DiscoveredImportConfig {
+interface DiscoveredImportConfig {
 	kind: ImportKind;
 	path: string;
 }
 
-export interface ConfigDiscoverySource extends ConfigDiscoveryPath {
+interface ConfigDiscoverySource extends ConfigDiscoveryPath {
 	id: ConfigSourceSpec["id"];
 	scope: ConfigSourceSpec["scope"];
 	kind: "shared" | "pi";
 	serverCount: number;
 }
 
-export interface ImportConfigSummary extends DiscoveredImportConfig {
+interface ImportConfigSummary extends DiscoveredImportConfig {
 	serverCount: number;
 }
 
-export interface RepoPromptDiscovery {
+interface RepoPromptDiscovery {
 	configured: boolean;
 	configuredPath?: string;
 	executablePath?: string;
@@ -107,11 +107,11 @@ export function getPiGlobalConfigPath(overridePath?: string): string {
 	return overridePath ? resolve(overridePath) : getAgentPath("mcp.json");
 }
 
-export function getProjectConfigPath(cwd = process.cwd()): string {
+function getProjectConfigPath(cwd = process.cwd()): string {
 	return resolve(cwd, PROJECT_CONFIG_NAME);
 }
 
-export function getProjectPiConfigPath(cwd = process.cwd()): string {
+function getProjectPiConfigPath(cwd = process.cwd()): string {
 	return resolve(cwd, PROJECT_PI_CONFIG_NAME);
 }
 
@@ -728,7 +728,7 @@ export function ensureCompatibilityImports(
 	return { path: targetPath, added };
 }
 
-export function buildStarterProjectConfig(): McpConfig {
+function buildStarterProjectConfig(): McpConfig {
 	return {
 		mcpServers: {},
 	};
@@ -815,7 +815,9 @@ export function getServerProvenance(
 							provenance.set(name, { path: userPath, kind: "import", importKind });
 						}
 					}
-				} catch {}
+				} catch (error) {
+					logger.warn(`Failed to read MCP import from ${importKind}: ${getErrorMessage(error)}`);
+				}
 			}
 		}
 

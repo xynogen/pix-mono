@@ -3,7 +3,7 @@ import { logger } from "./logger.ts";
 import type { McpServerManager } from "./server-manager.ts";
 import type { ServerDefinition } from "./types.ts";
 
-export type ReconnectCallback = (serverName: string) => void;
+type ReconnectCallback = (serverName: string) => void;
 
 export class McpLifecycleManager {
 	private manager: McpServerManager;

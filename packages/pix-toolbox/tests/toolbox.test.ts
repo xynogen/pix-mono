@@ -5,17 +5,16 @@ import { KeybindingsManager, TUI_KEYBINDINGS } from "@earendil-works/pi-tui";
 import { getIconMode, icon, setIconMode } from "@xynogen/pix-pretty/icon-catalog";
 import { pixRuntime } from "@xynogen/pix-runtime/config";
 import { captureRows, roleTheme, withUiFixture } from "../../../scripts/ui-capture.ts";
-import registerToolbox, {
+import {
 	buildRows,
-	disabledFromState,
-	loadedFromState,
 	nextState,
 	TOOL_STATES,
 	type ToggleOps,
 	type ToolRow,
 	type ToolState,
 	toggleTool,
-} from "../src/toolbox.ts";
+} from "../src/rows.ts";
+import registerToolbox, { disabledFromState, loadedFromState } from "../src/toolbox.ts";
 
 // ─── Fixtures ───────────────────────────────────────────────────────────────
 
@@ -525,6 +524,83 @@ describe("/pix → Tools", () => {
 		v.handleInput("/");
 		v.handleInput("d");
 		expect(screen()).toMatch(/Search: d/);
+	});
+});
+
+describe("picker input", () => {
+	type View = {
+		render(w: number): readonly string[];
+		handleInput(d: string): void;
+		invalidate(): void;
+	};
+
+	async function openView() {
+		await pixRuntime().flush();
+		rmSync(join(tmpAgentDir, "pix.json"), { force: true });
+		await pixRuntime().reload();
+		const host = makeHost(["read", "fetch", "ls", "ctx_docs"], [], ["ctx_docs"]);
+		registerToolbox(host.pi);
+		await host.emit("session_start", {}, {});
+		let view: View | undefined;
+		let closed = 0;
+		const plain = (_c: string, s: string) => s;
+		await host.open({
+			ui: {
+				async custom(build: (...a: unknown[]) => View) {
+					view = build(
+						{ terminal: { rows: 40 }, requestRender() {} },
+						{ fg: plain, bg: plain, bold: (s: string) => s },
+						new KeybindingsManager(TUI_KEYBINDINGS),
+						() => closed++,
+					);
+					return null;
+				},
+			},
+		});
+		const v = view as View;
+		return {
+			host,
+			v,
+			press: (...keys: string[]) => {
+				for (const key of keys) v.handleInput(key);
+			},
+			screen: () => v.render(100).join("\n"),
+			selected: () => v.render(100).find((l) => l.includes("→")) ?? "",
+			closed: () => closed,
+		};
+	}
+
+	test("space and enter cycle the selected tool", async () => {
+		const { host, press, screen } = await openView();
+		press("\x1b[B", " ");
+		expect(host.getActive()).not.toContain("fetch");
+		expect(screen()).toContain("fetch disabled — blocked.");
+		press("\r");
+		expect(host.getActive()).toContain("fetch");
+		expect(screen()).toContain("fetch enabled — now in the prompt.");
+	});
+
+	test("arrows move while typing; esc clears a kept query, then closes", async () => {
+		const { v, press, screen, selected, closed } = await openView();
+		press("/", "s", "\r", "\x1b");
+		expect(closed()).toBe(0);
+		expect(screen()).toContain("Search: / to search");
+		press("/");
+		const before = selected();
+		press("\x1b[B");
+		expect(selected()).not.toBe(before);
+		press("\x1b");
+		v.invalidate();
+		press("\x1b");
+		expect(closed()).toBe(1);
+	});
+
+	test("a sub-tab switch keeps the query and drops the status line", async () => {
+		const { press, screen } = await openView();
+		press("\x1b[B", " ", "/", "c", "\r", "`");
+		expect(screen()).toMatch(/Search: c/);
+		expect(screen()).toContain("ctx_docs");
+		expect(screen()).not.toContain("disabled — blocked.");
 	});
 });
 

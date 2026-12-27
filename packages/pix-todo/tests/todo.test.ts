@@ -2,11 +2,9 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { BODY_PAD } from "@xynogen/pix-pretty/frame";
 import { collapseSection } from "@xynogen/pix-runtime/sections";
 import { captureRows, roleTheme, withUiFixture } from "../../../scripts/ui-capture.ts";
-import registerTodo, {
-	renderTodoLines,
-	renderTodoSummaryLine,
-	type TodoItem,
-} from "../src/todo.ts";
+import type { TodoItem } from "../src/lib.ts";
+import { renderTodoLines, renderTodoSummaryLine } from "../src/render.ts";
+import registerTodo from "../src/todo.ts";
 
 // registerTodo wraps its body in once(pi, "pix-todo") — a per-instance
 // WeakMap guard that dedupes activation across pix-core + a standalone install.
@@ -1316,4 +1314,32 @@ test("W1 capture: registered todo boards and self shell", async () => {
 	} finally {
 		await fixture.restore();
 	}
+});
+
+// ─── Wiring ─────────────────────────────────────────────────────────────────
+
+test("registers the tool before its events, in a fixed order", () => {
+	const order: string[] = [];
+	registerTodo({
+		registerTool: (def: { name: string }) => order.push(`tool:${def.name}`),
+		on: (event: string) => order.push(event),
+	} as never);
+	expect(order).toEqual([
+		"tool:todo",
+		"agent_end",
+		"agent_settled",
+		"before_agent_start",
+		"session_start",
+		"session_shutdown",
+	]);
+});
+
+test("a new session restarts the turn-based reminder count", async () => {
+	const host = makeHost();
+	registerTodo(host.pi);
+	await run(host.execute, { action: "set", items: "alpha" });
+	for (let i = 0; i < 9; i++) await host.emit("before_agent_start", {});
+	await host.emit("session_start", {}, { sessionManager: host.sessionManager });
+	await run(host.execute, { action: "set", items: "alpha" });
+	expect(await host.emit("before_agent_start", {})).toBeUndefined();
 });

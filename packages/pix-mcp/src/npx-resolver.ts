@@ -31,7 +31,7 @@ interface NpxCache {
 	entries: Record<string, NpxCacheEntry>;
 }
 
-export interface NpxResolution {
+interface NpxResolution {
 	binPath: string;
 	extraArgs: string[];
 	isJs: boolean;

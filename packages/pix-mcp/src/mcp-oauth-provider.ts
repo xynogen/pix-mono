@@ -74,7 +74,7 @@ export interface McpOAuthConfig {
 }
 
 /** Callbacks for OAuth flow interactions */
-export interface McpOAuthCallbacks {
+interface McpOAuthCallbacks {
 	onRedirect: (url: URL) => void | Promise<void>;
 }
 

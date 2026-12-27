@@ -6,7 +6,7 @@ import type { McpConfig, ToolMetadata, UiSessionMessages, UiStreamSummary } from
 import type { UiResourceHandler } from "./ui-resource-handler.ts";
 import type { UiServerHandle } from "./ui-server.ts";
 
-export interface CompletedUiSession {
+interface CompletedUiSession {
 	serverName: string;
 	toolName: string;
 	completedAt: Date;
@@ -15,7 +15,7 @@ export interface CompletedUiSession {
 	stream?: UiStreamSummary;
 }
 
-export type SendMessageFn = (
+type SendMessageFn = (
 	message: {
 		customType: string;
 		content: Array<{ type: "text"; text: string }>;

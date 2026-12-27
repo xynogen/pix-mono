@@ -5,7 +5,7 @@ import { authenticate, supportsOAuth } from "./mcp-auth-flow.ts";
 import type { McpExtensionState } from "./state.ts";
 import { formatAuthRequiredMessage } from "./utils.ts";
 
-export type AutoAuthResult =
+type AutoAuthResult =
 	| { status: "skipped" }
 	| { status: "success" }
 	| { status: "failed"; message: string };

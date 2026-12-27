@@ -38,7 +38,7 @@ export function loadOnboardingState(): McpOnboardingState {
 	}
 }
 
-export function updateOnboardingState(
+function updateOnboardingState(
 	updater: (state: McpOnboardingState) => McpOnboardingState,
 ): McpOnboardingState {
 	const next = updater(loadOnboardingState());

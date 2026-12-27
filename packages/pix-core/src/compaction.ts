@@ -188,7 +188,7 @@ const KEEP_CHARS = 20_000;
 type TextOrImage = { type: string; text?: string };
 
 /** Head+tail trim of oversized text. Undefined when the text already fits. */
-export function truncateLargeText(text: string): string | undefined {
+function truncateLargeText(text: string): string | undefined {
 	if (text.length <= MAX_MESSAGE_CHARS) return undefined;
 	const cut = text.length - 2 * KEEP_CHARS;
 	return `${text.slice(0, KEEP_CHARS)}\n\n[… ${cut.toLocaleString()} chars trimmed by pix compaction (original kept in session file) …]\n\n${text.slice(-KEEP_CHARS)}`;
@@ -379,6 +379,12 @@ const RESUME_NUDGE =
 	"Context was just compacted. Review the summary above and continue the task from where you left off, following its Next Steps. If the task is already complete, say so.";
 
 export default function registerCompaction(pi: ExtensionAPI): void {
+	registerSummary(pi);
+	registerTrim(pi);
+	registerAutoTrigger(pi);
+}
+
+function registerSummary(pi: ExtensionAPI): void {
 	// ── Lever 1: always supply our own summary ────────────────────────────────
 	pi.on("session_before_compact", async (event, ctx) => {
 		const { preparation, reason, signal } = event;
@@ -470,17 +476,11 @@ export default function registerCompaction(pi: ExtensionAPI): void {
 			return;
 		}
 	});
+}
 
-	// ── Lever 2: our own trigger, driven by live context usage ────────────────
-	let compacting = false;
-	// Latched off if a compaction lands still above threshold (e.g. a large
-	// minimumTokens floor on a small model). Without this the resume turn settles,
-	// agent_settled re-fires, and we compact again every turn. Reset by /compact or
-	// a new session; a session-scoped bool is the smallest fix.
-	let triggerDisabled = false;
-
-	// Runs before agent_settled; committed edits shrink the context the trigger
-	// below measures, so a single oversized message no longer blocks compaction.
+// Runs before agent_settled; committed edits shrink the context the trigger
+// measures, so a single oversized message no longer blocks compaction.
+function registerTrim(pi: ExtensionAPI): void {
 	pi.on("agent_before_settle", (event, ctx) => {
 		const { triggerPercent, minimumTokens, maskKeep, maskMinTokens } = config(compactionSection);
 		if (triggerPercent <= 0) return;
@@ -547,6 +547,16 @@ export default function registerCompaction(pi: ExtensionAPI): void {
 		ctx.ui.notify(`Compaction: ${parts.join(", ")}; originals stay in session file`, "info");
 		return { entries: [...event.entries, ...edits] };
 	});
+}
+
+// ── Lever 2: our own trigger, driven by live context usage ────────────────
+function registerAutoTrigger(pi: ExtensionAPI): void {
+	let compacting = false;
+	// Latched off if a compaction lands still above threshold (e.g. a large
+	// minimumTokens floor on a small model). Without this the resume turn settles,
+	// agent_settled re-fires, and we compact again every turn. Reset by /compact or
+	// a new session; a session-scoped bool is the smallest fix.
+	let triggerDisabled = false;
 
 	pi.on("agent_settled", (event, ctx) => {
 		// Escape means the user wants control back, not a surprise compaction.

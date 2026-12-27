@@ -5,7 +5,8 @@ import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import { padIcon } from "@xynogen/pix-pretty/render-row";
 import { collapseSection } from "@xynogen/pix-runtime/sections";
 import { roleTheme, semanticRow, withUiFixture } from "../../../scripts/ui-capture.ts";
-import registerTodo, { type TodoItem } from "../src/todo.ts";
+import type { TodoItem } from "../src/lib.ts";
+import registerTodo from "../src/todo.ts";
 import { renderTodoWidget } from "../src/widget.ts";
 
 const baseTheme = roleTheme();

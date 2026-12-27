@@ -42,7 +42,7 @@ export interface StoredClientInfo {
 }
 
 /** Complete auth entry for a server */
-export interface AuthEntry {
+interface AuthEntry {
 	tokens?: StoredTokens;
 	clientInfo?: StoredClientInfo;
 	codeVerifier?: string;
@@ -151,7 +151,7 @@ export function saveAuthEntry(serverName: string, entry: AuthEntry, serverUrl?: 
  * Remove auth entry for a server.
  * Also removes the server directory if empty.
  */
-export function removeAuthEntry(serverName: string): void {
+function removeAuthEntry(serverName: string): void {
 	try {
 		const filePath = getAuthEntryFilePath(serverName);
 		if (existsSync(filePath)) {

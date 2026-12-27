@@ -26,7 +26,7 @@ export type ConnectFailure =
 
 type Failed = { ok: false } & ConnectFailure;
 
-export type ConnectResult =
+type ConnectResult =
 	/** `authed`: auto-auth succeeded on the way. */
 	{ ok: true; connection: Connection; authed: boolean } | Failed;
 

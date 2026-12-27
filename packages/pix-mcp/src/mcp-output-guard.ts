@@ -7,9 +7,9 @@ import { truncateOutput } from "@xynogen/pix-runtime/output";
 import { tempDir } from "@xynogen/pix-runtime/paths";
 import type { ContentBlock, McpSettings } from "./types.ts";
 
-export const DEFAULT_MCP_OUTPUT_MAX_BYTES = 50 * 1024;
-export const DEFAULT_MCP_OUTPUT_MAX_LINES = 2000;
-export const DEFAULT_MCP_DETAILS_MAX_BYTES = 16 * 1024;
+const DEFAULT_MCP_OUTPUT_MAX_BYTES = 50 * 1024;
+const DEFAULT_MCP_OUTPUT_MAX_LINES = 2000;
+const DEFAULT_MCP_DETAILS_MAX_BYTES = 16 * 1024;
 
 const CONTENT_SUMMARY_LIMIT = 20;
 const KEY_PREVIEW_LIMIT = 20;
@@ -17,7 +17,7 @@ const KEY_MAX_CHARS = 120;
 
 type Recordish = Record<string, unknown>;
 
-export interface McpOutputGuardDetails {
+interface McpOutputGuardDetails {
 	truncated: true;
 	originalBytes: number;
 	returnedBytes: number;
@@ -43,7 +43,7 @@ export interface McpResultSummary {
 	resultWriteError?: string;
 }
 
-export interface McpOutputGuardOptions {
+interface McpOutputGuardOptions {
 	enabled?: boolean;
 	prefix?: string;
 	suffix?: string;
@@ -60,7 +60,7 @@ export interface McpOutputGuardOptions {
 	rawMcpResult?: unknown;
 }
 
-export interface GuardedMcpOutput {
+interface GuardedMcpOutput {
 	content: ContentBlock[];
 	outputGuard?: McpOutputGuardDetails;
 	mcpResult?: unknown;

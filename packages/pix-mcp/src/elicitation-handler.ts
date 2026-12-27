@@ -12,12 +12,12 @@ import type { ExtensionUIContext } from "@xynogen/pix-runtime/host";
 import open from "open";
 import { loadAjv, loadSdk } from "./sdk.ts";
 
-export type ElicitationValue = string | number | boolean | string[] | undefined;
+type ElicitationValue = string | number | boolean | string[] | undefined;
 type FormProperty = ElicitRequestFormParams["requestedSchema"]["properties"][string];
 
-export type ElicitationUIContext = ExtensionUIContext;
+type ElicitationUIContext = ExtensionUIContext;
 
-export interface ElicitationHandlerOptions {
+interface ElicitationHandlerOptions {
 	serverName: string;
 	ui: ElicitationUIContext;
 	allowUrl: boolean;
@@ -47,7 +47,7 @@ export async function handleElicitationRequest(
 		: handleFormElicitation(options, request.params);
 }
 
-export async function handleFormElicitation(
+async function handleFormElicitation(
 	options: ElicitationHandlerOptions,
 	params: ElicitRequestFormParams,
 ): Promise<ElicitResult> {
@@ -215,7 +215,7 @@ async function collectField(
 	return entered === undefined ? { cancelled: true } : { cancelled: false, value: entered };
 }
 
-export async function coerceAndValidateFormValues(
+async function coerceAndValidateFormValues(
 	params: ElicitRequestFormParams,
 	values: Record<string, ElicitationValue>,
 ): Promise<Record<string, string | number | boolean | string[]>> {

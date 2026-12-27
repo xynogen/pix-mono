@@ -5,9 +5,9 @@
 
 import { format } from "node:util";
 
-export type LogLevel = "debug" | "info" | "warn" | "error" | "silent";
+type LogLevel = "debug" | "info" | "warn" | "error" | "silent";
 
-export interface LogContext {
+interface LogContext {
 	server?: string;
 	session?: string;
 	tool?: string;

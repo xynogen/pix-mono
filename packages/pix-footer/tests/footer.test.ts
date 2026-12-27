@@ -1,14 +1,13 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, jest, spyOn, test } from "bun:test";
+import { stripVTControlCharacters } from "node:util";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
+import * as os from "@xynogen/pix-runtime/os";
 import { prettySection } from "@xynogen/pix-runtime/sections";
-import {
-	compactStatus,
-	computeSessionTotals,
-	computeTps,
-	renderSystem,
-	renderThinkingLevel,
-	renderTokens,
-} from "../src/footer.ts";
+import * as sysstat from "@xynogen/pix-runtime/sysstat";
+import { roleTheme, withUiFixture } from "../../../scripts/ui-capture.ts";
+import registerFooter from "../src/footer.ts";
+import { computeSessionTotals, computeTps } from "../src/lib.ts";
+import { compactStatus, renderSystem, renderThinkingLevel, renderTokens } from "../src/render.ts";
 
 const theme = {
 	fg: (_color: string, text: string) => text,
@@ -158,4 +157,84 @@ test("system readings use three dotted-separated groups with distinct temperatur
 	expect(renderSystem({ cpu: 11, gpuTemp: 49, ram: 24 }, theme)).toBe(
 		`${icon("sys.cpu")} 11% — ⋮ ${icon("sys.gpu")} — 49°C ⋮ ${icon("sys.ram")} 24%`,
 	);
+});
+
+test("footer lifecycle: hook order, repaint triggers, session restart and timer cleanup", async () => {
+	const fixture = await withUiFixture();
+	jest.useFakeTimers();
+	let status = "## main\n";
+	const git = spyOn(os, "runGit").mockImplementation(async () => status);
+	const stats = spyOn(sysstat, "readSystemStats").mockRejectedValue(new Error("no sensors"));
+	const hooks = new Map<string, (event: unknown, ctx?: unknown) => unknown>();
+	let footer!: { render(width: number): readonly string[]; dispose(): void };
+	let paints = 0;
+	let output = 10;
+	const ctx = {
+		cwd: "/fixture/project",
+		sessionManager: {
+			getBranch: () => [
+				{ type: "usage", usage: { input: 5, output, cacheRead: 0, cost: { total: 0 } } },
+			],
+		},
+		ui: {
+			setFooter: (factory: (tui: unknown, theme: unknown, data: unknown) => typeof footer) => {
+				footer = factory({ requestRender: () => paints++ }, roleTheme(), {
+					getGitBranch: () => "main",
+					getExtensionStatuses: () => new Map(),
+					onBranchChange: () => () => {},
+				});
+			},
+		},
+	};
+	const emit = async (name: string, event: unknown = {}) => hooks.get(name)?.(event, ctx);
+	const row = () => stripVTControlCharacters(footer.render(400)[0] ?? "");
+	try {
+		registerFooter({
+			on: (name: string, hook: (event: unknown, ctx?: unknown) => unknown) => hooks.set(name, hook),
+		} as never);
+		expect([...hooks.keys()]).toEqual([
+			"message_start",
+			"message_update",
+			"message_end",
+			"agent_end",
+			"tool_execution_end",
+			"session_tree",
+			"session_start",
+			"session_shutdown",
+		]);
+		await emit("session_start");
+		await emit("session_start");
+		expect(jest.getTimerCount()).toBe(1);
+		await emit("tool_execution_end");
+
+		let before = paints;
+		await emit("tool_execution_end");
+		expect(paints).toBe(before);
+		status = "## main\n?? new\n";
+		await emit("tool_execution_end");
+		expect(paints).toBe(before + 1);
+		expect(row()).toContain("main* │ ?1");
+		expect(row()).toContain("— —");
+
+		output = 4321;
+		before = paints;
+		await emit("session_tree");
+		expect(paints).toBe(before + 1);
+
+		await emit("message_start", { message: { role: "user", id: "u" } });
+		expect(jest.getTimerCount()).toBe(1);
+		await emit("message_start", { message: { role: "assistant", id: "a" } });
+		expect(row()).toContain("4.3K");
+		await emit("agent_end");
+		expect(jest.getTimerCount()).toBe(2);
+		await emit("session_shutdown");
+		expect(jest.getTimerCount()).toBe(0);
+	} finally {
+		footer?.dispose();
+		await emit("session_shutdown");
+		jest.useRealTimers();
+		git.mockRestore();
+		stats.mockRestore();
+		await fixture.restore();
+	}
 });

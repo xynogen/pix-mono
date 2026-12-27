@@ -36,6 +36,9 @@ const mocks = {
 			: { type: "object", properties: {} },
 	),
 	truncateAtWord: mock((text: string) => text),
+	takeUnsupportedConfigNotes: mock((): string[] => []),
+	takeSkippedDirectTools: mock((): string[] => []),
+	noteSkippedDirectTool: mock((_name: string) => {}),
 };
 
 mock.module("../src/init.ts", () => ({
@@ -50,7 +53,7 @@ mock.module("../src/mcp-auth-flow.ts", () => ({
 
 mock.module("../src/config.ts", () => ({
 	loadMcpConfig: mocks.loadMcpConfig,
-	takeUnsupportedConfigNotes: () => [],
+	takeUnsupportedConfigNotes: mocks.takeUnsupportedConfigNotes,
 }));
 
 mock.module("../src/metadata-cache.ts", () => ({
@@ -67,8 +70,8 @@ mock.module("../src/direct-tools.ts", () => ({
 	getMissingConfiguredDirectToolServers: mocks.getMissingConfiguredDirectToolServers,
 	resolveDirectTools: mocks.resolveDirectTools,
 	resolveCodemodeTools: mocks.resolveCodemodeTools,
-	noteSkippedDirectTool: () => {},
-	takeSkippedDirectTools: () => [],
+	noteSkippedDirectTool: mocks.noteSkippedDirectTool,
+	takeSkippedDirectTools: mocks.takeSkippedDirectTools,
 }));
 
 mock.module("../src/commands.ts", () => ({
@@ -178,6 +181,8 @@ describe("mcpAdapter session lifecycle", () => {
 				: { type: "object", properties: {} },
 		);
 		mocks.truncateAtWord.mockImplementation((text: string) => text);
+		mocks.takeUnsupportedConfigNotes.mockReturnValue([]);
+		mocks.takeSkippedDirectTools.mockReturnValue([]);
 	});
 
 	afterEach(() => {
@@ -649,5 +654,206 @@ describe("mcpAdapter session lifecycle", () => {
 		).toEqual({ isError: true });
 		// a precondition code is not a tool-execution failure -> left untouched
 		expect(toolResult?.({ details: { error: "auth_required", server: "demo" } })).toBeUndefined();
+	});
+
+	const spec = {
+		serverName: "demo",
+		originalName: "search",
+		prefixedName: "demo_search",
+		description: "Search demo",
+	};
+	const tick = () => new Promise((resolve) => setImmediate(resolve));
+
+	async function load(pi = createPi()) {
+		const { default: mcpAdapter } = await import("../src/index.ts");
+		let settings: { open(ctx: unknown): Promise<void> } | undefined;
+		pi.api.events = {
+			emit() {},
+			on(channel: string, listener: (data: unknown) => void) {
+				if (channel !== "pix:settings") return;
+				const entries = new Map<string, any>();
+				listener(entries);
+				settings = entries.get("pix-mcp") ?? settings;
+			},
+		};
+		mcpAdapter(pi.api);
+		const start = (ctx: unknown = {}) => pi.handlers.get("session_start")?.({}, ctx);
+		const shutdown = () => pi.handlers.get("session_shutdown")?.({});
+		return { ...pi, start, shutdown, settings: () => settings! };
+	}
+
+	it("registers events in a stable order", async () => {
+		const { api } = await load();
+		expect(api.registerFlag.mock.calls[0][0]).toBe("mcp-config");
+		expect(api.on.mock.calls.map((call: any[]) => call[0])).toEqual([
+			"session_start",
+			"session_shutdown",
+			"tool_result",
+		]);
+	});
+
+	it("rejects direct tools from a stale or shut down session", async () => {
+		const run = mock(async () => "ran");
+		mocks.createDirectToolExecutor.mockReturnValue(run);
+		mocks.resolveDirectTools.mockReturnValue([spec]);
+		const init = createDeferred<any>();
+		mocks.initializeMcp.mockReturnValue(init.promise);
+		const host = await load();
+		await host.start();
+		const first = host.tools.get("demo_search");
+
+		const pending = first.execute("1", {});
+		init.resolve(createState());
+		expect(await pending).toBe("ran");
+
+		await host.start();
+		await expect(first.execute("2", {})).rejects.toThrow("belongs to a stale session");
+		const second = host.tools.get("demo_search");
+		await host.shutdown();
+		await expect(second.execute("3", {})).rejects.toThrow("belongs to a stale session");
+		expect(run).toHaveBeenCalledTimes(1);
+	});
+
+	it("rejects a direct tool that was removed, and one awaiting init across a restart", async () => {
+		const state = createState();
+		mocks.initializeMcp.mockResolvedValue(state);
+		mocks.resolveDirectTools.mockReturnValue([spec]);
+		const host = await load();
+		await host.start();
+		await tick();
+		const tool = host.tools.get("demo_search");
+		mocks.resolveDirectTools.mockReturnValue([]);
+		state.onToolMetadataChanged();
+		expect(host.api.getActiveTools()).not.toContain("demo_search");
+		await expect(tool.execute("1", {})).rejects.toThrow("is no longer available");
+
+		mocks.resolveDirectTools.mockReturnValue([spec]);
+		const init = createDeferred<any>();
+		mocks.initializeMcp.mockReturnValue(init.promise);
+		await host.start();
+		const waiting = host.tools.get("demo_search").execute("2", {});
+		await host.start();
+		init.resolve(createState());
+		await expect(waiting).rejects.toThrow("is no longer available");
+	});
+
+	it("ignores metadata changes from a replaced or shut down session", async () => {
+		const state = createState();
+		mocks.initializeMcp.mockResolvedValue(state);
+		const host = await load();
+		await host.start();
+		await tick();
+		const changed = state.onToolMetadataChanged;
+		await host.shutdown();
+		expect(state.onToolMetadataChanged).toBeUndefined();
+		mocks.resolveDirectTools.mockClear();
+		changed();
+		expect(mocks.resolveDirectTools).not.toHaveBeenCalled();
+	});
+
+	it("skips init when a newer session starts during previous-state cleanup", async () => {
+		const cleanup = createDeferred<void>();
+		mocks.shutdownOAuth.mockReturnValueOnce(cleanup.promise);
+		const host = await load();
+		const first = host.start();
+		await host.start();
+		cleanup.resolve();
+		await first;
+		expect(mocks.initializeMcp).toHaveBeenCalledTimes(1);
+	});
+
+	it("reports only the current session's init failure", async () => {
+		const stale = Promise.withResolvers<any>();
+		mocks.initializeMcp
+			.mockReturnValueOnce(stale.promise)
+			.mockImplementationOnce(() => Promise.reject(new Error("current boom")));
+		const host = await load();
+		const setWidget = mock();
+		const ctx = { hasUI: true, ui: { setWidget } };
+		await host.start(ctx);
+		await host.start(ctx);
+		await tick();
+		const shown = setWidget.mock.calls.length;
+		expect(shown).toBeGreaterThan(0);
+		stale.reject(new Error("stale boom"));
+		await tick();
+		expect(setWidget.mock.calls.length).toBe(shown);
+		await host.shutdown();
+	});
+
+	it("warns about skipped direct tools and ignored config values", async () => {
+		mocks.takeSkippedDirectTools.mockReturnValue(["read"]);
+		mocks.takeUnsupportedConfigNotes.mockReturnValue(["demo.x"]);
+		const warn = spyOn(console, "warn").mockImplementation(() => {});
+		try {
+			const host = await load();
+			await host.start();
+			expect(warn).toHaveBeenCalledWith(
+				"MCP: skipped 1 direct tool (name collision): read; ignored mcp.json values: demo.x",
+			);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+
+	it("does not replace a host tool that has the same name", async () => {
+		mocks.resolveDirectTools.mockReturnValue([spec]);
+		const pi = createPi();
+		pi.tools.set("demo_search", { name: "demo_search" });
+		const host = await load(pi);
+		await host.start();
+		expect(mocks.noteSkippedDirectTool).toHaveBeenCalledWith("demo_search");
+		expect(host.tools.get("demo_search")).toEqual({ name: "demo_search" });
+	});
+
+	it("closes the UI server and still shuts down after a metadata flush error", async () => {
+		const state = createState();
+		const close = mock();
+		state.uiServer = { close };
+		mocks.initializeMcp.mockResolvedValue(state);
+		mocks.flushMetadataCache.mockImplementation(() => {
+			throw new Error("flush boom");
+		});
+		const warn = spyOn(logger, "warn").mockImplementation(() => {});
+		try {
+			const host = await load();
+			await host.start();
+			await tick();
+			await host.shutdown();
+			expect(close).toHaveBeenCalledWith("session_shutdown");
+			expect(state.uiServer).toBeNull();
+			expect(state.lifecycle.gracefulShutdown).toHaveBeenCalledTimes(1);
+			expect(warn).toHaveBeenCalledWith("MCP: session shutdown cleanup failed: flush boom");
+		} finally {
+			warn.mockRestore();
+		}
+	});
+
+	it("answers the proxy tool before init and after a failed init", async () => {
+		const init = Promise.withResolvers<any>();
+		mocks.initializeMcp.mockReturnValue(init.promise);
+		const host = await load();
+		const proxy = host.tools.get("mcp");
+		expect((await proxy.execute("1", {})).details).toEqual({ error: "not_initialized" });
+		await host.start();
+		const pending = proxy.execute("2", {});
+		init.reject(new Error("boom"));
+		expect((await pending).details).toEqual({ error: "init_failed", message: "boom" });
+	});
+
+	it("opens the settings panel after pending init and reloads on change", async () => {
+		const state = createState();
+		const init = createDeferred<any>();
+		mocks.initializeMcp.mockReturnValue(init.promise);
+		mocks.openMcpPanel.mockResolvedValue({ configChanged: true });
+		const host = await load();
+		const ctx = { reload: mock() };
+		await expect(host.settings().open(ctx)).rejects.toThrow("MCP not initialized");
+		await host.start();
+		const pending = host.settings().open(ctx);
+		init.resolve(state);
+		await pending;
+		expect(mocks.openMcpPanel).toHaveBeenCalledWith(state, host.api, ctx, undefined);
+		expect(ctx.reload).toHaveBeenCalledTimes(1);
 	});
 });
