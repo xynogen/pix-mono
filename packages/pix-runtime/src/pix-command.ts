@@ -373,7 +373,7 @@ export function registerPixCommand(pi: ExtensionAPI, runtime: PixRuntime): void 
 				notify(m: string, t?: "info" | "warning" | "error"): void;
 			};
 
-			if (typeof ui.custom !== "function") {
+			if (ctx.mode === "rpc" || typeof ui.custom !== "function") {
 				ui.notify(
 					[buildSummary(runtime, settings), ...panels.map((panel) => `[${panel.label}]`)].join(
 						"\n",

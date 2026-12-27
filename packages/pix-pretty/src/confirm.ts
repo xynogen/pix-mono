@@ -15,6 +15,7 @@ import {
 	terminalModalHeight,
 } from "./modal-frame.ts";
 import { createOverlayLifecycle } from "./overlay-lifecycle.ts";
+import { type SelectUI, selectOverlay } from "./select-fallback.ts";
 import { alignDashLabels } from "./text.ts";
 import { type UserPromptOptions, type UserPromptState, withUserPrompt } from "./user-prompt.ts";
 
@@ -32,7 +33,7 @@ interface CustomComponent {
 	focused?: boolean;
 }
 
-export interface ConfirmUI {
+export interface ConfirmUI extends SelectUI {
 	custom<T>(
 		cb: (
 			tui: { requestRender(): void; terminal?: { rows?: number } },
@@ -75,6 +76,7 @@ export async function confirmOverlay(ui: ConfirmUI, opts: ConfirmOptions): Promi
 
 	const lifecycle = createOverlayLifecycle<boolean>();
 	const finish = lifecycle.finish;
+	let opened = false;
 	try {
 		const timer = timeoutMs > 0 ? setTimeout(() => finish(false), timeoutMs) : undefined;
 		lifecycle.onCleanup(() => clearTimeout(timer));
@@ -83,6 +85,7 @@ export async function confirmOverlay(ui: ConfirmUI, opts: ConfirmOptions): Promi
 				{ kind: "permission", message: opts.title },
 				(options) =>
 					ui.custom<boolean>((tui, theme, kb, done) => {
+						opened = true;
 						let ticker: ReturnType<typeof setInterval> | undefined;
 						let countdownLine: string | undefined;
 						const pager = new ModalPager();
@@ -172,6 +175,15 @@ export async function confirmOverlay(ui: ConfirmUI, opts: ConfirmOptions): Promi
 						};
 					}, options),
 				opts.state,
+				async (result) => {
+					if (opened || result !== undefined) return result;
+					const choices = [
+						{ value: "yes", label: opts.confirmLabel ?? "Allow — proceed", description: "Proceed" },
+						{ value: "no", label: opts.denyLabel ?? "Deny — cancel", description: "Cancel" },
+					];
+					const picked = await selectOverlay(ui, { ...opts, mode: "confirm" }, choices, ["yes"]);
+					return picked.action === "approved";
+				},
 			)) ?? false
 		);
 	} finally {

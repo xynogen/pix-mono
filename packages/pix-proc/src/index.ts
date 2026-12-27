@@ -237,7 +237,7 @@ function register(pi: ExtensionAPI): void {
 	pi.registerCommand("proc", {
 		description: "Manage long-lived processes: list, view logs, stop, remove (pix-proc)",
 		handler: async (_args, ctx) => {
-			if (typeof ctx.ui.custom === "function") {
+			if (ctx.mode !== "rpc" && typeof ctx.ui.custom === "function") {
 				// Copies, so the modal can see a status change between refreshes.
 				const snapshot = () => visibleProcs(Date.now()).map((m) => ({ ...m }));
 				let refresh: ReturnType<typeof setInterval> | undefined;

@@ -28,6 +28,7 @@ import {
 	terminalModalHeight,
 } from "./modal-frame.ts";
 import { createOverlayLifecycle } from "./overlay-lifecycle.ts";
+import { type SelectUI, selectOverlay } from "./select-fallback.ts";
 import { alignDashLabels } from "./text.ts";
 import { type UserPromptOptions, type UserPromptState, withUserPrompt } from "./user-prompt.ts";
 
@@ -118,7 +119,7 @@ interface OverlayComponent {
 	focused?: boolean;
 }
 
-export interface OverlayUI {
+export interface OverlayUI extends SelectUI {
 	custom<T>(
 		cb: (
 			tui: OverlayTui,
@@ -278,12 +279,14 @@ export async function showOverlay(ui: OverlayUI, config: OverlayConfig): Promise
 
 	const lifecycle = createOverlayLifecycle<OverlayResult>();
 	const finish = lifecycle.finish;
+	let opened = false;
 	try {
 		return (
 			(await withUserPrompt(
 				{ kind: config.mode === "sudo" ? "auth" : "permission", message: config.title },
 				(options) =>
 					ui.custom<OverlayResult>((tui, theme, kb, done) => {
+						opened = true;
 						const pageKeybindings = asPageKeybindings(kb);
 						type Stage = "select" | "password";
 						let stage: Stage = "select";
@@ -448,6 +451,8 @@ export async function showOverlay(ui: OverlayUI, config: OverlayConfig): Promise
 						};
 					}, options),
 				config.state,
+				async (result) =>
+					opened || result ? result : selectOverlay(ui, config, choices, approveVals),
 			)) ?? { action: "denied" }
 		);
 	} finally {
