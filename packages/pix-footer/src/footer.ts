@@ -101,7 +101,7 @@ function rebuildTotals(state: FooterState, ctx: ExtensionContext): void {
 
 /**
  * Stream hooks: live TPS, the token visibility decay and incremental totals.
- * Returns the timer cleanup for shutdown.
+ * Returns the reset for shutdown and for a replaced session.
  */
 function registerStreaming(pi: ExtensionAPI, state: FooterState): () => void {
 	let tokensTimer: ReturnType<typeof setTimeout> | null = null;
@@ -239,6 +239,9 @@ function registerStreaming(pi: ExtensionAPI, state: FooterState): () => void {
 		clearTimer(tokensTimer);
 		tokensTimer = null;
 		stopTpsTicker();
+		activeStreams.clear();
+		state.liveTps = null;
+		state.tokensState = "off";
 	};
 }
 
@@ -307,7 +310,7 @@ export default function (pi: ExtensionAPI) {
 		sysStats: {},
 		requestRender: null,
 	};
-	const stopStreaming = registerStreaming(pi, state);
+	const resetStreaming = registerStreaming(pi, state);
 	const poller = createPoller(state);
 
 	pi.on("tool_execution_end", async (_event, ctx) => {
@@ -322,6 +325,7 @@ export default function (pi: ExtensionAPI) {
 	});
 
 	pi.on("session_start", (_event, ctx) => {
+		resetStreaming();
 		state.resolvePrice = createPriceResolver(ctx);
 		rebuildTotals(state, ctx);
 		poller.start(ctx.cwd, ctx.ui);
@@ -355,6 +359,6 @@ export default function (pi: ExtensionAPI) {
 
 	pi.on("session_shutdown", () => {
 		poller.stop();
-		stopStreaming();
+		resetStreaming();
 	});
 }

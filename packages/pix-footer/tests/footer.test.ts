@@ -225,6 +225,20 @@ test("footer lifecycle: hook order, repaint triggers, session restart and timer 
 		expect(jest.getTimerCount()).toBe(1);
 		await emit("message_start", { message: { role: "assistant", id: "a" } });
 		expect(row()).toContain("4.3K");
+		// A replaced session starts without the old speed figures or stream timer.
+		jest.advanceTimersByTime(1_500);
+		await emit("message_end", {
+			message: {
+				role: "assistant",
+				id: "a",
+				usage: { input: 1, output: 90, cacheRead: 0, cost: { total: 0 } },
+			},
+		});
+		await emit("message_start", { message: { role: "assistant", id: "b" } });
+		expect(row()).toContain("t/s");
+		await emit("session_start");
+		expect(row()).not.toContain("t/s");
+		expect(jest.getTimerCount()).toBe(1);
 		await emit("agent_end");
 		expect(jest.getTimerCount()).toBe(2);
 		await emit("session_shutdown");
