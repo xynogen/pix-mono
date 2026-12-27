@@ -4,11 +4,11 @@ import type { OverlayUI } from "@xynogen/pix-pretty/gate-overlay";
 import { captureRows, roleTheme, withUiFixture } from "../../../scripts/ui-capture.ts";
 import { classify, classifyPath, DEFAULT_PATH_RULES, DEFAULT_RULES } from "../src/lib.ts";
 import {
+	commandConcern,
 	type GatePromptUI,
 	PATH_SEVERITY_ICON,
-	promptGateDecision,
-	promptMergedGateDecision,
-	promptPathDecision,
+	pathConcern,
+	promptConcerns,
 	SEVERITY_ICON,
 } from "../src/prompt.ts";
 
@@ -31,7 +31,7 @@ test("captures actual gate severity, path and merged approval components", async
 			}),
 	};
 	const gateUi = ui as GatePromptUI;
-	const capture = async (name: string, pending: ReturnType<typeof promptGateDecision>) => {
+	const capture = async (name: string, pending: ReturnType<typeof promptConcerns>) => {
 		try {
 			if (!component) throw new Error("Missing gate overlay");
 			captures[name] = captureRows(component, { width: 80, surface: "component" });
@@ -54,7 +54,7 @@ test("captures actual gate severity, path and merged approval components", async
 		})) {
 			const hit = classify(command, DEFAULT_RULES);
 			if (!hit) throw new Error("Missing command rule");
-			await capture(name, promptGateDecision(gateUi, hit));
+			await capture(name, promptConcerns(gateUi, [commandConcern(hit)]));
 			const popup = captures[name]?.join("\n") ?? "";
 			expect(popup).toMatch(
 				/Review the command[\s\S]*allow[\s\S]*block|Review the command[\s\S]*block[\s\S]*risk/i,
@@ -64,11 +64,11 @@ test("captures actual gate severity, path and merged approval components", async
 		for (const [name, path] of Object.entries({ block: ".env", warn: ".npmrc" })) {
 			const hit = classifyPath(path, "read", DEFAULT_PATH_RULES);
 			if (!hit) throw new Error("Missing path rule");
-			await capture(name, promptPathDecision(gateUi, hit, "read", path));
+			await capture(name, promptConcerns(gateUi, [pathConcern(hit, path, "read")]));
 		}
 		await capture(
 			"merged",
-			promptMergedGateDecision(gateUi, [
+			promptConcerns(gateUi, [
 				{
 					icon: SEVERITY_ICON.dangerous,
 					label: "DANGEROUS",

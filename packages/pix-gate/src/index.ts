@@ -41,12 +41,10 @@ import {
 } from "./lib.ts";
 import {
 	type Concern,
-	type GateDecision,
+	commandConcern,
 	PATH_SEVERITY_ICON,
-	promptGateDecision,
-	promptMergedGateDecision,
-	promptPathDecision,
-	SEVERITY_ICON,
+	pathConcern,
+	promptConcerns,
 	SEVERITY_TIER,
 } from "./prompt.ts";
 import { registerProjectTrust } from "./trust.ts";
@@ -152,18 +150,8 @@ function register(pi: ExtensionAPI): void {
 				reason: `[PATH:${hit.severity.toUpperCase()}] ${hit.reason} (no UI)`,
 			};
 
-		const decision = await promptPathDecision(
-			ctx.ui,
-			hit,
-			op,
-			path,
-			{
-				events: pi.events,
-				source: "gate",
-				message: `${hit.severity.toUpperCase()} path approval required`,
-			},
-			signal,
-		);
+		const concern = pathConcern(hit, path, op);
+		const decision = await promptConcerns(ctx.ui, [concern], pi.events, signal);
 		if (!decision.approved)
 			return {
 				approved: false,
@@ -242,25 +230,12 @@ function register(pi: ExtensionAPI): void {
 				ctx.ui.notify(`${PATH_SEVERITY_ICON.info} ${hit.reason}: ${p}`, "info");
 				continue;
 			}
-			concerns.push({
-				icon: PATH_SEVERITY_ICON[hit.severity],
-				label: hit.severity.toUpperCase(),
-				detail: `${hit.reason} — ${p}`,
-				tier: SEVERITY_TIER[hit.severity],
-				pathMatch: { rule: hit, path: p },
-			});
+			concerns.push(pathConcern(hit, p, `${toolName} ${opFor(p)}`));
 		}
 
 		// Command concern.
 		const cmdHit = bash ? bash.rule : classify(command, rules);
-		if (cmdHit) {
-			concerns.push({
-				icon: SEVERITY_ICON[cmdHit.severity],
-				label: cmdHit.severity.toUpperCase(),
-				detail: cmdHit.reason,
-				tier: SEVERITY_TIER[cmdHit.severity],
-			});
-		}
+		if (cmdHit) concerns.push(commandConcern(cmdHit));
 
 		// Privileged auth redirect — hard block, no prompt, no bypass. Even YOLO
 		// cannot run bare sudo/ssh in bash (password/passphrase can't be auto-typed);
@@ -316,34 +291,7 @@ function register(pi: ExtensionAPI): void {
 			return undefined;
 		}
 
-		// Single concern → use existing targeted dialog. Multiple → merged.
-		let decision: GateDecision;
-		const pathMatch = concerns.length === 1 ? concerns[0]?.pathMatch : undefined;
-		if (concerns.length === 1 && cmdHit) {
-			decision = await promptGateDecision(ctx.ui, cmdHit, {
-				events: pi.events,
-				source: "gate",
-				message: `${highest.label} command approval required`,
-			});
-		} else if (pathMatch) {
-			decision = await promptPathDecision(
-				ctx.ui,
-				pathMatch.rule,
-				`${toolName} ${opFor(pathMatch.path)}`,
-				pathMatch.path,
-				{
-					events: pi.events,
-					source: "gate",
-					message: `${highest.label} path approval required`,
-				},
-			);
-		} else {
-			decision = await promptMergedGateDecision(ctx.ui, concerns, {
-				events: pi.events,
-				source: "gate",
-				message: `${highest.label} command approval required`,
-			});
-		}
+		const decision = await promptConcerns(ctx.ui, concerns, pi.events);
 
 		if (!decision.approved) {
 			ctx.ui.notify(`${highest.icon} ${decision.reason}: ${highest.detail}`, "warning");

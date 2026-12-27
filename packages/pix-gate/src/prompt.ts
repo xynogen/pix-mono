@@ -28,8 +28,9 @@ export interface Concern {
 	detail: string;
 	/** Highest severity tier (for dialog behavior). "critical" > "block" > "dangerous" > "warn" > "risky". */
 	tier: number;
-	/** Set on path concerns only: what matched, for the single-path dialog. */
-	pathMatch?: { rule: PathRule; path: string };
+	/** What matched, for the targeted dialog when this is the only concern. */
+	rule?: Rule;
+	pathMatch?: { rule: PathRule; path: string; op: string };
 }
 
 export type GatePromptUI = ExtensionContext["ui"];
@@ -133,83 +134,88 @@ async function confirmGate(
 	return { approved: false, reason: "Blocked by user" };
 }
 
-/**
- * Show confirm/deny dialog for a path access.
- * block: deny-first. warn: allow-first. info: never called (notify only).
- */
-export async function promptPathDecision(
-	ui: GatePromptUI,
-	hit: PathRule,
-	op: string,
-	path: string,
-	state?: UserPromptState,
-	signal?: AbortSignal,
-): Promise<GateDecision> {
-	return confirmGate(ui, {
-		subject: "file",
-		denyFirst: hit.severity === "block",
-		state,
-		signal,
-		icon: PATH_SEVERITY_ICON[hit.severity],
-		title: `${titleCase(hit.severity)} — ${hit.reason}`,
-		body: [`${op.toUpperCase()} ${path}`],
-		accent: PATH_SEVERITY_COLOR[hit.severity],
-		timeoutMs: PATH_TIMEOUT_MS[hit.severity],
-	});
+export function commandConcern(rule: Rule): Concern {
+	return {
+		icon: SEVERITY_ICON[rule.severity],
+		label: rule.severity.toUpperCase(),
+		detail: rule.reason,
+		tier: SEVERITY_TIER[rule.severity],
+		rule,
+	};
 }
 
+export function pathConcern(rule: PathRule, path: string, op: string): Concern {
+	return {
+		icon: PATH_SEVERITY_ICON[rule.severity],
+		label: rule.severity.toUpperCase(),
+		detail: `${rule.reason} — ${path}`,
+		tier: SEVERITY_TIER[rule.severity],
+		pathMatch: { rule, path, op },
+	};
+}
+
+const COMMAND_HINT = "Review the command in the tool card below.";
+
 /**
- * Show a single merged dialog for a bash command that hit BOTH path rules AND
- * command-gate rules. Combines all concerns under one title, one confirm/deny.
+ * Dialog for `sorted` (highest tier first). A lone matched rule gets its targeted
+ * dialog; anything else is merged under one title.
  */
-export async function promptMergedGateDecision(
+function dialogFor(sorted: Concern[], highest: Concern) {
+	const only = sorted.length === 1 ? highest : undefined;
+	const rule = only?.rule;
+	const pathMatch = only?.pathMatch;
+	if (pathMatch) {
+		const { severity, reason } = pathMatch.rule;
+		// block: deny-first. warn: allow-first. info: never prompted (notify only).
+		return {
+			subject: "file" as const,
+			denyFirst: severity === "block",
+			icon: PATH_SEVERITY_ICON[severity],
+			title: `${titleCase(severity)} — ${reason}`,
+			body: [`${pathMatch.op.toUpperCase()} ${pathMatch.path}`],
+			accent: PATH_SEVERITY_COLOR[severity],
+			timeoutMs: PATH_TIMEOUT_MS[severity],
+		};
+	}
+	const behaves: Rule["severity"] =
+		rule?.severity ??
+		(highest.tier >= SEVERITY_TIER.block
+			? "critical"
+			: highest.tier >= SEVERITY_TIER.dangerous
+				? "dangerous"
+				: "risky");
+	return {
+		subject: "command" as const,
+		denyFirst: behaves === "critical",
+		icon: rule && SEVERITY_ICON[behaves],
+		// Merged title: unique severity types, joined with " + "
+		title: rule
+			? `${titleCase(behaves)} — ${rule.reason}`
+			: [...new Set(sorted.map((c) => `${c.icon} ${c.label}`))].join(" + "),
+		body: rule
+			? [COMMAND_HINT]
+			: [COMMAND_HINT, ...sorted.map((c) => `${c.icon} ${c.label} — ${c.detail}`)],
+		accent: SEVERITY_COLOR[behaves],
+		timeoutMs: TIMEOUT_MS[behaves],
+	};
+}
+
+/** Ask once about every concern raised by one tool call. */
+export async function promptConcerns(
 	ui: GatePromptUI,
 	concerns: Concern[],
-	state?: UserPromptState,
+	events?: UserPromptState["events"],
+	signal?: AbortSignal,
 ): Promise<GateDecision> {
 	// Sort by tier desc so the highest-severity concern drives dialog behavior.
 	const sorted = [...concerns].sort((a, b) => b.tier - a.tier);
 	const highest = sorted[0];
-	if (!highest) throw new Error("promptMergedGateDecision requires at least one concern");
-	const behaves: Rule["severity"] =
-		highest.tier >= SEVERITY_TIER.block
-			? "critical"
-			: highest.tier >= SEVERITY_TIER.dangerous
-				? "dangerous"
-				: "risky";
-
-	return confirmGate(ui, {
-		subject: "command",
-		denyFirst: behaves === "critical",
-		state,
-		// Title: unique severity types, joined with " + "
-		title: [...new Set(sorted.map((c) => `${c.icon} ${c.label}`))].join(" + "),
-		body: [
-			"Review the command in the tool card below.",
-			...sorted.map((c) => `${c.icon} ${c.label} — ${c.detail}`),
-		],
-		accent: SEVERITY_COLOR[behaves],
-		timeoutMs: TIMEOUT_MS[behaves],
-	});
-}
-
-/**
- * Show the confirm/deny dialog for a matched command.
- * Critical is deny-first; dangerous/risky are allow-first.
- */
-export async function promptGateDecision(
-	ui: GatePromptUI,
-	hit: Rule,
-	state?: UserPromptState,
-): Promise<GateDecision> {
-	return confirmGate(ui, {
-		subject: "command",
-		denyFirst: hit.severity === "critical",
-		state,
-		icon: SEVERITY_ICON[hit.severity],
-		title: `${titleCase(hit.severity)} — ${hit.reason}`,
-		body: ["Review the command in the tool card below."],
-		accent: SEVERITY_COLOR[hit.severity],
-		timeoutMs: TIMEOUT_MS[hit.severity],
-	});
+	if (!highest) throw new Error("promptConcerns requires at least one concern");
+	const dialog = dialogFor(sorted, highest);
+	const state = events && {
+		events,
+		source: "gate",
+		message: `${highest.label} ${dialog.subject === "file" ? "path" : "command"} approval required`,
+	};
+	return confirmGate(ui, { ...dialog, state, signal });
 }
