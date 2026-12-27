@@ -11,7 +11,7 @@
 
 import { renderCall } from "@xynogen/pix-pretty/render-row";
 import { collapseDelayMs } from "@xynogen/pix-runtime/collapse";
-import type { ExtensionAPI, ExtensionContext } from "@xynogen/pix-runtime/host";
+import { defineTool, type ExtensionAPI, type ExtensionContext } from "@xynogen/pix-runtime/host";
 import { once } from "@xynogen/pix-runtime/once";
 import {
 	runTodoAction,
@@ -97,13 +97,13 @@ function persistTodos(pi: ExtensionAPI, state: TodoState): void {
 	pi.appendEntry("todo-state", { todos, nextTodoId, ordered, remind });
 }
 
-function registerTodoTool(pi: ExtensionAPI, state: TodoState): void {
+function registerTodoTool(pi: ExtensionAPI, state: TodoState): () => void {
 	const focusCard = createFocusCard();
 
 	// Durable execution checklist for BUILD mode. Survives context compaction
 	// and session restore. Plans from `/plan` (.pi/plans/*.md) seed it
 	// from their tasks so execution stays anchored to the plan file.
-	pi.registerTool({
+	const tool = defineTool({
 		name: "todo",
 		label: "Todo",
 		// Avoid the default Box shell's one-cell x padding: Todo owns its compact
@@ -164,6 +164,9 @@ function registerTodoTool(pi: ExtensionAPI, state: TodoState): void {
 			return "error" in r ? fail(r.error) : ok(r.text);
 		},
 	});
+	pi.registerTool(tool);
+	// Pi cannot unregister a tool; "hidden" withdraws it.
+	return () => pi.registerTool({ ...tool, exposure: "hidden" });
 }
 
 /** Opt-in continue nudges plus the periodic open-items recitation. */
@@ -228,11 +231,13 @@ function registerReminders(pi: ExtensionAPI, state: TodoState): void {
 }
 
 /** Restore the checklist from session entries; drop the widget on shutdown. */
-function registerSession(pi: ExtensionAPI, state: TodoState): void {
+function registerSession(pi: ExtensionAPI, state: TodoState, hideTool: () => void): void {
 	pi.on("session_start", async (_event, ctx) => {
 		stopWidgetTimer(state);
 		state.ui?.setWidget?.(WIDGET_KEY, undefined);
 		Object.assign(state, createState(), { ui: ctx.ui });
+		// Other hosts cannot show the checklist.
+		if (ctx.mode !== "tui") return hideTool();
 		const entries = ctx.sessionManager.getEntries() as Array<{
 			type: string;
 			customType?: string;
@@ -260,8 +265,8 @@ function registerSession(pi: ExtensionAPI, state: TodoState): void {
 export default function registerTodo(pi: ExtensionAPI): void {
 	once(pi, "pix-todo", () => {
 		const state = createState();
-		registerTodoTool(pi, state);
+		const hideTool = registerTodoTool(pi, state);
 		registerReminders(pi, state);
-		registerSession(pi, state);
+		registerSession(pi, state, hideTool);
 	});
 }

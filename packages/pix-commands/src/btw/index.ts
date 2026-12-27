@@ -133,6 +133,8 @@ export function registerBtw(pi: ExtensionAPI): void {
 	pi.registerCommand("btw", {
 		description: "Ask a side question with recent context, without interrupting the main agent",
 		handler: async (rawArgs, ctx) => {
+			// The answer is a TUI-only entry: other hosts would pay for a reply nobody sees.
+			if (ctx.mode !== "tui") return ctx.ui.notify("/btw needs the Pi terminal.", "warning");
 			latestUi = ctx.ui;
 
 			// The last N main-session turns go in as read-only text by default. An aside

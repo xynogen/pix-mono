@@ -97,7 +97,7 @@ function makeHost(
 		async emit(ev: string, event?: unknown, ctx?: unknown): Promise<unknown> {
 			let last: unknown;
 			for (const fn of handlers[ev] ?? []) {
-				const result = await fn(event, ctx);
+				const result = await fn(event, ctx && { mode: "tui", ...ctx });
 				if (result !== undefined) last = result;
 			}
 			return last;
@@ -137,7 +137,7 @@ function makeHost(
 		async emit(ev: string, event?: unknown, ctx?: unknown): Promise<unknown> {
 			let last: unknown;
 			for (const fn of handlers[ev] ?? []) {
-				const result = await fn(event, ctx);
+				const result = await fn(event, ctx && { mode: "tui", ...ctx });
 				if (result !== undefined) last = result;
 			}
 			return last;
@@ -1342,4 +1342,17 @@ test("a new session restarts the turn-based reminder count", async () => {
 	await host.emit("session_start", {}, { sessionManager: host.sessionManager });
 	await run(host.execute, { action: "set", items: "alpha" });
 	expect(await host.emit("before_agent_start", {})).toBeUndefined();
+});
+
+test("a non-TUI session withdraws the todo tool", async () => {
+	const exposures: unknown[] = [];
+	let start!: (event: unknown, ctx: unknown) => unknown;
+	registerTodo({
+		registerTool: (tool: { exposure?: string }) => exposures.push(tool.exposure),
+		on: (name: string, handler: typeof start) => {
+			if (name === "session_start") start = handler;
+		},
+	} as never);
+	await start({}, { mode: "rpc", ui: {}, sessionManager: { getEntries: () => [] } });
+	expect(exposures).toEqual([undefined, "hidden"]);
 });

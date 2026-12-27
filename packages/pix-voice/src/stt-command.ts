@@ -157,6 +157,8 @@ function showWidget(ctx: ExtensionContext): void {
 }
 
 export async function toggleDictation(ctx: ExtensionContext): Promise<void> {
+	// Other hosts show no recording indicator and drop the pasted text.
+	if (ctx.mode !== "tui") return ctx.ui.notify("/stt needs the Pi terminal.", "warning");
 	if (!ctx.hasUI || phase?.kind === "transcribing") return;
 	if (!phase) {
 		try {

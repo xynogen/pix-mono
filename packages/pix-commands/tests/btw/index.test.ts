@@ -69,6 +69,7 @@ test("a publish that throws does not re-publish the same answer as an error", as
 			},
 		} as never);
 		await handler("--no-ctx q", {
+			mode: "tui",
 			cwd: "/x",
 			model: { provider: "p", id: "m" },
 			sessionManager: { buildContextEntries: () => [] },

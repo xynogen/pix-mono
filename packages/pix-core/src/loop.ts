@@ -195,6 +195,8 @@ export default function registerLoop(pi: ExtensionAPI): void {
 	pi.registerCommand("loop", {
 		description: `Run one task, then continue up to ${LIMIT} times until the model ends with ::loop[done]`,
 		handler: async (args, ctx) => {
+			// No summary card outside the TUI, and the SOP there forbids the ::loop marker.
+			if (ctx.mode !== "tui") return ctx.ui.notify("/loop needs the Pi terminal.", "warning");
 			if (!args.trim()) return ctx.ui.notify("Usage: /loop <task>", "warning");
 			if (!ctx.isIdle())
 				return ctx.ui.notify("Wait for the current task before starting /loop.", "warning");

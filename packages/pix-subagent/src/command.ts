@@ -67,6 +67,8 @@ export function registerAgentCommand(
 	pi.registerCommand("agent", {
 		description: "Launch a background sub-agent without interrupting the main agent",
 		handler: async (rawArgs: string, ctx: ExtensionCommandContext) => {
+			// The result is a TUI-only entry. The Agent tool still works on other hosts.
+			if (ctx.mode !== "tui") return ctx.ui.notify("/agent needs the Pi terminal.", "warning");
 			reloadCustomAgents();
 			const args = parseAgentArgs(rawArgs);
 			if (typeof args === "string" || !args.prompt) {
