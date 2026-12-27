@@ -841,6 +841,34 @@ describe("mcpAdapter session lifecycle", () => {
 		expect((await pending).details).toEqual({ error: "init_failed", message: "boom" });
 	});
 
+	it("does not revive a replaced session from a caller that awaited its init", async () => {
+		const stale = createState();
+		const current = createState();
+		const staleInit = createDeferred<any>();
+		const currentInit = createDeferred<any>();
+		mocks.initializeMcp
+			.mockReturnValueOnce(staleInit.promise)
+			.mockReturnValueOnce(currentInit.promise);
+		const host = await load();
+		await host.start();
+		const call = host.tools.get("mcp").execute("1", {});
+		const panel = host.settings().open({ reload: mock() });
+		const panelError = panel.then(
+			() => "opened",
+			(error: Error) => error.message,
+		);
+		await host.start();
+		staleInit.resolve(stale);
+		expect((await call)?.details?.error).toBe("init_failed");
+		expect(await panelError).toContain("replaced");
+		expect(mocks.openMcpPanel).not.toHaveBeenCalled();
+
+		currentInit.resolve(current);
+		await tick();
+		await host.tools.get("mcp").execute("2", {});
+		expect(mocks.executeStatus.mock.calls.map(([state]: any[]) => state)).toEqual([current]);
+	});
+
 	it("opens the settings panel after pending init and reloads on change", async () => {
 		const state = createState();
 		const init = createDeferred<any>();

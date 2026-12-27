@@ -170,6 +170,19 @@ export async function startSession(
 	watchInit(pi, session, ctx, promise, generation);
 }
 
+/**
+ * The live state, after a pending init. Only `watchInit` adopts a state, so a
+ * caller that waited across a restart cannot bring the old session back.
+ */
+export async function awaitState(session: AdapterSession): Promise<McpExtensionState | null> {
+	if (session.state || !session.initPromise) return session.state;
+	const generation = session.lifecycleGeneration;
+	const state = await session.initPromise;
+	if (generation !== session.lifecycleGeneration)
+		throw new Error("the MCP session was replaced while it was starting; try again");
+	return state;
+}
+
 export async function endSession(session: AdapterSession): Promise<void> {
 	++session.lifecycleGeneration;
 	const currentState = session.state;

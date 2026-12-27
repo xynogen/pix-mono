@@ -19,7 +19,7 @@ import { toolErrorOverride } from "./error-signal.ts";
 import { loadMetadataCache } from "./metadata-cache.ts";
 import { patchOutBuiltinMcp } from "./patch-builtin.ts";
 import { type ProxyParams, parseProxyArgs, proxyParameters, runProxyMode } from "./proxy-tool.ts";
-import { endSession, type StartupTools, startSession } from "./session-lifecycle.ts";
+import { awaitState, endSession, type StartupTools, startSession } from "./session-lifecycle.ts";
 import { findToolByName } from "./tool-metadata.ts";
 import { renderMcpProxyToolCall, renderMcpToolResult } from "./tool-result-renderer.ts";
 import { getConfigPathFromArgv } from "./utils.ts";
@@ -86,24 +86,23 @@ function registerProxyTool(pi: ExtensionAPI, session: AdapterSession, startup: S
 			_ctx: ExtensionContext,
 		) {
 			const parsedArgs = parseProxyArgs(params.args);
-			if (!session.state && session.initPromise) {
-				try {
-					session.state = await session.initPromise;
-				} catch (error) {
-					const message = getErrorMessage(error);
-					return {
-						content: [{ type: "text" as const, text: `MCP initialization failed: ${message}` }],
-						details: { error: "init_failed", message },
-					};
-				}
+			let state: Awaited<ReturnType<typeof awaitState>>;
+			try {
+				state = await awaitState(session);
+			} catch (error) {
+				const message = getErrorMessage(error);
+				return {
+					content: [{ type: "text" as const, text: `MCP initialization failed: ${message}` }],
+					details: { error: "init_failed", message },
+				};
 			}
-			if (!session.state) {
+			if (!state) {
 				return {
 					content: [{ type: "text" as const, text: "MCP not initialized" }],
 					details: { error: "not_initialized" },
 				};
 			}
-			return runProxyMode(session.state, params, parsedArgs, {
+			return runProxyMode(state, params, parsedArgs, {
 				signal,
 				getPiTools,
 				defaultDiscoveryLimit,
@@ -158,9 +157,9 @@ function register(pi: ExtensionAPI) {
 		id: "pix-mcp",
 		label: "MCP",
 		open: async (ctx) => {
-			if (!session.state && session.initPromise) session.state = await session.initPromise;
-			if (!session.state) throw new Error("MCP not initialized");
-			const result = await openMcpPanel(session.state, pi, ctx, earlyConfigPath);
+			const state = await awaitState(session);
+			if (!state) throw new Error("MCP not initialized");
+			const result = await openMcpPanel(state, pi, ctx, earlyConfigPath);
 			if (result?.configChanged) await ctx.reload();
 		},
 	});
