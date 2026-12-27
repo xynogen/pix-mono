@@ -16,6 +16,7 @@ import {
 import { ChipEditor } from "./chip-editor.ts";
 import { checkboxGlyphs, selectionGlyph } from "./glyphs.ts";
 import { safeMarkdownTheme, sentinelsFor } from "./helpers.ts";
+import { TOGGLE_LABEL } from "./hide-toggle.ts";
 import type { OptionData, Params, QuestionData } from "./schema.ts";
 import { SENTINEL_FREEFORM, SENTINEL_NEXT, SEPARATOR, SPLIT_PANE_MIN_WIDTH } from "./schema.ts";
 import type { AnswerKind, QuestionAnswer, QuestionnaireResult } from "./types.ts";
@@ -560,17 +561,16 @@ export class AskQuestionnaire extends Container {
 					.render(width)
 					.map((line) => truncateToWidth(line, width, "")),
 			);
-			footer = [
-				row(
-					guide("PgUp/PgDn", "inspect") +
-						guideSep +
-						guide("enter", "submit") +
-						guideSep +
-						guide("esc", "back") +
-						guideSep +
-						guide("ctrl+c", "cancel"),
-				),
-			];
+			footer = wrapTextWithAnsi(
+				[
+					guide("PgUp/PgDn", "inspect"),
+					guide("enter", "submit"),
+					guide("esc", "back"),
+					guide(TOGGLE_LABEL, "hide"),
+					guide("ctrl+c", "cancel"),
+				].join(guideSep),
+				width,
+			);
 			return this.frame(mw, header, body, footer, top);
 		}
 
@@ -607,8 +607,17 @@ export class AskQuestionnaire extends Container {
 		} else {
 			hints.push(["type", "filter"], ["enter", "select"]);
 		}
-		hints.push(["esc", "clear"], ["ctrl+c", "cancel"], ["PgUp/PgDn", "inspect"]);
-		footer = [row(hints.map(([key, action]) => guide(key, action)).join(guideSep))];
+		hints.push(
+			["esc", "clear"],
+			[TOGGLE_LABEL, "hide"],
+			["ctrl+c", "cancel"],
+			["PgUp/PgDn", "inspect"],
+		);
+		// Wrap, not cut: a narrow dialog must still show how to cancel.
+		footer = wrapTextWithAnsi(
+			hints.map(([key, action]) => guide(key, action)).join(guideSep),
+			width,
+		);
 
 		return this.frame(mw, header, body, footer, top);
 	}

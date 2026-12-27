@@ -17,6 +17,7 @@ import { once } from "@xynogen/pix-runtime/once";
 import { hasTerminal, hostSupports } from "@xynogen/pix-runtime/platform";
 import { prepareAskArguments } from "./args.ts";
 import { buildResponseText } from "./helpers.ts";
+import { createHideToggle } from "./hide-toggle.ts";
 import { AskQuestionnaire } from "./questionnaire.ts";
 import type { Params } from "./schema.ts";
 import { MAX_OPTIONS, MAX_QUESTIONS, MIN_OPTIONS, ParamsSchema } from "./schema.ts";
@@ -104,15 +105,20 @@ function registerAskTool(pi: ExtensionAPI): void {
 				lifecycle.onCleanup(
 					onAbort(signal, () => lifecycle.finish({ answers: [], cancelled: true })),
 				);
+				const toggle = createHideToggle(ctx.ui);
+				lifecycle.onCleanup(toggle.dispose);
 				try {
 					return await withUserPrompt(
 						{ kind: "question", message: "Waiting for user answer" },
 						(options) =>
-							ctx.ui.custom<QuestionnaireResult | null>((tui, theme, keybindings, done) => {
-								lifecycle.bind(done);
-								if (lifecycle.closed) return new Text("", 0, 0);
-								return new AskQuestionnaire(typed, tui, theme, keybindings, lifecycle.finish);
-							}, options),
+							ctx.ui.custom<QuestionnaireResult | null>(
+								(tui, theme, keybindings, done) => {
+									lifecycle.bind(done);
+									if (lifecycle.closed) return new Text("", 0, 0);
+									return new AskQuestionnaire(typed, tui, theme, keybindings, lifecycle.finish);
+								},
+								{ ...options, onHandle: toggle.onHandle },
+							),
 						{ events: pi.events, source: "ask_user" },
 					);
 				} finally {

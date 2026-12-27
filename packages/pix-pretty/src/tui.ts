@@ -22,6 +22,7 @@ export type {
 	KeybindingsManager,
 	KeyId,
 	MarkdownTheme,
+	OverlayHandle,
 	SelectItem,
 	TextStyle,
 	TUI,

@@ -456,6 +456,7 @@ describe("registerAsk", () => {
 					options: unknown,
 				) => {
 					expect(options).toEqual({
+						onHandle: expect.any(Function),
 						overlay: true,
 						overlayOptions: modalOverlayOptions(),
 						blocked: { kind: "question", message: "Waiting for user answer" },
