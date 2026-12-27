@@ -578,7 +578,10 @@ describe("hashline acceptance", () => {
 		expect(await readFile(join(cwd, "x y.md"), "utf8")).toBe("old");
 
 		const plain = await edit("x\u00a0y.md");
-		expect(JSON.stringify(plain.content)).toContain(join(cwd, "x y.md"));
+		// Compare JSON with JSON: Windows separators are escaped in it.
+		expect(JSON.stringify(plain.content)).toContain(
+			JSON.stringify(join(cwd, "x y.md")).slice(1, -1),
+		);
 		expect(await readFile(join(cwd, "x y.md"), "utf8")).toBe("new");
 
 		expect((await edit("shot 1 PM.txt")).isError).not.toBe(true);
