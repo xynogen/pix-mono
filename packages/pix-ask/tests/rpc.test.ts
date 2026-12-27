@@ -19,6 +19,25 @@ const question = {
 };
 type UI = Pick<ExtensionUIContext, "select" | "input">;
 
+test("a typed answer the client cannot collect is requested in chat", async () => {
+	let tool!: ToolDefinition;
+	registerAsk({
+		events: createEventBus(),
+		registerTool: (value: ToolDefinition) => {
+			tool = value;
+		},
+	} as never);
+	const ui: UI = { select: async () => SENTINEL_FREEFORM, input: async () => undefined };
+	const result = await tool.execute("rpc", { questions: [question] }, undefined, undefined, {
+		mode: "rpc",
+		hasUI: true,
+		ui,
+	} as never);
+	expect(result.content).toEqual([
+		{ type: "text", text: expect.stringContaining("reply in chat") },
+	]);
+});
+
 for (const kind of ["select", "multi", "freeform"] as const) {
 	test(`${kind} forwards cancellation to a pending host dialog and keeps prior answers`, async () => {
 		const controller = new AbortController();

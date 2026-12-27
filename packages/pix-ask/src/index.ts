@@ -80,10 +80,13 @@ export default function registerAsk(pi: ExtensionAPI): void {
 				if (ctx.mode !== "tui" || !ctx.hasUI) {
 					const result = await rpcFallback(ctx.ui, typed, signal);
 					// Same rule as the TUI path: keep partial answers, decline only when empty.
-					const text =
+					const answered =
 						result.cancelled && !result.answers.length
 							? "User cancelled the questionnaire"
 							: buildResponseText(result.answers, typed.questions);
+					const text = result.answerInChat
+						? `${result.answers.length ? `${answered} ` : ""}The user wants to type an answer to "${result.answerInChat}", but this client returned no text. Ask them to reply in chat, then stop and wait.`
+						: answered;
 					return { content: [{ type: "text", text }], details: result };
 				}
 

@@ -14,4 +14,6 @@ export interface QuestionAnswer {
 export interface QuestionnaireResult {
 	answers: QuestionAnswer[];
 	cancelled: boolean;
+	/** Question the user chose to type an answer to, but the host has no text input (pi-acp). */
+	answerInChat?: string;
 }

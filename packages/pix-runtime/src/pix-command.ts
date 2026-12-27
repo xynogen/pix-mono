@@ -375,9 +375,12 @@ export function registerPixCommand(pi: ExtensionAPI, runtime: PixRuntime): void 
 
 			if (ctx.mode === "rpc" || typeof ui.custom !== "function") {
 				ui.notify(
-					[buildSummary(runtime, settings), ...panels.map((panel) => `[${panel.label}]`)].join(
-						"\n",
-					),
+					[
+						buildSummary(runtime, settings),
+						...panels.map((panel) => `[${panel.label}]`),
+						"",
+						`Read-only here. Edit ${runtime.path}, or run /pix in a terminal for these panels.`,
+					].join("\n"),
 					"info",
 				);
 				return;

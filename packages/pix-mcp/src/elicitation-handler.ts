@@ -212,7 +212,14 @@ async function collectField(
 	if (action === "Use default") return { cancelled: false, value: schema.default };
 	if (action === "Omit") return { cancelled: false, value: undefined };
 	const entered = await ui.input(title, current === undefined ? undefined : String(current));
-	return entered === undefined ? { cancelled: true } : { cancelled: false, value: entered };
+	if (entered === undefined) {
+		ui.notify(
+			`No text entered for "${name}". If this client has no text input, run Pi in a terminal.`,
+			"warning",
+		);
+		return { cancelled: true };
+	}
+	return { cancelled: false, value: entered };
 }
 
 async function coerceAndValidateFormValues(

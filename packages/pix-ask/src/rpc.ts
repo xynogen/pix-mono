@@ -14,6 +14,7 @@ export async function rpcFallback(
 ): Promise<QuestionnaireResult> {
 	const answers: QuestionAnswer[] = [];
 	let cancelled = false;
+	let answerInChat: string | undefined;
 
 	for (let i = 0; i < params.questions.length; i++) {
 		if (signal?.aborted) {
@@ -70,6 +71,7 @@ export async function rpcFallback(
 				const text = await ui.input(q.question, "Type your answer...", { signal });
 				if (signal?.aborted || text == null) {
 					cancelled = true;
+					if (!signal?.aborted) answerInChat = q.question;
 					break;
 				}
 				answers.push({
@@ -92,5 +94,5 @@ export async function rpcFallback(
 		}
 	}
 
-	return { answers, cancelled };
+	return { answers, cancelled, ...(answerInChat ? { answerInChat } : {}) };
 }
