@@ -19,7 +19,7 @@ const question = {
 };
 type UI = Pick<ExtensionUIContext, "select" | "input">;
 
-for (const kind of ["select", "multi", "freeform"] as const) {
+for (const kind of ["select", "freeform"] as const) {
 	test(`${kind} forwards cancellation to a pending host dialog and keeps prior answers`, async () => {
 		const controller = new AbortController();
 		let complete!: (value: string | undefined) => void;
@@ -55,13 +55,14 @@ for (const kind of ["select", "multi", "freeform"] as const) {
 		let tool!: ToolDefinition;
 		registerAsk({
 			events: createEventBus(),
+			on() {},
 			registerTool: (value: ToolDefinition) => {
 				tool = value;
 			},
 		} as never);
 		const pending = tool.execute(
 			"rpc",
-			{ questions: [question, { ...question, multiSelect: kind === "multi" }, question] },
+			{ questions: [question, question, question] },
 			controller.signal,
 			undefined,
 			{ hasUI: false, ui } as never,
@@ -87,9 +88,7 @@ for (const kind of ["select", "multi", "freeform"] as const) {
 		let inputs = 0;
 		const reply = () => {
 			controller.abort();
-			return kind === "multi"
-				? `${question.options[0]?.label} — ${question.options[0]?.description}`
-				: "REST";
+			return "REST";
 		};
 		const ui: UI = {
 			select: async () => {
@@ -101,11 +100,7 @@ for (const kind of ["select", "multi", "freeform"] as const) {
 				return reply();
 			},
 		};
-		const result = await rpcFallback(
-			ui,
-			{ questions: [{ ...question, multiSelect: kind === "multi" }, question] },
-			controller.signal,
-		);
+		const result = await rpcFallback(ui, { questions: [question, question] }, controller.signal);
 		expect(result).toEqual({ answers: [], cancelled: true });
 		expect({ selects, inputs }).toEqual({
 			selects: 1,

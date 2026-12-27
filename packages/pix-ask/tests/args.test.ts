@@ -41,7 +41,7 @@ const cases: Array<[string, unknown, string, RegExp]> = [
 		"question not an object",
 		{ questions: ["text"] },
 		"questions[0]",
-		/\{question, header, options, multiSelect\?\}/,
+		/\{question, header, options\} plus only/,
 	],
 	[
 		"single-select bundles subsets",

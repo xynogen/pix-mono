@@ -273,6 +273,7 @@ describe("registerAsk", () => {
 			  }
 			| undefined;
 		const pi = {
+			on() {},
 			registerTool(definition: typeof tool) {
 				tool = definition;
 			},
@@ -350,6 +351,7 @@ describe("registerAsk", () => {
 			| { renderResult: (...args: any[]) => { render: (width: number) => readonly string[] } }
 			| undefined;
 		const pi = {
+			on() {},
 			registerTool(definition: typeof tool) {
 				tool = definition;
 			},
@@ -436,6 +438,7 @@ describe("registerAsk", () => {
 		let tool: { execute: (...args: any[]) => Promise<unknown> } | undefined;
 		const pi = {
 			events: createEventBus(),
+			on() {},
 			registerTool(definition: typeof tool) {
 				tool = definition;
 			},
@@ -481,6 +484,7 @@ describe("registerAsk", () => {
 		let tool: { execute: (...args: any[]) => Promise<unknown> } | undefined;
 		const pi = {
 			events,
+			on() {},
 			registerTool(definition: typeof tool) {
 				tool = definition;
 			},
@@ -511,6 +515,7 @@ describe("registerAsk", () => {
 		const { default: registerAsk } = await import("../src/index.ts");
 		registerAsk({
 			events: createEventBus(),
+			on() {},
 			registerTool(definition: typeof tool) {
 				tool = definition;
 			},
@@ -544,6 +549,7 @@ describe("registerAsk", () => {
 		const { default: registerAsk } = await import("../src/index.ts");
 		registerAsk({
 			events: createEventBus(),
+			on() {},
 			registerTool(definition: typeof tool) {
 				tool = definition;
 			},
@@ -568,24 +574,25 @@ describe("registerAsk", () => {
 		expect(result.content[0]?.text).toContain(String(qSingle.options[0]?.label));
 	});
 
-	test("headless multi-select toggles options via select and confirms", async () => {
-		const { rpcFallback } = await import("../src/rpc.ts");
-		const { SENTINEL_NEXT } = await import("../src/schema.ts");
-		const multi = { ...qSingle, multiSelect: true };
-		let calls = 0;
-		const result = await rpcFallback(
-			{
-				select: async (_title, items) => {
-					calls++;
-					if (calls === 1) return items[0]; // select REST
-					if (calls === 2) return items[0]; // toggle REST off (now prefixed with ✓)
-					if (calls === 3) return items[1]; // select GraphQL
-					return SENTINEL_NEXT;
-				},
-				input: async () => undefined,
+	test("outside the TUI, session start swaps in a single-select schema", async () => {
+		type Tool = { prepareArguments: (input: unknown) => unknown };
+		let tool!: Tool;
+		let start!: (event: unknown, ctx: { mode: string }) => void;
+		const { default: registerAsk } = await import("../src/index.ts");
+		registerAsk({
+			on: (_name: string, handler: typeof start) => {
+				start = handler;
 			},
-			{ questions: [multi] } as never,
-		);
-		expect(result.answers[0]?.selected).toEqual([multi.options[1]?.label ?? ""]);
+			registerTool: (value: Tool) => {
+				tool = value;
+			},
+		} as never);
+		const multi = { questions: [{ ...qSingle, multiSelect: true }] };
+		start({}, { mode: "tui" });
+		expect(() => tool.prepareArguments(multi)).not.toThrow();
+		start({}, { mode: "rpc" });
+		expect(() => tool.prepareArguments(multi)).toThrow("bad arguments");
+		expect(() => tool.prepareArguments({ questions: [qSingle, qSingle] })).toThrow("bad arguments");
+		expect(() => tool.prepareArguments({ questions: [qSingle] })).not.toThrow();
 	});
 });

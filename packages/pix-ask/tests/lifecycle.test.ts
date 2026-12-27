@@ -33,6 +33,7 @@ function harness(controller: AbortController, delayed = false) {
 	events.on("pix:agent-state", (event) => states.push((event as { state: string }).state));
 	registerAsk({
 		events,
+		on() {},
 		registerTool: (value: ToolDefinition) => {
 			tool = value;
 		},

@@ -47,6 +47,7 @@ test("ask self shell, questionnaire, preview, paging, and real chips", async () 
 			| undefined;
 		registerAsk({
 			events: createEventBus(),
+			on() {},
 			registerTool(value: typeof tool) {
 				tool = value;
 			},
