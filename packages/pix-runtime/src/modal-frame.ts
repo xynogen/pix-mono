@@ -596,6 +596,48 @@ export function frameModal(opts: ModalFrameOptions): ModalFrameResult {
 	};
 }
 
+// ── Overlay render ──────────────────────────────────────────────────────────
+
+interface ModalTheme {
+	fg(color: "accent" | "text" | "muted", text: string): string;
+	bg(color: "customMessageBg", text: string): string;
+}
+
+/**
+ * Frame one overlay render: terminal height, modal colours and paging state are
+ * wired here, so callers pass content only. Any option can be overridden.
+ */
+export function renderModal(
+	tui: { terminal?: { rows?: number } },
+	theme: ModalTheme,
+	pager: ModalPager,
+	opts: Omit<ModalFrameOptions, "maxHeight" | "bodyOffset" | "color"> & {
+		color?: ModalFrameOptions["color"];
+	},
+): string[] {
+	const result = frameModal({
+		minHeight: MIN_MODAL_HEIGHT,
+		color: (s) => theme.fg("accent", s),
+		bg: (s) => theme.bg("customMessageBg", s),
+		fg: (s) => theme.fg("text", s),
+		...opts,
+		maxHeight: terminalModalHeight(tui.terminal?.rows),
+		bodyOffset: pager.bodyOffset,
+	});
+	pager.sync(result);
+	return result.lines;
+}
+
+/** Key hints for a modal footer: `key action · key action`. */
+export function keyGuides(
+	theme: Pick<ModalTheme, "fg">,
+	guides: readonly (readonly [key: string, action: string])[],
+): string {
+	return guides
+		.map(([key, action]) => theme.fg("text", key) + theme.fg("muted", ` ${action}`))
+		.join(theme.fg("muted", " · "));
+}
+
 // ── SelectList theme ──────────────────────────────────────────────────────────
 
 export interface SelectListThemeConfig {

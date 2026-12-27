@@ -16,7 +16,7 @@ import { getErrorMessage } from "../errors.ts";
 import { agentDir, expandHome } from "../paths.ts";
 import { BINARY_NAMES } from "./catalog.ts";
 
-export const BINARY_FILE_VERSION = 1;
+const BINARY_FILE_VERSION = 1;
 
 export type BinaryChoices = Record<string, string | null>;
 

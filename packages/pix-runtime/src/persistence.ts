@@ -24,7 +24,7 @@ import { hostname } from "node:os";
 import { dirname, join } from "node:path";
 import type { RawDocument } from "./schema.ts";
 
-export class ConfigWriteError extends Error {
+class ConfigWriteError extends Error {
 	constructor(
 		message: string,
 		readonly cause?: unknown,
@@ -34,7 +34,7 @@ export class ConfigWriteError extends Error {
 	}
 }
 
-export class ConfigLockError extends ConfigWriteError {
+class ConfigLockError extends ConfigWriteError {
 	constructor(message: string, cause?: unknown) {
 		super(message, cause);
 		this.name = "ConfigLockError";

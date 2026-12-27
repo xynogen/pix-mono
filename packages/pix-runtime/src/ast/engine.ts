@@ -183,7 +183,7 @@ export function languageForFile(path: string): AnyLanguage | undefined {
 }
 
 /** Get the addon accessor for a language, or `undefined` when unsupported. */
-export function accessorFor(engine: AstGrepNapi, lang: Language): LangApi {
+function accessorFor(engine: AstGrepNapi, lang: Language): LangApi {
 	switch (lang) {
 		case "typescript":
 			return engine.ts;

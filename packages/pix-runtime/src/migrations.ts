@@ -32,13 +32,13 @@ const LEGACY_DIFF_COLOR_KEYS = [
 
 const OPTIMIZER_KEYS = ["caveman", "rtk", "ponytail", "ste"] as const;
 
-export interface MigrationResult {
+interface MigrationResult {
 	document: RawDocument;
 	changed: boolean;
 }
 
 /** Detected source format of a raw document. */
-export function detectVersion(doc: RawDocument): number | "unversioned" {
+function detectVersion(doc: RawDocument): number | "unversioned" {
 	const v = doc.$version;
 	return typeof v === "number" && Number.isFinite(v) ? v : "unversioned";
 }
