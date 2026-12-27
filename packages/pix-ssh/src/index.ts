@@ -373,6 +373,7 @@ async function runOverlay(
 		signal: sig,
 		icon: action === "file" ? icon("warn") : icon("lock"),
 		title,
+		command: action === "command" ? `${sudo ? "sudo " : ""}${operation.command}` : undefined,
 		accent: sudo ? "error" : action === "file" ? "warning" : "accent",
 		timeoutMs: PROMPT_TIMEOUT_MS,
 		approveValue: ["yes", "session"],

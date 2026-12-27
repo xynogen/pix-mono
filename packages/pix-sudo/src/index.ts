@@ -20,11 +20,17 @@
  *     (like sudo's own ticket, which cannot match here: each detached sudo
  *     run gets a new session id). A repeat call skips the password but NOT the
  *     confirm. A rejected password or /new forgets it.
- *   - No UI (RPC / JSON mode) = blocked with isError immediately.
+ *   - No UI (JSON / print mode) = blocked with isError immediately.
+ *   - RPC (ACP clients) = select() confirm, password in a masked desktop dialog.
  *   - Output truncated to 50 KB / 2000 lines.
  */
 
-import { type OverlayResult, type OverlayUI, showOverlay } from "@xynogen/pix-pretty/gate-overlay";
+import {
+	COMMAND_HINT,
+	type OverlayResult,
+	type OverlayUI,
+	showOverlay,
+} from "@xynogen/pix-pretty/gate-overlay";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import {
 	gatedCancelResult,
@@ -108,26 +114,24 @@ function fail(params: SudoParams, text: string, fields: SudoDetailFields): SudoT
 function askApproval(
 	ui: SudoUI,
 	events: EventBus,
-	{ reason }: SudoParams,
+	params: SudoParams,
 	cached: boolean,
 	nuclear: boolean,
 	signal: AbortSignal | undefined,
 	validation: { error?: unknown },
 ): Promise<OverlayResult> {
-	const intent = reason?.trim();
+	const intent = params.reason?.trim();
 	const common = {
 		state: { events, source: "sudo_run" },
 		signal,
 		icon: icon("lock"),
 		title: intent || "Root Command Request",
+		command: displayCommand(params),
 		accent: "error",
 		timeoutMs: ROOT_PROMPT_TIMEOUT_MS,
 		approveValue: ["yes", "session"],
 	} as const;
-	const body = [
-		"Review the command in the tool card below.",
-		...(intent ? [] : ["No reason provided by AI"]),
-	];
+	const body = [COMMAND_HINT, ...(intent ? [] : ["No reason provided by AI"])];
 	const sessionChoices = nuclear ? [SESSION_CHOICE] : [];
 	if (cached) {
 		return showOverlay(ui, {

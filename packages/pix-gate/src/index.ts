@@ -331,7 +331,7 @@ async function decideConcerns(
 		return ALLOW;
 	}
 
-	const decision = await promptConcerns(ctx.ui, concerns, pi.events, ctx.signal);
+	const decision = await promptConcerns(ctx.ui, concerns, pi.events, ctx.signal, command);
 
 	if (!decision.approved) {
 		ctx.ui.notify(`${highest.icon} ${decision.reason}: ${highest.detail}`, "warning");

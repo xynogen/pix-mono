@@ -29,5 +29,8 @@ for (const key of [
 	"ROUTER_API_BASE",
 	"ROUTER_API_KEY",
 	"PRETTY_ICONS",
+	// No test may open a real desktop dialog.
+	"DISPLAY",
+	"WAYLAND_DISPLAY",
 ])
 	delete process.env[key];

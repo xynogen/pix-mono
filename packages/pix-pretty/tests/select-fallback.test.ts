@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { confirmOverlay } from "../src/confirm.ts";
-import { showOverlay } from "../src/gate-overlay.ts";
+import { COMMAND_HINT, type SudoConfig, showOverlay } from "../src/gate-overlay.ts";
+import { type SecretDialog, selectOverlay } from "../src/select-fallback.ts";
 
 /** RPC host: custom() resolves undefined without building the component. */
 function rpcUI(pick: (options: string[]) => string | undefined, delayMs = 0) {
@@ -75,10 +76,67 @@ test("an approval that arrives after an abort is denied", async () => {
 	).toEqual({ action: "denied" });
 });
 
-test("password entry fails with a reason and never asks", async () => {
+const CHOICES = [
+	{ value: "yes", label: "Allow", description: "" },
+	{ value: "no", label: "Deny", description: "" },
+];
+
+function askRoot(replies: (string | undefined)[], extra: Partial<SudoConfig> = {}, pick = 0) {
+	const ui = rpcUI((o) => o[pick]);
+	const labels: string[] = [];
+	const dialog: SecretDialog = {
+		tool: () => "zenity",
+		ask: async (_tool, { label }) => {
+			labels.push(label);
+			const value = replies.shift();
+			return value === undefined ? { action: "cancelled" } : { action: "entered", value };
+		},
+	};
+	const config: SudoConfig = { mode: "sudo", title: "Root", ...extra };
+	return { ui, labels, result: selectOverlay(ui, config, CHOICES, ["yes"], dialog) };
+}
+
+test("password entry fails with a reason and never asks without a masked dialog", async () => {
 	const ui = rpcUI((o) => o[0]);
-	await expect(showOverlay(ui, { mode: "sudo", title: "Root" })).rejects.toThrow("terminal");
+	const dialog: SecretDialog = {
+		tool: () => undefined,
+		ask: async () => {
+			throw new Error("must not open");
+		},
+	};
+	await expect(
+		selectOverlay(ui, { mode: "sudo", title: "Root" }, CHOICES, ["yes"], dialog),
+	).rejects.toThrow("terminal");
 	expect(ui.asked).toEqual([]);
+});
+
+test("password comes from the desktop dialog after approval, with retries", async () => {
+	const run = askRoot(["bad", "good"], { validatePassword: async (pw) => pw === "good" });
+	expect(await run.result).toEqual({ action: "approved", password: "good", choice: "yes" });
+	expect(run.labels[1]).toContain("attempt 1 of 3");
+	expect(JSON.stringify(run.ui.asked)).not.toContain("good");
+});
+
+test("a denied, cancelled or repeatedly wrong password never approves", async () => {
+	const denied = askRoot(["pw"], {}, 1);
+	expect(await denied.result).toEqual({ action: "denied", choice: "no" });
+	expect(denied.labels).toEqual([]);
+	expect(await askRoot([undefined]).result).toEqual({ action: "denied" });
+	expect(await askRoot([" "]).result).toEqual({ action: "denied" });
+	const wrong = askRoot(["a", "b", "c", "d"], { validatePassword: async () => false });
+	expect(await wrong.result).toEqual({ action: "denied", passwordAttemptsExhausted: true });
+	expect(wrong.labels).toHaveLength(3);
+});
+
+test("select shows the full command in place of the tool card hint", async () => {
+	const ui = rpcUI((o) => o[0]);
+	await showOverlay(ui, {
+		mode: "confirm",
+		title: "Root",
+		body: [COMMAND_HINT, "Host: a"],
+		command: "apt update &&\napt upgrade",
+	});
+	expect(ui.asked[0]?.title).toBe("Root\nHost: a\nCommand: apt update &&\napt upgrade");
 });
 
 test("confirm asks through select", async () => {

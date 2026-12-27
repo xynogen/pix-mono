@@ -1,5 +1,6 @@
 /** ssh_run parameters → one normalized operation, plus its approval text. */
 
+import { COMMAND_HINT } from "@xynogen/pix-pretty/gate-overlay";
 import { requireTool } from "@xynogen/pix-runtime/binaries";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import { prepareEditArguments, readText } from "@xynogen/pix-runtime/files";
@@ -128,9 +129,7 @@ export function approvalBody(operation: SshOperation, host: string, port?: numbe
 		`Host: ${host}${port ? ` (port ${port})` : ""}`,
 		...(action !== "file"
 			? [
-					action === "command"
-						? "Review the command in the tool card below."
-						: `${action.toUpperCase()} ${source}`,
+					action === "command" ? COMMAND_HINT : `${action.toUpperCase()} ${source}`,
 					...(action === "write" ? ["Warning: replaces the entire file"] : []),
 				]
 			: [

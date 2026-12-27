@@ -6,6 +6,7 @@
  */
 
 import {
+	COMMAND_HINT,
 	type ConfirmConfig,
 	type OverlayResult,
 	showOverlay,
@@ -108,7 +109,7 @@ async function confirmGate(
 		...overlay
 	}: Pick<
 		ConfirmConfig,
-		"icon" | "title" | "body" | "accent" | "timeoutMs" | "state" | "signal"
+		"icon" | "title" | "body" | "command" | "accent" | "timeoutMs" | "state" | "signal"
 	> & { subject: "command" | "file"; denyFirst: boolean },
 ): Promise<GateDecision> {
 	const command = subject === "command";
@@ -153,8 +154,6 @@ export function pathConcern(rule: PathRule, path: string, op: string): Concern {
 		pathMatch: { rule, path, op },
 	};
 }
-
-const COMMAND_HINT = "Review the command in the tool card below.";
 
 /**
  * Dialog for `sorted` (highest tier first). A lone matched rule gets its targeted
@@ -206,6 +205,7 @@ export async function promptConcerns(
 	concerns: Concern[],
 	events?: UserPromptState["events"],
 	signal?: AbortSignal,
+	command?: string,
 ): Promise<GateDecision> {
 	// Sort by tier desc so the highest-severity concern drives dialog behavior.
 	const sorted = [...concerns].sort((a, b) => b.tier - a.tier);
@@ -217,5 +217,5 @@ export async function promptConcerns(
 		source: "gate",
 		message: `${highest.label} ${dialog.subject === "file" ? "path" : "command"} approval required`,
 	};
-	return confirmGate(ui, { ...dialog, state, signal });
+	return confirmGate(ui, { ...dialog, command, state, signal });
 }

@@ -3,9 +3,11 @@
  *
  * In RPC mode (ACP clients) `ui.custom()` resolves undefined without building the
  * component. The same decision is then asked through the host's `select()` dialog.
+ * A password is typed in a masked desktop dialog on the machine that runs Pi.
  */
 
-import type { OverlayChoice, OverlayConfig, OverlayResult } from "./gate-overlay.ts";
+import { askSecretDialog, secretDialogTool } from "@xynogen/pix-runtime/secret-dialog";
+import type { OverlayChoice, OverlayConfig, OverlayResult, SudoConfig } from "./gate-overlay.ts";
 import { stripEscapes } from "./sanitize.ts";
 
 export interface SelectUI {
@@ -16,21 +18,37 @@ export interface SelectUI {
 	): Promise<string | undefined>;
 }
 
+/** Body line for the TUI, where the tool card is visible. `select()` shows `config.command` instead. */
+export const COMMAND_HINT = "Review the command in the tool card below.";
+
+/** Typing time for the desktop dialog, which cannot report keypresses to stop the prompt timer. */
+const SECRET_TIMEOUT_MS = 120_000;
+
+/** Seam for tests: no real dialog may open. */
+export interface SecretDialog {
+	tool: typeof secretDialogTool;
+	ask: typeof askSecretDialog;
+}
+
 export async function selectOverlay(
 	ui: SelectUI,
 	config: OverlayConfig,
 	choices: readonly OverlayChoice[],
 	approveVals: readonly string[],
+	dialog: SecretDialog = { tool: secretDialogTool, ask: askSecretDialog },
 ): Promise<OverlayResult> {
 	if (!ui.select || config.signal?.aborted) return { action: "denied" };
+	const tool = config.mode === "sudo" ? dialog.tool() : undefined;
 	// Never fall back to input(): it is unmasked and the client can log the password.
-	if (config.mode === "sudo") {
+	if (config.mode === "sudo" && !tool) {
 		throw new Error(
-			"Password entry needs Pi in a terminal: this client has no masked input. Nothing was run.",
+			"Password entry needs a masked input: run Pi in a terminal, or on a desktop with zenity (Linux) or macOS. Nothing was run.",
 		);
 	}
 
-	const title = stripEscapes([config.title, ...(config.body ?? [])].join("\n"));
+	const body = (config.body ?? []).filter((line) => !config.command || line !== COMMAND_HINT);
+	if (config.command) body.push(`Command: ${config.command}`);
+	const title = stripEscapes([config.title, ...body].join("\n"));
 	const timeout = config.timeoutMs || undefined;
 	const startedAt = performance.now();
 	const label = await ui.select(
@@ -46,5 +64,34 @@ export async function selectOverlay(
 		const timedOut = timeout !== undefined && performance.now() - startedAt >= timeout;
 		return { action: timedOut ? "timeout" : "denied" };
 	}
-	return { action: approveVals.includes(choice) ? "approved" : "denied", choice };
+	if (!approveVals.includes(choice)) return { action: "denied", choice };
+	if (config.mode === "sudo" && tool) return askPassword(config, choice, tool, dialog);
+	return { action: "approved", choice };
+}
+
+/** Same rules as the overlay's password stage: validate, retry, then fail closed. */
+async function askPassword(
+	config: SudoConfig,
+	choice: string,
+	tool: NonNullable<ReturnType<typeof secretDialogTool>>,
+	dialog: SecretDialog,
+): Promise<OverlayResult> {
+	const maxAttempts = config.maxPasswordAttempts ?? 3;
+	const label = config.passwordLabel ?? "Sudo password:";
+	for (let attempt = 0; attempt < maxAttempts; attempt++) {
+		const retry = attempt ? `Incorrect password — attempt ${attempt} of ${maxAttempts}\n` : "";
+		const typed = await dialog.ask(tool, {
+			title: stripEscapes(config.title),
+			label: stripEscapes(retry + label),
+			signal: config.signal,
+			timeoutMs: config.timeoutMs ? SECRET_TIMEOUT_MS : undefined,
+		});
+		if (config.signal?.aborted) return { action: "denied" };
+		if (typed.action === "timeout") return { action: "timeout" };
+		if (typed.action !== "entered" || !typed.value.trim()) return { action: "denied" };
+		const valid = (await config.validatePassword?.(typed.value, config.signal)) ?? true;
+		if (config.signal?.aborted) return { action: "denied" };
+		if (valid) return { action: "approved", password: typed.value, choice };
+	}
+	return { action: "denied", passwordAttemptsExhausted: true };
 }

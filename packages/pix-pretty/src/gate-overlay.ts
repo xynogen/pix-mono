@@ -28,9 +28,11 @@ import {
 	terminalModalHeight,
 } from "./modal-frame.ts";
 import { createOverlayLifecycle } from "./overlay-lifecycle.ts";
-import { type SelectUI, selectOverlay } from "./select-fallback.ts";
+import { COMMAND_HINT, type SelectUI, selectOverlay } from "./select-fallback.ts";
 import { alignDashLabels } from "./text.ts";
 import { type UserPromptOptions, type UserPromptState, withUserPrompt } from "./user-prompt.ts";
+
+export { COMMAND_HINT };
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -68,6 +70,8 @@ interface BaseConfig {
 	title: string;
 	/** Optional body lines under the title. */
 	body?: string[];
+	/** Full command under review. Replaces COMMAND_HINT where the host may not show the tool card. */
+	command?: string;
 	/**
 	 * Auto-deny after this many ms of NO user input (dead-man's switch). The
 	 * first keypress cancels the timer and the dialog then waits indefinitely.
