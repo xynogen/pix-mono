@@ -146,12 +146,33 @@ async function checkPaths(
 		.map((p) => ({ p, h: classifyPath(p, op, pathRules) }))
 		.filter((x): x is { p: string; h: NonNullable<typeof x.h> } => x.h !== undefined)
 		.sort((a, b) => PATH_ORDER[a.h.severity] - PATH_ORDER[b.h.severity]);
-	const top = hits[0];
-	if (!top) return { approved: true, reason: "No protected path" };
-	const { p: path, h: hit } = top;
+	// A dedicated tool wins over any dialog, wherever its path is in the list.
+	for (const { p, h } of hits) {
+		const redirect = toolRedirect(pi, h, p);
+		if (redirect) return { approved: false, reason: redirect };
+	}
 
-	const redirect = toolRedirect(pi, hit, path);
-	if (redirect) return { approved: false, reason: redirect };
+	// Every path is decided on its own: approving one must not allow the others.
+	let decision: PathDecision = { approved: true, reason: "No protected path" };
+	const decided = new Set<string>();
+	for (const { p: path, h: hit } of hits) {
+		// A directory tool lists its path twice, with and without the trailing `/`.
+		const key = path.replace(/[\\/]$/, "");
+		if (decided.has(key)) continue;
+		decided.add(key);
+		decision = await decidePath(pi, hit, path, { op, context: ctx, signal });
+		if (!decision.approved) return decision;
+	}
+	return decision;
+}
+
+/** Decide one protected path: notify, unattended mode, no UI, then the prompt. */
+async function decidePath(
+	pi: ExtensionAPI,
+	hit: PathRule,
+	path: string,
+	{ op, context: ctx, signal }: Pick<PathRequest, "op" | "context" | "signal">,
+): Promise<PathDecision> {
 	if (hit.severity === "info") {
 		ctx.ui.notify(`${PATH_SEVERITY_ICON.info} ${hit.reason}: ${path}`, "info");
 		return { approved: true, reason: hit.reason };
@@ -310,7 +331,7 @@ async function decideConcerns(
 		return ALLOW;
 	}
 
-	const decision = await promptConcerns(ctx.ui, concerns, pi.events);
+	const decision = await promptConcerns(ctx.ui, concerns, pi.events, ctx.signal);
 
 	if (!decision.approved) {
 		ctx.ui.notify(`${highest.icon} ${decision.reason}: ${highest.detail}`, "warning");
@@ -365,7 +386,7 @@ function register(pi: ExtensionAPI): void {
 		const op = PATH_TOOLS[tool];
 		if (!op) return undefined;
 		const paths = fileTargets(tool, event.input as Record<string, unknown>);
-		const decision = await checkPaths(gate, { paths, op, context: ctx });
+		const decision = await checkPaths(gate, { paths, op, context: ctx, signal: ctx.signal });
 		return decision.approved ? undefined : { block: true, reason: decision.reason };
 	});
 

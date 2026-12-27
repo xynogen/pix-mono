@@ -20,7 +20,7 @@ interface Options {
 	mode?: UnattendedMode;
 	hasUI?: boolean;
 	dialog?: "approved" | "denied" | "timeout";
-	/** `ctx.signal`, which the shell gate does not forward. */
+	/** `ctx.signal`: cancelling the tool call closes the dialog. */
 	signal?: AbortSignal;
 }
 
@@ -192,6 +192,33 @@ describe("file tool exits", () => {
 	});
 });
 
+describe("several protected paths in one call", () => {
+	test("each path needs its own approval", async () => {
+		const gate = setup({ dialog: "approved" });
+		expect(await gate.call("read", { paths: ["id_rsa", ".npmrc", "a.ts"] })).toBeUndefined();
+		expect(gate.seen.dialogs).toBe(2);
+	});
+
+	test("one denial blocks the call", async () => {
+		const gate = setup();
+		expect((await gate.call("read", { paths: ["id_rsa", ".npmrc"] }))?.block).toBe(true);
+		expect(gate.seen.dialogs).toBe(1);
+	});
+
+	test("a dedicated-tool path redirects even when it is not the first hit", async () => {
+		const gate = setup({ tools: ["read_env"], dialog: "approved" });
+		const result = await gate.call("read", { paths: ["id_rsa", ".env"] });
+		expect(result?.reason).toContain("Use the read_env tool");
+		expect(gate.seen.dialogs).toBe(0);
+	});
+
+	test("a directory tool asks once for one path", async () => {
+		const gate = setup({ dialog: "approved" });
+		expect(await gate.call("grep", { path: "~/.ssh/config" })).toBeUndefined();
+		expect(gate.seen.dialogs).toBe(1);
+	});
+});
+
 describe("shell check order", () => {
 	const sudoReason =
 		"DANGEROUS — use the sudo_run tool instead of sudo in bash (it handles auth securely). For a root-owned local file use sudo_run read/write/edit (hashline or oldText/newText) instead of crafting sed/tee.";
@@ -280,10 +307,11 @@ describe("shell check order", () => {
 		}
 	});
 
-	test("the shell dialog ignores ctx.signal", async () => {
+	test("a cancelled tool call never approves", async () => {
 		const gate = setup({ dialog: "approved", signal: AbortSignal.abort() });
-		expect(await gate.shell("git push --force")).toBeUndefined();
-		expect(gate.seen.dialogs).toBe(1);
+		expect((await gate.shell("git push --force"))?.block).toBe(true);
+		expect((await gate.call("read", { path: ".npmrc" }))?.block).toBe(true);
+		expect(gate.seen.dialogs).toBe(0);
 	});
 
 	test("equal tiers report the last concern", async () => {
