@@ -31,8 +31,7 @@
 		"@types/node": "^22",
 		"@xynogen/pix-runtime": "^0.27.0",
 		"typebox": "^1.1.38",
-		"typescript": "^5.7.0",
-		"typescript-language-server": "^6.0.1"
+		"typescript": "^5.7.0"
 	},
 	"engines": {
 		"bun": ">=1.1.0"
