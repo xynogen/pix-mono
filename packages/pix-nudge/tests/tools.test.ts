@@ -317,6 +317,16 @@ describe("registerToolsNudge handler", () => {
 		expect(notices).toEqual([{ msg: expect.stringContaining("`read`"), type: "pix-nudge:tool" }]);
 	});
 
+	test("skips the card-only nudges for an RPC client", async () => {
+		const handler = makeHandler();
+		const ctx = { mode: "rpc", ui: { notify: () => {} } };
+		notices = [];
+
+		for (const command of ["ls src", "grep x y", "find . -name a"])
+			expect(await handler(bashEvent(command), ctx)).toBeUndefined();
+		expect(await handler(bashEvent("cat a"), ctx)).toBeDefined();
+	});
+
 	test("nudges a category on its 1st and then every 5th use", async () => {
 		const handler = makeHandler();
 		const { ctx, notices } = makeCtx();

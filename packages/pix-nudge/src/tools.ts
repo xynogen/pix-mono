@@ -14,7 +14,7 @@
  */
 
 import type { ExtensionAPI, ToolResultEvent } from "@xynogen/pix-runtime/host";
-import { currentPlatform, type HostOs } from "@xynogen/pix-runtime/platform";
+import { currentPlatform, type HostOs, isRpcClient } from "@xynogen/pix-runtime/platform";
 import { showNudge } from "./card.ts";
 
 /** In-bounds array access that satisfies noUncheckedIndexedAccess without casting. */
@@ -64,6 +64,9 @@ const leadWord = (segment: string): string => {
 	if (toks[i] === "rtk") i++;
 	return (toks[i] ?? "").replace(/^\\/, ""); // unalias e.g. \grep
 };
+
+/** Stand-ins not worth a nudge without a terminal. */
+const CARD_ONLY: ReadonlySet<Category> = new Set(["ls", "grep", "find"]);
 
 const RULES: Rule[] = [
 	{
@@ -401,11 +404,13 @@ export default function registerToolsNudge(
 		const command = event.input?.command;
 		if (typeof command !== "string") return;
 
-		const matched = classifyCompound(command);
+		const found = classifyCompound(command);
+		// These tools mostly add a terminal card over the shell, and an RPC client shows none.
+		const matched = found && CARD_ONLY.has(found.category) && isRpcClient(ctx) ? undefined : found;
 		const rule =
 			matched && due(matched.category)
 				? matched
-				: !matched && os === "win32" && due("powershell")
+				: !found && os === "win32" && due("powershell")
 					? POWERSHELL_RULE
 					: undefined;
 		if (!rule) return;
