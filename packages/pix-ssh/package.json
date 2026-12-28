@@ -1,6 +1,6 @@
 {
 	"name": "@xynogen/pix-ssh",
-	"version": "0.9.3",
+	"version": "0.10.0",
 	"description": "Pi tool — ssh_run: run remote commands over SSH with password/key auth and remote sudo",
 	"type": "module",
 	"main": "src/index.ts",
@@ -41,7 +41,7 @@
 	},
 	"dependencies": {
 		"@xynogen/pix-pretty": "^4.0.0",
-		"@xynogen/pix-runtime": "^0.26.2"
+		"@xynogen/pix-runtime": "^0.27.0"
 	},
 	"peerDependencies": {
 		"typebox": "*",

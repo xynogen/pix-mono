@@ -1,6 +1,6 @@
 {
 	"name": "@xynogen/pix-footer",
-	"version": "0.2.24",
+	"version": "0.3.0",
 	"description": "Pi extension — status bar footer (model, tokens, git, TPS)",
 	"type": "module",
 	"main": "src/index.ts",
@@ -44,7 +44,7 @@
 	"dependencies": {
 		"@xynogen/pix-data": "^0.6.1",
 		"@xynogen/pix-pretty": "^4.0.0",
-		"@xynogen/pix-runtime": "^0.26.2"
+		"@xynogen/pix-runtime": "^0.27.0"
 	},
 	"peerDependencies": {
 		"@earendil-works/pi-coding-agent": "*",

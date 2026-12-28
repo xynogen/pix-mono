@@ -1,6 +1,6 @@
 {
 	"name": "@xynogen/pix-subagent",
-	"version": "0.11.4",
+	"version": "0.12.0",
 	"description": "Pi tool — planner-driven sub-agents: spawn, fetch, steer scoped child agents",
 	"type": "module",
 	"main": "src/index.ts",
@@ -46,7 +46,7 @@
 	"dependencies": {
 		"@xynogen/pix-data": "^0.6.1",
 		"@xynogen/pix-pretty": "^4.0.0",
-		"@xynogen/pix-runtime": "^0.26.2"
+		"@xynogen/pix-runtime": "^0.27.0"
 	},
 	"peerDependencies": {
 		"typebox": "*",
