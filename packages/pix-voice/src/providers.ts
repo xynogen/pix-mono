@@ -1,5 +1,7 @@
 /** Provider registries for speech-to-text and text-to-speech. */
 
+import { isRpcHost } from "@xynogen/pix-runtime/platform";
+
 export interface TranscribeRequest {
 	file: string;
 	model: string;
@@ -62,6 +64,13 @@ export function listProviders<K extends VoiceKind>(kind: K): ProviderOf<K>[] {
 	return [...registry(kind).values()];
 }
 
+/** Where to change voice settings. RPC has no `/pix`, so it gets the config skill. */
+export function voiceSettingsHint(): string {
+	return isRpcHost()
+		? 'Change the voice settings with the config skill: read_skills(name="config", full=true).'
+		: "Change the voice settings in /pix → Voice.";
+}
+
 /**
  * Resolve the provider for one call. "auto" takes the first configured provider
  * in registration order. There is no silent fallback to a second provider: the
@@ -78,7 +87,6 @@ export function resolveProvider<K extends VoiceKind>(kind: K, id: string): Provi
 		return provider;
 	}
 	const provider = listProviders(kind).find(isConfigured);
-	if (!provider)
-		throw new Error(`No configured ${kind} provider. Run /pix → Voice to see the options.`);
+	if (!provider) throw new Error(`No configured ${kind} provider. ${voiceSettingsHint()}`);
 	return provider;
 }

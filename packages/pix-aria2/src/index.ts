@@ -13,6 +13,7 @@
  */
 
 import { bodyRows, frameToolResult, indented, moreText } from "@xynogen/pix-pretty/frame";
+import { notifyRpc } from "@xynogen/pix-pretty/host-ui";
 import { createPoller } from "@xynogen/pix-pretty/live-widget";
 import { renderCall, renderDimPreview, renderRow } from "@xynogen/pix-pretty/render-row";
 import { makeActionResult } from "@xynogen/pix-pretty/result";
@@ -23,9 +24,11 @@ import { type CollapseState, collapseDelayMs, tickCollapse } from "@xynogen/pix-
 import type { ExtensionAPI, ExtensionContext } from "@xynogen/pix-runtime/host";
 import { uniqueLfid } from "@xynogen/pix-runtime/lfid";
 import { once } from "@xynogen/pix-runtime/once";
+import { isRpcClient } from "@xynogen/pix-runtime/platform";
 import { aria2 } from "maria2/dist/index.js";
 import { Type } from "typebox";
 import { Aria2MissingError, type DaemonHandle, startDaemon } from "./daemon.ts";
+import { reportFinished } from "./finished.ts";
 import { type DlStatus, downloadName, fraction, outName, progressLine } from "./format.ts";
 import { renderDownloadWidget } from "./widget.ts";
 
@@ -42,14 +45,25 @@ class DownloadManager {
 	private ui: ExtensionContext["ui"] | undefined;
 	private readonly completed = new Map<string, { status: DlStatus; at: number }>();
 
+	private mode: ExtensionContext["mode"] | undefined;
+	/** RPC only: gids whose end the client was not told about yet. */
+	private readonly unreported = new Set<string>();
+
 	/** Keep the session-stable UI context; per-turn contexts expire after the turn. */
-	setUI(ui: ExtensionContext["ui"]): void {
-		this.ui = ui;
+	setUI(ctx: ExtensionContext): void {
+		this.ui = ctx.ui;
+		this.mode = ctx.mode;
+	}
+
+	/** Report the end of this download in an RPC client, which has no widget. */
+	watch(gid: string): void {
+		if (isRpcClient({ mode: this.mode })) this.unreported.add(gid);
 	}
 
 	/** Start (or reuse) the daemon. Serialized so concurrent adds share one process. */
 	async connect(ctx: ExtensionContext): Promise<DaemonHandle> {
 		this.ui ??= ctx.ui;
+		this.mode ??= ctx.mode;
 		if (this.daemon) return this.daemon;
 		if (!this.starting) {
 			this.starting = startDaemon({ dir: ctx.cwd, onStatus: reportToolStatus(this.ui) }).then(
@@ -57,7 +71,9 @@ class DownloadManager {
 					this.daemon = d;
 					// A crashed daemon must not stay cached: the next call respawns it.
 					d.proc.once("exit", () => {
-						if (this.daemon === d) this.daemon = undefined;
+						if (this.daemon !== d) return;
+						this.daemon = undefined;
+						this.unreported.clear();
 					});
 					return d;
 				},
@@ -99,6 +115,13 @@ class DownloadManager {
 		} catch {
 			return; // daemon hiccup; try again next tick
 		}
+		const { conn } = this.daemon;
+		await reportFinished(
+			this.unreported,
+			active,
+			async (gid) => (await aria2.tellStatus(conn, gid)) as DlStatus,
+			(message, type) => notifyRpc({ mode: this.mode, ui: this.ui }, message, type),
+		);
 		const now = Date.now();
 		const running = active.filter((status) => {
 			const total = Number(status.totalLength);
@@ -122,7 +145,8 @@ class DownloadManager {
 		];
 		if (visible.length === 0) {
 			this.ui.setWidget(WIDGET_KEY, undefined);
-			this.poller.stop();
+			// A queued download is not active yet, but its end still needs a report.
+			if (this.unreported.size === 0) this.poller.stop();
 			return;
 		}
 		this.ui.setWidget(
@@ -140,6 +164,7 @@ class DownloadManager {
 		this.poller.stop();
 		this.ui?.setWidget(WIDGET_KEY, undefined);
 		this.completed.clear();
+		this.unreported.clear();
 		await this.daemon?.shutdown();
 		this.daemon = undefined;
 	}
@@ -185,6 +210,7 @@ async function handleAdd(
 	const opts = p.dir || out ? { ...(p.dir && { dir: p.dir }), ...(out && { out }) } : undefined;
 	const gid = (await aria2.addUri(daemon.conn, [p.url], opts)) as string;
 	const handle = mgr.track(gid);
+	mgr.watch(gid);
 	mgr.startPolling();
 	return { ...ok("add", `${handle} queued — ${p.url}`), handle, url: p.url, dir: p.dir };
 }
@@ -215,6 +241,7 @@ async function handleGidOp(
 	if (action === "pause") await aria2.pause(daemon.conn, gid);
 	else if (action === "resume") {
 		await aria2.unpause(daemon.conn, gid);
+		mgr.watch(gid);
 		mgr.startPolling();
 	} else await aria2.remove(daemon.conn, gid);
 	return { ...ok(action, `${handle} ${action === "rm" ? "removed" : `${action}d`}`), handle };
@@ -228,7 +255,7 @@ function register(pi: ExtensionAPI): void {
 	const mgr = new DownloadManager();
 
 	pi.on("session_start", (_event, ctx) => {
-		mgr.setUI(ctx.ui);
+		mgr.setUI(ctx);
 	});
 
 	pi.on("session_shutdown", async () => {

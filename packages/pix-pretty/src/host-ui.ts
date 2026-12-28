@@ -75,8 +75,11 @@ export function paint<C extends string>(
 
 /** One notification line for an RPC client, which drops custom entries. */
 export function notifyRpc(
-	ctx: (Host & { ui?: { notify(message: string, type?: "info"): void } }) | undefined,
+	ctx:
+		| (Host & { ui?: { notify(message: string, type?: "info" | "warning" | "error"): void } })
+		| undefined,
 	message: string,
+	type: "info" | "warning" | "error" = "info",
 ): void {
-	if (isRpcClient(ctx)) ctx?.ui?.notify(message, "info");
+	if (isRpcClient(ctx)) ctx?.ui?.notify(message, type);
 }

@@ -4,6 +4,7 @@
 
 import { lookupBenchmark } from "@xynogen/pix-data";
 import { type OverlayUI, showOverlay } from "@xynogen/pix-pretty/gate-overlay";
+import { notifyRpc, paint } from "@xynogen/pix-pretty/host-ui";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import {
 	getUnattendedMode,
@@ -14,7 +15,6 @@ import {
 	type UnattendedMode,
 } from "@xynogen/pix-runtime";
 import type { EventBus, ExtensionAPI } from "@xynogen/pix-runtime/host";
-import { isRpcClient } from "@xynogen/pix-runtime/platform";
 
 /** Minimum model score allowed to hold YOLO. Below this, red+root auto-approve is off-limits. */
 export const YOLO_MIN_SCORE = 75;
@@ -30,7 +30,7 @@ const STATUS_KEY = "unattended";
 
 export { getUnattendedMode as getMode, setUnattendedMode as setMode };
 
-function syncStatus(events: EventBus, ui: StatusUI): void {
+function syncStatus(events: EventBus, ctx: { mode?: string; ui: StatusUI }): void {
 	const labels: Record<UnattendedMode, string | undefined> = {
 		yolo: `${icon("warn")} YOLO`,
 		nuclear: `${icon("mode.nuclear")} NUCLEAR`,
@@ -38,7 +38,7 @@ function syncStatus(events: EventBus, ui: StatusUI): void {
 		off: undefined,
 	};
 	const label = labels[getUnattendedMode(events)];
-	ui.setStatus(STATUS_KEY, label ? ui.theme.fg("error", label) : undefined);
+	ctx.ui.setStatus(STATUS_KEY, label ? paint(ctx, "error", label) : undefined);
 }
 
 /**
@@ -136,7 +136,7 @@ export function unattendedBanner(events: EventBus): string | undefined {
 export default function registerUnattended(pi: ExtensionAPI): void {
 	pi.on("session_start", (_event, ctx) => {
 		resetUnattendedState(pi.events);
-		syncStatus(pi.events, ctx.ui);
+		syncStatus(pi.events, ctx);
 	});
 
 	// Every turn: prepend the awareness banner while a mode is active.
@@ -144,8 +144,7 @@ export default function registerUnattended(pi: ExtensionAPI): void {
 		const banner = unattendedBanner(pi.events);
 		if (!banner) return undefined;
 		// RPC hosts drop the status badge, so repeat the mode at each run.
-		if (isRpcClient(ctx))
-			ctx.ui.notify(`${getUnattendedMode(pi.events).toUpperCase()} mode is active.`, "warning");
+		notifyRpc(ctx, `${getUnattendedMode(pi.events).toUpperCase()} mode is active.`, "warning");
 		const existing = (event as { systemPrompt?: string }).systemPrompt ?? "";
 		return { systemPrompt: `${banner}\n\n${existing}` };
 	});
@@ -156,7 +155,7 @@ export default function registerUnattended(pi: ExtensionAPI): void {
 		handler: async (_args, ctx) => {
 			const turningOn = getUnattendedMode(pi.events) !== "afk";
 			setUnattendedMode(pi.events, turningOn ? "afk" : "off");
-			syncStatus(pi.events, ctx.ui);
+			syncStatus(pi.events, ctx);
 			ctx.ui.notify(
 				turningOn
 					? "AFK mode on — warn and risky gates auto-allow; dangerous, critical and root auto-deny."
@@ -171,7 +170,7 @@ export default function registerUnattended(pi: ExtensionAPI): void {
 		handler: async (_args, ctx) => {
 			if (getUnattendedMode(pi.events) === "yolo") {
 				setUnattendedMode(pi.events, "off");
-				syncStatus(pi.events, ctx.ui);
+				syncStatus(pi.events, ctx);
 				ctx.ui.notify("YOLO mode off — approval prompts restored.", "info");
 				return;
 			}
@@ -197,7 +196,7 @@ export default function registerUnattended(pi: ExtensionAPI): void {
 				return;
 			}
 			setUnattendedMode(pi.events, "yolo");
-			syncStatus(pi.events, ctx.ui);
+			syncStatus(pi.events, ctx);
 			ctx.ui.notify(
 				`YOLO mode on (model score ${score}) — every gate including red and root ` +
 					"auto-approves. No human will stop a destructive action. You are accountable.",
@@ -211,7 +210,7 @@ export default function registerUnattended(pi: ExtensionAPI): void {
 		handler: async (_args, ctx) => {
 			if (getUnattendedMode(pi.events) === "nuclear") {
 				setUnattendedMode(pi.events, "off");
-				syncStatus(pi.events, ctx.ui);
+				syncStatus(pi.events, ctx);
 				ctx.ui.notify("Nuclear mode off — approval gates restored.", "info");
 				return;
 			}
@@ -245,7 +244,7 @@ export default function registerUnattended(pi: ExtensionAPI): void {
 			});
 			if (result.action !== "approved") return;
 			setUnattendedMode(pi.events, "nuclear");
-			syncStatus(pi.events, ctx.ui);
+			syncStatus(pi.events, ctx);
 			ctx.ui.notify("NUCLEAR — Pix approval gates disabled for this session.", "warning");
 		},
 	});

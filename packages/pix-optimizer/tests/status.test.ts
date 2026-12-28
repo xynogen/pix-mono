@@ -91,3 +91,17 @@ describe("OptimizerStatus", () => {
 		);
 	});
 });
+
+it("the RPC status cell carries no theme color", () => {
+	let text = "";
+	new OptimizerStatus().set("ste", true, {
+		mode: "rpc",
+		ui: {
+			theme: { fg: (_color: string, value: string) => `<c>${value}` },
+			setStatus: (_key: string, value?: string) => {
+				text = value ?? "";
+			},
+		},
+	} as never);
+	expect(text).not.toContain("<c>");
+});

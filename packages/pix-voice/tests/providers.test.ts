@@ -4,7 +4,12 @@ import { join } from "node:path";
 import { tempDir } from "@xynogen/pix-runtime/paths";
 import { registerBuiltinProviders } from "../src/builtin.ts";
 import { splitModel } from "../src/http.ts";
-import { listProviders, registerProvider, resolveProvider } from "../src/providers.ts";
+import {
+	listProviders,
+	registerProvider,
+	resolveProvider,
+	voiceSettingsHint,
+} from "../src/providers.ts";
 
 const saved = { ...process.env };
 const originalFetch = globalThis.fetch;
@@ -404,4 +409,16 @@ describe("built-in TTS providers", () => {
 			provider("tts", "minimax").synthesize({ input: "Hi", model: "speech-2.8-hd", format: "mp3" }),
 		).rejects.toThrow("invalid api key");
 	});
+});
+
+test("the settings hint names the config skill in RPC, which has no /pix", () => {
+	const argv = process.argv;
+	try {
+		process.argv = ["pi", "--mode", "rpc"];
+		expect(voiceSettingsHint()).toContain('read_skills(name="config"');
+		process.argv = ["pi"];
+		expect(voiceSettingsHint()).toContain("/pix");
+	} finally {
+		process.argv = argv;
+	}
 });

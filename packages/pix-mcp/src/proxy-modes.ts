@@ -10,6 +10,7 @@ import { callMcpTool } from "./call-tool.ts";
 import { type ConnectFailure, type Connection, serverConnector } from "./connect.ts";
 import { getFailureAgeSeconds, updateStatusBar } from "./init.ts";
 import { completeAuthFromInput, startAuth, supportsOAuth } from "./mcp-auth-flow.ts";
+import { panelHint } from "./panel-hint.ts";
 import type { McpExtensionState } from "./state.ts";
 import { findToolByName, formatSchema, getToolNames } from "./tool-metadata.ts";
 import type { ToolMetadata } from "./types.ts";
@@ -589,7 +590,7 @@ export function executeList(
 			content: [
 				{
 					type: "text" as const,
-					text: `Server "${server}" is configured but not connected. Use mcp({ connect: "${server}" }) or reconnect it in /pix mcp.`,
+					text: `Server "${server}" is configured but not connected. Use mcp({ connect: "${server}" })${panelHint(" or reconnect it in /pix mcp")}.`,
 				},
 			],
 			details: { mode: "list", server, tools: [], count: 0, error: "not_connected" },

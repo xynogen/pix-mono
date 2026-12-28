@@ -8,6 +8,7 @@
  * disabled. The cell is never empty.
  */
 
+import { paint } from "@xynogen/pix-pretty/host-ui";
 import { type IconKey, icon, onIconModeChange } from "@xynogen/pix-pretty/icon-catalog";
 import type { ThemeColor } from "@xynogen/pix-pretty/tui";
 import type { ExtensionCommandContext, ExtensionContext } from "@xynogen/pix-runtime/host";
@@ -83,6 +84,8 @@ export function renderStatus(
 	).join("  ")} `;
 }
 
+type StatusCtx = Pick<ExtensionContext, "ui"> & { mode?: string };
+
 /**
  * Shared registry: each tool calls `set(tool, enabled)` whenever its state
  * changes, then the combined cell is re-rendered. A single registry instance
@@ -91,7 +94,7 @@ export function renderStatus(
 export class OptimizerStatus {
 	private states: Partial<Record<OptimizerTool, boolean>> = {};
 	/** Latest ui ctx seen, so an icon-mode change can repaint without a toggle. */
-	private lastCtx: Pick<ExtensionContext, "ui"> | undefined;
+	private lastCtx: StatusCtx | undefined;
 
 	constructor() {
 		// The cell is a pushed status (setStatus), so it does NOT auto-refresh
@@ -108,15 +111,15 @@ export class OptimizerStatus {
 	}
 
 	/** Update one tool's enabled state and repaint the shared cell. */
-	set(tool: OptimizerTool, enabled: boolean, ctx: Pick<ExtensionContext, "ui">): void {
+	set(tool: OptimizerTool, enabled: boolean, ctx: StatusCtx): void {
 		this.states[tool] = enabled;
 		this.paint(ctx);
 	}
 
 	/** Repaint the shared cell from current states. */
-	paint(ctx: Pick<ExtensionContext, "ui">): void {
+	paint(ctx: StatusCtx): void {
 		this.lastCtx = ctx;
-		const text = renderStatus(this.states, (c, t) => ctx.ui.theme.fg(c, t));
+		const text = renderStatus(this.states, (c, t) => paint(ctx, c, t));
 		ctx.ui.setStatus(STATUS_KEY, text);
 	}
 }

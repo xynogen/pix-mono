@@ -6,6 +6,7 @@
 import { type Api, completeSimple, type Model } from "@xynogen/pix-data/ai";
 import type { ExtensionContext } from "@xynogen/pix-runtime/host";
 import { ioTimeoutSignal } from "@xynogen/pix-runtime/io";
+import { voiceSettingsHint } from "./providers.ts";
 
 const CLEANUP_PROMPT = `You clean up dictated text before it goes into a prompt box. The speaker talked live, so the transcript has the normal slips of speech. Fix only these:
 
@@ -110,8 +111,7 @@ export function cleanupModel(setting: string, ctx: Models): Model<Api> | undefin
 		slash > 0
 			? ctx.modelRegistry.find(setting.slice(0, slash), setting.slice(slash + 1))
 			: undefined;
-	if (!model)
-		throw new Error(`cleanup model ${setting} is not available. Pick one in /pix → Voice.`);
+	if (!model) throw new Error(`cleanup model ${setting} is not available. ${voiceSettingsHint()}`);
 	return model;
 }
 

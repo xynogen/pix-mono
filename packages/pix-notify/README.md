@@ -5,7 +5,7 @@
 # pix-notify
 
 Sound (and popup in herdr) when the agent waits on you: `ask_user`, a pix-gate
-approval, `sudo_run`/`ssh_run`/Python/env approval.
+approval, `sudo_run`/`ssh_run`/env approval.
 
 It listens to `pix:agent-state` from `@xynogen/pix-runtime` and fires once per
 entry into `blocked`, never repeatedly.

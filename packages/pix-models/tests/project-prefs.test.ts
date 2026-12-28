@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { projectDir, tempDir } from "@xynogen/pix-runtime/paths";
-import { prefsTarget, writePrefs } from "../src/project-prefs.ts";
+import { prefsTarget, registerProjectPrefs, writePrefs } from "../src/project-prefs.ts";
 
 const tmp = () => mkdtempSync(join(tempDir(), "pix-prefs-"));
 
@@ -60,5 +60,28 @@ describe("writePrefs", () => {
 		const path = join(tmp(), "settings.json");
 		writePrefs(path, { defaultModel: "m" });
 		expect(writePrefs(path, { defaultModel: "m" })).toBe(false);
+	});
+});
+
+describe("savePrefs in an RPC client", () => {
+	it("notifies where the preference went", () => {
+		let select: ((event: object, ctx: object) => void) | undefined;
+		registerProjectPrefs({
+			on: (name: string, fn: (event: object, ctx: object) => void) => {
+				if (name === "model_select") select = fn;
+			},
+		} as never);
+		const seen: string[] = [];
+		select?.(
+			{ source: "set", model: { provider: "p", id: "m" } },
+			{
+				mode: "rpc",
+				hasUI: true,
+				cwd: tmp(),
+				isProjectTrusted: () => true,
+				ui: { setWidget: () => {}, notify: (text: string) => seen.push(text) },
+			},
+		);
+		expect(seen).toEqual([expect.stringContaining("Model p/m saved to ")]);
 	});
 });

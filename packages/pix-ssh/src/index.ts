@@ -22,7 +22,7 @@
  * Security notes:
  *   - Passwords never leave JS memory; never written to disk; never in argv.
  *   - File transfers are warning-level and show their overwrite risk in the UI.
- *   - No UI (RPC / JSON mode) = blocked immediately.
+ *   - No UI (JSON / print mode) = blocked immediately. RPC has dialogs, so approvals work there.
  *   - Output truncated to 50 KB / 2000 lines.
  *
  * Layout: operation.ts (params → operation), auth.ts (credentials, probes),

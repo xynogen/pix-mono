@@ -11,6 +11,7 @@
  */
 
 import { dirname, join, resolve } from "node:path";
+import { notifyRpc } from "@xynogen/pix-pretty/host-ui";
 import { showTransientMessage } from "@xynogen/pix-pretty/transient-error";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import type { ExtensionAPI, ExtensionContext } from "@xynogen/pix-runtime/host";
@@ -53,6 +54,7 @@ function savePrefs(
 		if (writePrefs(target.path, prefs) && ctx.hasUI) {
 			const where = target.scope === "project" ? projectRel("settings.json") : "user settings.json";
 			showTransientMessage(ctx.ui, `${label} saved to ${where}`, "info");
+			notifyRpc(ctx, `${label} saved to ${where}`);
 		}
 		return target;
 	} catch (err) {

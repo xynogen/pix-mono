@@ -1,4 +1,4 @@
-import { dialogUI } from "@xynogen/pix-pretty/host-ui";
+import { dialogUI, paint } from "@xynogen/pix-pretty/host-ui";
 import { showTransientMessage } from "@xynogen/pix-pretty/transient-error";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import { existsSync } from "@xynogen/pix-runtime/fs";
@@ -23,6 +23,7 @@ import {
 	serializeResources,
 	serializeTools,
 } from "./metadata-cache.ts";
+import { panelHint } from "./panel-hint.ts";
 import { McpServerManager } from "./server-manager.ts";
 import type { McpExtensionState } from "./state.ts";
 import { buildToolMetadata, totalToolCount } from "./tool-metadata.ts";
@@ -82,6 +83,7 @@ export async function initializeMcp(
 		completedUiSessions: [],
 		openBrowser: (url: string) => openUrl(url, process.env.BROWSER),
 		ui,
+		mode: ctx.mode,
 		// ponytail: pix-mcp sends `display` as a label string; Pi types it as boolean and only
 		// stores it. Retype McpExtensionState.sendMessage to Pi's payload to drop this cast.
 		// SAFETY: see ponytail note above: only `display` differs, and Pi stores it without reading it.
@@ -152,7 +154,7 @@ export async function initializeMcp(
 					name,
 					definition,
 					connection: null,
-					error: "OAuth authentication required. Open /pix mcp and select this server.",
+					error: `OAuth authentication required. Run mcp({ action: "auth-start", server: "${name}" })${panelHint(", or open /pix mcp and select this server")}.`,
 				};
 			}
 			return { name, definition, connection, error: null };
@@ -320,7 +322,8 @@ export function updateStatusBar(state: McpExtensionState): void {
 		return;
 	}
 	const connectedCount = state.manager.getAllConnections().size;
-	ui.setStatus("mcp", ui.theme.fg("accent", `MCP: ${connectedCount}/${total} servers`));
+	const text = `MCP: ${connectedCount}/${total} servers`;
+	ui.setStatus("mcp", paint({ mode: state.mode, ui }, "accent", text));
 }
 
 export function getFailureAgeSeconds(state: McpExtensionState, serverName: string): number | null {

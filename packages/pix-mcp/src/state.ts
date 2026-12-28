@@ -38,5 +38,7 @@ export interface McpExtensionState {
 	completedUiSessions: CompletedUiSession[];
 	openBrowser: (url: string) => Promise<void>;
 	ui?: ExtensionContext["ui"];
+	/** Run mode: an RPC client cannot show an MCP UI app or theme colors. */
+	mode?: ExtensionContext["mode"];
 	sendMessage?: SendMessageFn;
 }

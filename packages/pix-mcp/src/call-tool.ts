@@ -5,6 +5,7 @@
 
 import { abortable } from "@xynogen/pix-runtime/abort";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
+import { isRpcClient } from "@xynogen/pix-runtime/platform";
 import type { Connection } from "./connect.ts";
 import {
 	guardedMcpDetails,
@@ -82,15 +83,18 @@ export async function callMcpTool(
 			return { content: guarded.content, guardDetails: guardedMcpDetails(guarded) };
 		}
 
-		uiSession = tool.uiResourceUri
-			? await maybeStartUiSession(state, {
-					serverName,
-					toolName: tool.originalName,
-					toolArgs: args ?? {},
-					uiResourceUri: tool.uiResourceUri,
-					streamMode: tool.uiStreamMode,
-				})
-			: null;
+		// An RPC client is remote: a viewer would open on the Pi machine.
+		const noViewer = !!tool.uiResourceUri && isRpcClient(state);
+		uiSession =
+			tool.uiResourceUri && !noViewer
+				? await maybeStartUiSession(state, {
+						serverName,
+						toolName: tool.originalName,
+						toolArgs: args ?? {},
+						uiResourceUri: tool.uiResourceUri,
+						streamMode: tool.uiStreamMode,
+					})
+				: null;
 
 		const result = await abortable(
 			connection.client.callTool(
@@ -128,13 +132,15 @@ export async function callMcpTool(
 			};
 		}
 
-		const uiOpen = options.assumeUiOpen ? !!tool.uiResourceUri : !!uiSession;
-		const uiMessage = uiSession?.reused
-			? "Updated the open UI."
-			: "Interactive UI is now open in your browser. I'll respond to your prompts and intents as you interact with it.";
+		const uiOpen = !noViewer && (options.assumeUiOpen ? !!tool.uiResourceUri : !!uiSession);
+		const uiMessage = noViewer
+			? "No interactive UI is available in this client."
+			: uiSession?.reused
+				? "Updated the open UI."
+				: "Interactive UI is now open in your browser. I'll respond to your prompts and intents as you interact with it.";
 		const guarded = await guardMcpOutput(outputContent, {
 			...outputGuardOptions,
-			...(uiOpen ? { suffix: `\n\n${uiMessage}` } : {}),
+			...(uiOpen || noViewer ? { suffix: `\n\n${uiMessage}` } : {}),
 			rawMcpResult,
 		});
 		return { content: guarded.content, guardDetails: guardedMcpDetails(guarded), uiOpen };

@@ -2,6 +2,7 @@
 
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import { authenticate, supportsOAuth } from "./mcp-auth-flow.ts";
+import { panelHint } from "./panel-hint.ts";
 import type { McpExtensionState } from "./state.ts";
 import { formatAuthRequiredMessage } from "./utils.ts";
 
@@ -19,7 +20,7 @@ export function getAuthRequiredMessage(
 	return formatAuthRequiredMessage(
 		state.config,
 		serverName,
-		`${label} "${serverName}" requires OAuth authentication. Run mcp({ action: "auth-start", server: "${serverName}" }) to get a browser URL, or open /pix mcp and select the server in an interactive local session.`,
+		`${label} "${serverName}" requires OAuth authentication. Run mcp({ action: "auth-start", server: "${serverName}" }) to get a browser URL${panelHint(", or open /pix mcp and select the server in an interactive local session")}.`,
 	);
 }
 
@@ -31,7 +32,7 @@ function getAuthFailedMessage(
 ): string {
 	const guidance = state.config.settings?.authRequiredMessage
 		? getAuthRequiredMessage(state, serverName, label)
-		: `Run mcp({ action: "auth-start", server: "${serverName}" }) to get a browser URL, or open /pix mcp and select the server in an interactive local session.`;
+		: `Run mcp({ action: "auth-start", server: "${serverName}" }) to get a browser URL${panelHint(", or open /pix mcp and select the server in an interactive local session")}.`;
 	return `OAuth authentication failed for "${serverName}": ${message}. ${guidance}`;
 }
 
