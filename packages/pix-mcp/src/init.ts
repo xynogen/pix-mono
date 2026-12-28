@@ -1,9 +1,10 @@
+import { markdownUI } from "@xynogen/pix-pretty/prompt-markdown";
 import { showTransientMessage } from "@xynogen/pix-pretty/transient-error";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import { existsSync } from "@xynogen/pix-runtime/fs";
 import type { ExtensionAPI, ExtensionContext } from "@xynogen/pix-runtime/host";
 import { ioTimeoutMs } from "@xynogen/pix-runtime/io";
-import { hasTerminal } from "@xynogen/pix-runtime/platform";
+import { hasTerminal, isRpcClient } from "@xynogen/pix-runtime/platform";
 import { throwIfAborted } from "./abort.ts";
 import { loadMcpConfig } from "./config.ts";
 import { serverConnector } from "./connect.ts";
@@ -29,6 +30,9 @@ import type { ToolMetadata } from "./types.ts";
 import { UiResourceHandler } from "./ui-resource-handler.ts";
 import { openUrl, parallelLimit } from "./utils.ts";
 
+/** RPC clients render markdown in dialogs; the terminal would show its source. */
+const dialogUI = (ctx: ExtensionContext) => (isRpcClient(ctx) ? markdownUI(ctx.ui) : ctx.ui);
+
 const FAILURE_BACKOFF_MS = 60 * 1000;
 
 export async function initializeMcp(
@@ -49,7 +53,7 @@ export async function initializeMcp(
 		manager.setSamplingConfig({
 			autoApprove: samplingAutoApprove,
 			events: pi.events,
-			ui: ctx.hasUI ? ctx.ui : undefined,
+			ui: ctx.hasUI ? dialogUI(ctx) : undefined,
 			modelRegistry: ctx.modelRegistry,
 			getCurrentModel: () => ctx.model,
 			getSignal: () => ctx.signal,
@@ -58,7 +62,7 @@ export async function initializeMcp(
 	const elicitationEnabled = config.settings?.elicitation !== false && ctx.hasUI;
 	if (elicitationEnabled) {
 		manager.setElicitationConfig({
-			ui: ctx.ui,
+			ui: dialogUI(ctx),
 			allowUrl: hasTerminal(ctx),
 		});
 	}

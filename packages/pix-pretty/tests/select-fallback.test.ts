@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { confirmOverlay } from "../src/confirm.ts";
 import { COMMAND_HINT, type SudoConfig, showOverlay } from "../src/gate-overlay.ts";
-import { type SecretDialog, selectOverlay } from "../src/select-fallback.ts";
+import { markdownUI } from "../src/prompt-markdown.ts";
+import { selectOverlay } from "../src/select-fallback.ts";
 
 /** RPC host: custom() resolves undefined without building the component. */
 function rpcUI(pick: (options: string[]) => string | undefined) {
@@ -34,7 +35,7 @@ test("gate asks through select and maps the picked choice", async () => {
 	});
 	expect(result).toEqual({ action: "approved", choice: "session" });
 	expect(ui.asked).toEqual([
-		{ title: "Run\nHost: a", options: ["Allow", "Allow session", "Deny"] },
+		{ title: "**Run**\n\nHost: a", options: ["Allow", "Allow session", "Deny"] },
 	]);
 });
 
@@ -83,37 +84,30 @@ const CHOICES = [
 ];
 
 function askRoot(replies: (string | undefined)[], extra: Partial<SudoConfig> = {}, pick = 0) {
-	const ui = rpcUI((o) => o[pick]);
 	const labels: string[] = [];
-	const dialog: SecretDialog = {
-		tool: () => "zenity",
-		ask: async (_tool, { label }) => {
-			labels.push(label);
-			const value = replies.shift();
-			return value === undefined ? { action: "cancelled" } : { action: "entered", value };
+	const ui = {
+		...rpcUI((o) => o[pick]),
+		input: async (title: string) => {
+			labels.push(title);
+			return replies.shift();
 		},
 	};
 	const config: SudoConfig = { mode: "sudo", title: "Root", ...extra };
-	return { ui, labels, result: selectOverlay(ui, config, CHOICES, ["yes"], dialog) };
+	return { ui, labels, result: selectOverlay(ui, config, CHOICES, ["yes"]) };
 }
 
-test("password entry fails with a reason and never asks without a masked dialog", async () => {
+test("password entry fails with a reason when the host has no text input", async () => {
 	const ui = rpcUI((o) => o[0]);
-	const dialog: SecretDialog = {
-		tool: () => undefined,
-		ask: async () => {
-			throw new Error("must not open");
-		},
-	};
 	await expect(
-		selectOverlay(ui, { mode: "sudo", title: "Root" }, CHOICES, ["yes"], dialog),
+		selectOverlay(ui, { mode: "sudo", title: "Root" }, CHOICES, ["yes"]),
 	).rejects.toThrow("terminal");
 	expect(ui.asked).toEqual([]);
 });
 
-test("password comes from the desktop dialog after approval, with retries", async () => {
+test("password comes from the client input after approval, with retries", async () => {
 	const run = askRoot(["bad", "good"], { validatePassword: async (pw) => pw === "good" });
 	expect(await run.result).toEqual({ action: "approved", password: "good", choice: "yes" });
+	expect(run.labels[0]).toContain("(NOT masked)");
 	expect(run.labels[1]).toContain("attempt 1 of 3");
 	expect(JSON.stringify(run.ui.asked)).not.toContain("good");
 });
@@ -137,7 +131,7 @@ test("select shows the full command in place of the tool card hint", async () =>
 		body: [COMMAND_HINT, "Host: a"],
 		command: "apt update &&\napt upgrade",
 	});
-	expect(ui.asked[0]?.title).toBe("Root\nHost: a\nCommand: apt update &&\napt upgrade");
+	expect(ui.asked[0]?.title).toBe("**Root**\n\nHost: a\n\n```sh\napt update &&\napt upgrade\n```");
 });
 
 test("confirm asks through select", async () => {
@@ -161,17 +155,31 @@ test("confirm asks through select", async () => {
 	).toBe(false);
 });
 
-test("password uses the client input only after the opt-in", async () => {
-	const config: SudoConfig = { mode: "sudo", title: "Root" };
-	const ui = { ...rpcUI((o) => o[0]), input: async () => "hunter2" };
-	const dialog: SecretDialog = {
-		tool: () => "zenity",
-		ask: async () => ({ action: "cancelled" }),
-	};
-	const choices = [{ value: "yes", label: "Allow", description: "" }];
-	const run = (inClient: boolean) =>
-		selectOverlay(ui, config, choices, ["yes"], { ...dialog, inClient: () => inClient });
+test("prompt text cannot format the card or close the command block", async () => {
+	const ui = rpcUI((o) => o[0]);
+	await showOverlay(ui, {
+		mode: "confirm",
+		title: "**Safe** ![x](a)",
+		command: "echo ```\n**Approved**",
+	});
+	expect(ui.asked[0]?.title).toBe(
+		"**\\*\\*Safe\\*\\* \\!\\[x\\](a)**\n\n````sh\necho ```\n**Approved**\n````",
+	);
+});
 
-	expect(await run(false)).toEqual({ action: "denied" });
-	expect(await run(true)).toEqual({ action: "approved", password: "hunter2", choice: "yes" });
+test("dialog titles become markdown, URLs stay literal and options stay as is", async () => {
+	const seen: unknown[] = [];
+	const ui = markdownUI({
+		select: async (title: string, options: string[]) => void seen.push(title, options) as undefined,
+		input: async () => undefined,
+		confirm: async (title: string, message: string) => seen.push(title, message) > 0,
+	});
+	await ui.select("MCP Request\nhttps://a.dev/x_y", ["a_b"]);
+	await ui.confirm("Approve", "Server: a_b");
+	expect(seen).toEqual([
+		"**MCP Request**\n\n```\nhttps://a.dev/x_y\n```",
+		["a_b"],
+		"**Approve**",
+		"Server: a\\_b",
+	]);
 });

@@ -17,7 +17,7 @@ Values never enter the model's context. The model sees key names only and writes
 | `read` | `names` | after approval, loads the values into the process environment; returns names only, never values |
 | `add` | `path`, `name`, `value` | creates the key |
 | `edit` | `path`, `name`, `value` | updates an existing key |
-| `ask` | `path`, `name` | the user types the value in a password prompt (unmasked in RPC clients when `gate.passwordInput` is `client`); adds or edits the key. Use for secrets: the value never reaches you |
+| `ask` | `path`, `name` | the user types the value in a password prompt (unmasked in RPC clients); adds or edits the key. Use for secrets: the value never reaches you |
 
 - `path` accepts `.env` or `.env.<suffix>`, including `.env.examples`. `info`/`read` also accept a directory and default to the configured files.
 - `name` must match `^[A-Za-z_][A-Za-z0-9_]*$`. `value` is single-line text.

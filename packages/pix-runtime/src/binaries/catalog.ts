@@ -228,18 +228,6 @@ export const CATALOG = {
 		hint: { darwin: "brew install sshpass", default: "install sshpass" },
 	},
 	sudo: { usedBy: ["pix-sudo"], os: UNIX, hint: { default: "install sudo" } },
-	zenity: {
-		usedBy: ["pix-pretty"],
-		os: LINUX,
-		optional: true,
-		hint: { default: "install zenity (password dialog for ACP clients)" },
-	},
-	osascript: {
-		usedBy: ["pix-pretty"],
-		os: ["darwin"],
-		versionArgs: null,
-		hint: { default: "built into macOS" },
-	},
 	python3: {
 		usedBy: ["pix-python"],
 		os: ALL,

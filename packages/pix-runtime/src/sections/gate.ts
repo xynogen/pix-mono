@@ -15,11 +15,6 @@ export interface GateConfig {
 	guardrails: "on" | "off";
 	autoApprove: string[];
 	extraRules: GateRuleConfig[];
-	/**
-	 * Where a password is typed when the host has no overlay (RPC/ACP). "desktop" is a
-	 * masked dialog on the Pi machine; "client" is the client's own UNMASKED text input.
-	 */
-	passwordInput: "desktop" | "client";
 }
 
 const SEVERITIES: readonly GateSeverity[] = ["risky", "dangerous", "critical"];
@@ -28,7 +23,6 @@ const DEFAULTS: Readonly<GateConfig> = {
 	guardrails: "on",
 	autoApprove: [],
 	extraRules: [],
-	passwordInput: "desktop",
 };
 
 /** Validate a regex pattern + flags; return an error message or undefined. */
@@ -45,8 +39,7 @@ export const gateSection = defineSection<"gate", GateConfig>({
 	key: "gate",
 	defaults: DEFAULTS,
 	parse(raw, ctx) {
-		if (!isPlainObject(raw))
-			return { guardrails: "on", autoApprove: [], extraRules: [], passwordInput: "desktop" };
+		if (!isPlainObject(raw)) return { guardrails: "on", autoApprove: [], extraRules: [] };
 		const extraRules: GateRuleConfig[] = [];
 		if (Array.isArray(raw.extraRules)) {
 			raw.extraRules.forEach((r, i) => {
@@ -86,11 +79,6 @@ export const gateSection = defineSection<"gate", GateConfig>({
 				return !err;
 			}),
 			extraRules,
-			passwordInput: enumOrDefault(
-				raw.passwordInput,
-				["desktop", "client"],
-				DEFAULTS.passwordInput,
-			),
 		};
 	},
 });

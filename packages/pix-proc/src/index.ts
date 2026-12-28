@@ -17,6 +17,7 @@ import { showOverlay } from "@xynogen/pix-pretty/gate-overlay";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import { createPoller } from "@xynogen/pix-pretty/live-widget";
 import { modalOverlayOptions } from "@xynogen/pix-pretty/modal-frame";
+import { promptMarkdown } from "@xynogen/pix-pretty/prompt-markdown";
 import { widgetTitle } from "@xynogen/pix-pretty/render-row";
 import { makeActionResult } from "@xynogen/pix-pretty/result";
 import { truncateToWidth, visibleWidth } from "@xynogen/pix-pretty/tui";
@@ -147,7 +148,7 @@ function register(pi: ExtensionAPI): void {
 							approveValue: ["Keep all", "Kill all"],
 						})
 					).choice
-				: await ctx.ui.select(`pix-proc: ${title} — ${labels.join(", ")}`, [
+				: await ctx.ui.select(promptMarkdown([`pix-proc: ${title}`, ...labels].join("\n")), [
 						"Keep all",
 						"Kill all",
 					]);

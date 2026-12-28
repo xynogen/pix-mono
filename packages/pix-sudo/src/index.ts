@@ -21,7 +21,7 @@
  *     run gets a new session id). A repeat call skips the password but NOT the
  *     confirm. A rejected password or /new forgets it.
  *   - No UI (JSON / print mode) = blocked with isError immediately.
- *   - RPC (ACP clients) = select() confirm, password in a masked desktop dialog.
+ *   - RPC (ACP clients) = select() confirm, password in the client's unmasked input.
  *   - Output truncated to 50 KB / 2000 lines.
  */
 

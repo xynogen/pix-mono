@@ -5,15 +5,12 @@
  * component. The same decision is then asked through the host's `select()` dialog.
  * No timer here: these clients run long, unattended work, so a prompt waits for an
  * answer or an abort. `timeoutMs` applies to the TUI overlay only.
- * A password is typed in a masked desktop dialog on the machine that runs Pi,
- * or, when the user sets `gate.passwordInput: "client"`, in the client's unmasked input.
+ * A password is typed in the client's text input, which is NOT masked: the client
+ * shows the text and may log it.
  */
 
-import { config as pixConfig } from "@xynogen/pix-runtime/config";
-import { askSecretDialog, secretDialogTool } from "@xynogen/pix-runtime/secret-dialog";
-import { gateSection } from "@xynogen/pix-runtime/sections";
 import type { OverlayChoice, OverlayConfig, OverlayResult, SudoConfig } from "./gate-overlay.ts";
-import { stripEscapes } from "./sanitize.ts";
+import { codeBlock, promptMarkdown } from "./prompt-markdown.ts";
 
 export interface SelectUI {
 	select?(
@@ -31,27 +28,10 @@ export interface SelectUI {
 /** Body line for the TUI, where the tool card is visible. `select()` shows `config.command` instead. */
 export const COMMAND_HINT = "Review the command in the tool card below.";
 
-/** Seam for tests: no real dialog may open. */
-export interface SecretDialog {
-	tool: typeof secretDialogTool;
-	ask: typeof askSecretDialog;
-	/** The user's opt-in to type passwords in the client. */
-	inClient?: () => boolean;
-}
-
-const passwordInClient = () => pixConfig(gateSection).passwordInput === "client";
-
-/** Unmasked: the client shows the text and may log it. Only used after the opt-in. */
-function clientDialog(ui: SelectUI): SecretDialog | undefined {
-	const input = ui.input?.bind(ui);
-	if (!input) return undefined;
-	return {
-		tool: () => "zenity",
-		ask: async (_tool, { title, label, signal }) => {
-			const value = await input(`${title}\n${label} (NOT masked)`, undefined, { signal });
-			return value === undefined ? { action: "cancelled" } : { action: "entered", value };
-		},
-	};
+/** Title and body as paragraphs, then the command in its own block. */
+function cardMarkdown(title: string, body: string[], command?: string): string {
+	const text = promptMarkdown([title, ...body].join("\n"));
+	return command ? `${text}\n\n${codeBlock(command, "sh")}` : text;
 }
 
 export async function selectOverlay(
@@ -59,22 +39,15 @@ export async function selectOverlay(
 	config: OverlayConfig,
 	choices: readonly OverlayChoice[],
 	approveVals: readonly string[],
-	dialog: SecretDialog = { tool: secretDialogTool, ask: askSecretDialog },
 ): Promise<OverlayResult> {
 	if (!ui.select || config.signal?.aborted) return { action: "denied" };
-	const inClient = config.mode === "sudo" && (dialog.inClient ?? passwordInClient)();
-	const prompt = (inClient ? clientDialog(ui) : undefined) ?? dialog;
-	const tool = config.mode === "sudo" ? prompt.tool() : undefined;
-	// Never fall back to input() without the opt-in: it is unmasked and the client can log it.
-	if (config.mode === "sudo" && !tool) {
-		throw new Error(
-			"Password entry needs a masked input: run Pi in a terminal, or on a desktop with zenity (Linux) or macOS. Nothing was run.",
-		);
+	const input = ui.input?.bind(ui);
+	if (config.mode === "sudo" && !input) {
+		throw new Error("Password entry needs a text input: run Pi in a terminal. Nothing was run.");
 	}
 
 	const body = (config.body ?? []).filter((line) => !config.command || line !== COMMAND_HINT);
-	if (config.command) body.push(`Command: ${config.command}`);
-	const title = stripEscapes([config.title, ...body].join("\n"));
+	const title = cardMarkdown(config.title, body, config.command);
 	const label = await ui.select(
 		title,
 		choices.map((c) => c.label),
@@ -85,7 +58,7 @@ export async function selectOverlay(
 	const choice = choices.find((c) => c.label === label)?.value;
 	if (choice === undefined) return { action: "denied" };
 	if (!approveVals.includes(choice)) return { action: "denied", choice };
-	if (config.mode === "sudo" && tool) return askPassword(config, choice, tool, prompt);
+	if (config.mode === "sudo" && input) return askPassword(config, choice, input);
 	return { action: "approved", choice };
 }
 
@@ -93,23 +66,18 @@ export async function selectOverlay(
 async function askPassword(
 	config: SudoConfig,
 	choice: string,
-	tool: NonNullable<ReturnType<typeof secretDialogTool>>,
-	dialog: SecretDialog,
+	input: NonNullable<SelectUI["input"]>,
 ): Promise<OverlayResult> {
 	const maxAttempts = config.maxPasswordAttempts ?? 3;
 	const label = config.passwordLabel ?? "Sudo password:";
 	for (let attempt = 0; attempt < maxAttempts; attempt++) {
-		const retry = attempt ? `Incorrect password — attempt ${attempt} of ${maxAttempts}\n` : "";
-		const typed = await dialog.ask(tool, {
-			title: stripEscapes(config.title),
-			label: stripEscapes(retry + label),
-			signal: config.signal,
-		});
+		const retry = attempt ? [`Incorrect password — attempt ${attempt} of ${maxAttempts}`] : [];
+		const title = cardMarkdown(config.title, [...retry, `${label} (NOT masked)`]);
+		const typed = await input(title, undefined, { signal: config.signal });
+		if (config.signal?.aborted || !typed?.trim()) return { action: "denied" };
+		const valid = (await config.validatePassword?.(typed, config.signal)) ?? true;
 		if (config.signal?.aborted) return { action: "denied" };
-		if (typed.action !== "entered" || !typed.value.trim()) return { action: "denied" };
-		const valid = (await config.validatePassword?.(typed.value, config.signal)) ?? true;
-		if (config.signal?.aborted) return { action: "denied" };
-		if (valid) return { action: "approved", password: typed.value, choice };
+		if (valid) return { action: "approved", password: typed, choice };
 	}
 	return { action: "denied", passwordAttemptsExhausted: true };
 }

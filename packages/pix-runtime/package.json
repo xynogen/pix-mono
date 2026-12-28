@@ -53,7 +53,6 @@
 		"./paths": "./src/paths.ts",
 		"./platform": "./src/platform.ts",
 		"./safe-path": "./src/safe-path.ts",
-		"./secret-dialog": "./src/secret-dialog.ts",
 		"./sections": "./src/sections/index.ts",
 		"./sftp": "./src/sftp.ts",
 		"./shell-quote": "./src/shell-quote.ts",

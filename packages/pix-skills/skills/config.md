@@ -36,7 +36,7 @@ Keep `"$version": 1`. Each section is optional; an invalid value falls back to i
 
 | Section | Keys (default) |
 |---|---|
-| `gate` | `guardrails` on\|off (on), `autoApprove` regex list, `extraRules` `[{pattern, flags, severity: risky\|dangerous\|critical, reason}]`, `passwordInput` desktop\|client (desktop; client is unmasked) |
+| `gate` | `guardrails` on\|off (on), `autoApprove` regex list, `extraRules` `[{pattern, flags, severity: risky\|dangerous\|critical, reason}]` |
 | `compaction` | `triggerPercent` 0-100 (60, 0 = off), `minimumTokens` (100000), `maskKeep` (10), `maskMinTokens` (5000) |
 | `optimizer` | `caveman` off\|lite\|full\|ultra\|micro, `ponytail` and `ste` off\|lite\|full\|ultra, `rtk` off\|on (on) |
 | `search`, `fetch` | `provider` (auto), `nineRouterModel` (exa) |

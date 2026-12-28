@@ -79,7 +79,8 @@ describe("initializeMcp elicitation config", () => {
 		await initializeMcp(extensionApi(), ctx);
 
 		expect(mocks.managers[0].setElicitationConfig).toHaveBeenCalledWith({
-			ui: ctx.ui,
+			// Wrapped for markdown titles.
+			ui: expect.objectContaining({ select: expect.any(Function) }),
 			allowUrl: false,
 		});
 	});

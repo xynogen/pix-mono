@@ -9,6 +9,7 @@
  */
 
 import { join } from "node:path";
+import { promptMarkdown } from "@xynogen/pix-pretty/prompt-markdown";
 import {
 	type ExtensionAPI,
 	type ProjectTrustContext,
@@ -58,7 +59,10 @@ export async function decideProjectTrust(
 	const title =
 		`Trust project folder?\n${event.cwd}\n\n` +
 		"This allows Pi to load .pi settings and resources, install missing project packages, and execute project extensions.";
-	const choice = await ctx.ui.select(title, [TRUST_LABEL, DISTRUST_LABEL]);
+	const choice = await ctx.ui.select(ctx.mode === "rpc" ? promptMarkdown(title) : title, [
+		TRUST_LABEL,
+		DISTRUST_LABEL,
+	]);
 	if (choice === TRUST_LABEL) return { trusted: "yes", remember: true };
 	if (choice === DISTRUST_LABEL) return { trusted: "no", remember: true };
 	// Cancelled: untrusted for this run only, nothing saved (matches Pi).
