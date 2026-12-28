@@ -54,6 +54,7 @@ mock.module("../src/lib.ts", () => ({
 	},
 	probePasswordAuth: async () => true,
 	probeSudoNoPassword: async () => false,
+	probeSudoPassword: async () => true,
 	closeMaster: closed,
 	resetKnownHost: resets,
 	runTransfer: async () => ({ stdout: "copied", stderr: "", code: 0 }),

@@ -412,9 +412,15 @@ async function runOverlay(
 			passwordLabel: `${label}:`,
 			// Login stage: actually test the password against the host so a
 			// wrong one re-prompts (up to MAX_PASSWORD_ATTEMPTS), mirroring
-			// pix-sudo. Sudo stage can't be validated until login succeeds, so
-			// it keeps the non-empty check and surfaces failures on the run.
-			validatePassword: validatorFor(stage, spec, call.controlPath, sig, call.fileAction),
+			// pix-sudo. Sudo stage probes once login works, so it retries too.
+			validatePassword: validatorFor(
+				stage,
+				spec,
+				call.controlPath,
+				sig,
+				call.fileAction,
+				collected.login ?? call.creds.loginPassword,
+			),
 			choices: [
 				{
 					value: "yes",
@@ -698,13 +704,18 @@ async function execute(
 	const collected: { login?: string; sudo?: string } = {};
 	const overlayResult = await runOverlay(call, approval, collected);
 	sig?.throwIfAborted();
-	if (overlayResult.passwordAttemptsExhausted)
+	if (overlayResult.passwordAttemptsExhausted) {
+		// Stages run in order: a missing login password means login is what failed.
+		const sudoStage =
+			approval.promptFor.includes("sudo") &&
+			(!approval.promptFor.includes("login") || Boolean(collected.login));
 		return fail(
 			operation,
 			host,
-			`SSH authentication failed after ${MAX_PASSWORD_ATTEMPTS} attempts — wrong password.`,
-			{ outcome: "error", errorKind: "auth-ssh" },
+			`${sudoStage ? "Remote sudo" : "SSH"} authentication failed after ${MAX_PASSWORD_ATTEMPTS} attempts — wrong password.`,
+			{ outcome: "error", errorKind: sudoStage ? "auth-sudo" : "auth-ssh" },
 		);
+	}
 	const needLogin = approval.promptFor.includes("login");
 	const needSudo = approval.promptFor.includes("sudo");
 	const missing =

@@ -320,11 +320,10 @@ describe("commandEscalatesPrivilege", () => {
 
 describe("validatorFor", () => {
 	const spec = { host: "h", user: "root" };
-	it("sudo stage: rejects blank, accepts any non-empty (no host probe)", async () => {
+	it("sudo stage: rejects blank without probing the host", async () => {
 		const v = validatorFor("sudo", spec, "/tmp/cp");
 		expect(await v("")).toBe(false);
 		expect(await v("   ")).toBe(false);
-		expect(await v("anything")).toBe(true);
 	});
 	it("login stage: rejects blank without probing the host", async () => {
 		const v = validatorFor("login", spec, "/tmp/cp");

@@ -4,7 +4,14 @@
  */
 
 import { existsSync } from "@xynogen/pix-runtime/fs";
-import { closeMaster, type HostSpec, probeKeyAuth, probePasswordAuth, probeSftp } from "./lib.ts";
+import {
+	closeMaster,
+	type HostSpec,
+	probeKeyAuth,
+	probePasswordAuth,
+	probeSftp,
+	probeSudoPassword,
+} from "./lib.ts";
 
 /** Min gap between key re-checks on a host whose login password is cached.
  * Each failed probe is one auth failure in the server log (fail2ban counts it). */
@@ -85,8 +92,8 @@ async function recheckKey(
 /**
  * Overlay password validator for a prompt stage. The login stage tests the
  * password against the host (wrong one re-prompts up to MAX_PASSWORD_ATTEMPTS);
- * the sudo stage can't be probed before login, so it only rejects a blank entry
- * and surfaces a real failure on the run.
+ * the sudo stage probes the remote host once login works, so a wrong password
+ * also re-prompts up to MAX_PASSWORD_ATTEMPTS.
  */
 export function validatorFor(
 	stage: "login" | "sudo",
@@ -94,8 +101,12 @@ export function validatorFor(
 	controlPath: string,
 	sig?: AbortSignal,
 	files = false,
+	loginPassword?: string,
 ): (pw: string, validationSignal?: AbortSignal) => Promise<boolean> {
-	if (stage !== "login") return (pw) => Promise.resolve(pw.trim().length > 0);
+	if (stage === "sudo")
+		return async (pw, validationSignal) =>
+			pw.trim().length > 0 &&
+			(await probeSudoPassword(spec, controlPath, pw, loginPassword, validationSignal ?? sig));
 	if (files)
 		return async (pw, validationSignal) =>
 			Boolean(pw.trim()) && (await probeSftp(spec, "none", validationSignal ?? sig, pw)) !== "auth";

@@ -39,6 +39,7 @@ mock.module("../src/lib.ts", () => ({
 	probeKeyAuth: async () => probe,
 	probePasswordAuth: auth,
 	probeSudoNoPassword: async () => false,
+	probeSudoPassword: async () => true,
 	runSsh: runner,
 	runTransfer: runner,
 }));

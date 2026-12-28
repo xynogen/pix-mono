@@ -590,6 +590,33 @@ export async function probePasswordAuth(
 }
 
 /**
+ * Validate a remote sudo password by running `true` under the same sudo
+ * wrapper as a real call. Returns false only when sudo refuses the password
+ * so the overlay can re-prompt; connection/other failures defer to the run.
+ */
+export async function probeSudoPassword(
+	spec: HostSpec,
+	controlPath: string,
+	sudoPassword: string,
+	loginPassword: string | undefined,
+	signal?: AbortSignal,
+): Promise<boolean> {
+	try {
+		const result = await runSsh(spec, "true", {
+			controlPath,
+			sudo: true,
+			sudoPassword,
+			...(loginPassword ? { loginPassword } : {}),
+			...(signal ? { signal } : {}),
+		});
+		return !result.sudoRejected;
+	} catch {
+		signal?.throwIfAborted();
+		return true;
+	}
+}
+
+/**
  * Probe whether remote sudo runs without a password (NOPASSWD sudoers) via
  * `sudo -n true`. Returns true when no sudo password is needed. Requires a
  * passwordless SSH connection (key/agent/existing-master or a cached login
