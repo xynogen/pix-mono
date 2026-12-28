@@ -111,6 +111,73 @@ it("keeps tools available and guards edit/write inside this project's plan direc
 	}
 });
 
+it("in RPC restores plan mode, guards writes and offers /plan without keys", async () => {
+	const handlers = new Map<string, Array<(event: unknown, ctx: unknown) => unknown>>();
+	const controls: string[] = [];
+	const notices: string[] = [];
+	registerPlanMode(
+		{
+			on: (name: string, handler: (event: unknown, ctx: unknown) => unknown) =>
+				handlers.set(name, [...(handlers.get(name) ?? []), handler]),
+			registerCommand: () => controls.push("command"),
+			registerShortcut: () => controls.push("shortcut"),
+		} as unknown as ExtensionAPI,
+		true,
+	);
+	const ctx = {
+		mode: "rpc",
+		cwd: tempDir(),
+		sessionManager: {
+			getEntries: () => [{ type: "custom", customType: "pix-plan-mode", data: { enabled: true } }],
+		},
+		ui: {
+			setStatus() {},
+			theme: { fg: (_role: string, text: string) => text },
+			notify: (message: string) => notices.push(message),
+		},
+	};
+	for (const start of handlers.get("session_start") ?? []) await start({}, ctx);
+	const guard = handlers.get("tool_call")?.[0];
+	expect(await guard?.({ toolName: "edit", input: { path: "src/a.ts" } }, ctx)).toMatchObject({
+		block: true,
+	});
+	expect(controls).toEqual(["command"]);
+	expect(notices).toEqual([expect.stringContaining("Plan mode is on")]);
+});
+
+it("in RPC /plan sends a new plan goal and turns plan mode off with plain dialogs", async () => {
+	let handler: ((args: string, ctx: unknown) => Promise<void>) | undefined;
+	const sent: string[] = [];
+	const notices: string[] = [];
+	registerPlanMode(
+		{
+			on() {},
+			appendEntry() {},
+			sendUserMessage: (text: string) => sent.push(text),
+			registerCommand: (_name: string, command: { handler: typeof handler }) => {
+				handler = command.handler;
+			},
+		} as unknown as ExtensionAPI,
+		true,
+	);
+	const answers = ["+ New plan", "Turn plan mode off"];
+	const ctx = {
+		mode: "rpc",
+		cwd: tempDir(),
+		ui: {
+			setStatus() {},
+			theme: { fg: (_role: string, text: string) => text },
+			notify: (message: string) => notices.push(message),
+			select: async () => answers.shift(),
+			input: async () => "add a cache",
+		},
+	};
+	await handler?.("", ctx);
+	expect(sent).toEqual([expect.stringMatching(/PLAN MODE[\s\S]*add a cache$/)]);
+	await handler?.("", ctx);
+	expect(notices.at(-1)).toStartWith("Plan mode off");
+});
+
 describe("listPlans", () => {
 	it("sorts by modification time, newest first, then by file name", () => {
 		const cwd = mkdtempSync(join(tempDir(), "plan-order-"));

@@ -128,6 +128,25 @@ test("core awaits member factories in order and skips a failing member", async (
 		expect(warning?.[0]).toMatch(
 			/^pix-core skipped 1 member\(s\):\n@xynogen\/pix-runtime: fixture registration failed\n/,
 		);
+		// RPC must still get the plan-mode guard (next to the deferred-tool one), without its controls.
+		const rpcEvents: string[] = [];
+		const rpcCommands: string[] = [];
+		const argv = process.argv;
+		process.argv = [...argv, "--mode", "rpc"];
+		fail = false;
+		try {
+			await extension({
+				...pi,
+				events: new EventEmitter(),
+				on: (event: string) => rpcEvents.push(event),
+				registerCommand: (name: string) => rpcCommands.push(name),
+			} as never);
+		} finally {
+			process.argv = argv;
+		}
+		expect(rpcEvents.filter((event) => event === "tool_call")).toHaveLength(2);
+		expect(rpcCommands).toContain("plan");
+		expect(rpcCommands).not.toContain("loop");
 		// The real source must still list each declared member. No independent core rendering exists.
 		const source = readFileSync(new URL("../src/extension.ts", import.meta.url), "utf8");
 		for (const member of members) expect(source).toContain(`"${member}"`);

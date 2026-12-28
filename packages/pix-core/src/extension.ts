@@ -78,7 +78,8 @@ const MEMBERS: readonly (PixExtension | string)[] = [
 ];
 
 /** Core's own terminal-only factories. Member packages guard themselves, for standalone installs. */
-const TUI_ONLY: ReadonlySet<PixExtension | string> = new Set([registerPlanMode, registerLoop]);
+// registerPlanMode is not listed: its edit/write guard must hold in RPC too.
+const TUI_ONLY: ReadonlySet<PixExtension | string> = new Set([registerLoop]);
 
 /** pix.json `extensions.disabled`; empty until pix-runtime has loaded the config. */
 function disabledMembers(): readonly string[] {

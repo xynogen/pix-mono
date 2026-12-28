@@ -16,6 +16,7 @@
 
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { chipTag } from "@xynogen/pix-pretty/chips";
+import { dialogUI, paint } from "@xynogen/pix-pretty/host-ui";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import { modalOverlayOptions } from "@xynogen/pix-pretty/modal-frame";
 import { CustomEditor, Key, matchesKey } from "@xynogen/pix-pretty/tui";
@@ -26,7 +27,7 @@ import {
 	isToolCallEventType,
 } from "@xynogen/pix-runtime/host";
 import { projectRel } from "@xynogen/pix-runtime/paths";
-import { hasTerminal } from "@xynogen/pix-runtime/platform";
+import { hasTerminal, isRpcClient, isRpcHost } from "@xynogen/pix-runtime/platform";
 import { validateOutputPath } from "@xynogen/pix-runtime/safe-path";
 import { PlanModal, type PlanModalResult } from "./plan-modal.ts";
 
@@ -148,7 +149,26 @@ export function modeStatus(
 	return on ? fg("warning", icon("mode.plan")) : fg("muted", icon("mode.normal"));
 }
 
-export default function registerPlanMode(pi: ExtensionAPI): void {
+/** The plan modal as plain dialogs, for an RPC client that cannot show a custom component. */
+async function pickRpc(ctx: ExtensionContext, on: boolean): Promise<PlanModalResult | undefined> {
+	const ui = dialogUI(ctx);
+	const toggle = on ? "Turn plan mode off" : "Turn plan mode on";
+	const plans = new Map(listPlans(ctx.cwd).map((plan) => [`${plan.title} (${plan.file})`, plan]));
+	const picked = await ui.select("Plans", ["+ New plan", toggle, ...plans.keys()]);
+	if (picked === "+ New plan") return { kind: "new" };
+	if (picked === toggle) return { kind: "toggle" };
+	const plan = plans.get(picked ?? "");
+	if (!plan) return;
+	const action = await ui.select(plan.title, ["Execute", "Edit", "Delete"]);
+	if (action === "Execute") return { kind: "execute", plan };
+	if (action === "Edit") return { kind: "edit", plan };
+	if (action === "Delete" && (await ui.confirm("Delete plan?", plan.file))) {
+		return { kind: "delete", plan };
+	}
+}
+
+/** RPC gets `/plan` as plain dialogs. The shortcut and editor keys need Pi's terminal UI. */
+export default function registerPlanMode(pi: ExtensionAPI, rpc = isRpcHost()): void {
 	let enabled = false;
 
 	function apply(ctx: ExtensionContext, on: boolean): void {
@@ -159,7 +179,7 @@ export default function registerPlanMode(pi: ExtensionAPI): void {
 		enabled = on;
 		ctx.ui.setStatus(
 			"plan",
-			modeStatus(on, (r, t) => ctx.ui.theme.fg(r, t)),
+			modeStatus(on, (r, t) => paint(ctx, r, t)),
 		);
 		pi.appendEntry(STATE_ENTRY, { enabled });
 		if (changed) {
@@ -176,21 +196,32 @@ export default function registerPlanMode(pi: ExtensionAPI): void {
 		pi.sendUserMessage(`Execute the plan in \`${path}\`. Follow its tasks in order.`);
 	}
 
+	/** Ask for the text that a terminal user types after the chip, then send it visibly. */
+	async function sendRpcPrompt(ctx: ExtensionContext, title: string, guide: string) {
+		const text = (await dialogUI(ctx).input(title))?.trim();
+		if (!text) return;
+		apply(ctx, true);
+		pi.sendUserMessage(`${guide}\n\n${text}`);
+	}
+
 	async function openModal(ctx: ExtensionContext): Promise<void> {
 		let requestRender = () => {};
-		const result = await ctx.ui.custom<PlanModalResult | undefined>(
-			(tui, theme, kb, done) => {
-				requestRender = () => tui.requestRender();
-				return new PlanModal(listPlans(ctx.cwd), PLAN_DIR, enabled, tui, theme, kb, done);
-			},
-			{ overlay: true, overlayOptions: modalOverlayOptions() },
-		);
+		const result = rpc
+			? await pickRpc(ctx, enabled)
+			: await ctx.ui.custom<PlanModalResult | undefined>(
+					(tui, theme, kb, done) => {
+						requestRender = () => tui.requestRender();
+						return new PlanModal(listPlans(ctx.cwd), PLAN_DIR, enabled, tui, theme, kb, done);
+					},
+					{ overlay: true, overlayOptions: modalOverlayOptions() },
+				);
 		if (!result) return;
 		if (result.kind === "toggle") {
 			apply(ctx, !enabled);
-			return openModal(ctx);
+			return rpc ? undefined : openModal(ctx);
 		}
 		if (result.kind === "new") {
+			if (rpc) return sendRpcPrompt(ctx, "Goal of the new plan", PLAN_GUIDE);
 			apply(ctx, true);
 			// pix-display turns <prompt name="plan"> into a "prompt" chip and sends
 			// the tag verbatim, so the model sees the guide and the user sees a chip.
@@ -204,15 +235,14 @@ export default function registerPlanMode(pi: ExtensionAPI): void {
 		}
 		const path = join(PLAN_DIR, result.plan.file);
 		if (result.kind === "edit") {
+			const edit = `Edit the plan in \`${path}\` with \`write\`. Keep its title/description header.`;
+			if (rpc) return sendRpcPrompt(ctx, "Change to the plan", `${edit} Apply this change:`);
 			// The model edits the file. The chip holds the instruction + path; the user
 			// types only the change after it.
 			apply(ctx, true);
 			ctx.ui.setEditorText("");
 			ctx.ui.pasteToEditor(
-				chipTag.prompt(
-					"plan-edit",
-					`Edit the plan in \`${path}\` with \`write\`. Keep its title/description header. Apply the change the user gives after this tag.`,
-				),
+				chipTag.prompt("plan-edit", `${edit} Apply the change the user gives after this tag.`),
 			);
 			requestRender();
 			return;
@@ -230,20 +260,24 @@ export default function registerPlanMode(pi: ExtensionAPI): void {
 		handler: (_args, ctx) => openModal(ctx),
 	});
 
-	pi.registerShortcut(Key.ctrlAlt("p"), {
-		description: "Toggle plan mode",
-		handler: (ctx) => apply(ctx, !enabled),
-	});
-
-	pi.on("session_start", (_event, ctx) => {
-		if (!hasTerminal(ctx)) return;
-		const previous = ctx.ui.getEditorComponent();
-		ctx.ui.setEditorComponent((tui, theme, kb) => {
-			const editor = previous?.(tui, theme, kb) ?? new CustomEditor(tui, theme, kb);
-			attachModeKeys(editor, () => apply(ctx, !enabled));
-			return editor;
+	function registerKeys(): void {
+		pi.registerShortcut(Key.ctrlAlt("p"), {
+			description: "Toggle plan mode",
+			handler: (ctx) => apply(ctx, !enabled),
 		});
-	});
+
+		pi.on("session_start", (_event, ctx) => {
+			if (!hasTerminal(ctx)) return;
+			const previous = ctx.ui.getEditorComponent();
+			ctx.ui.setEditorComponent((tui, theme, kb) => {
+				const editor = previous?.(tui, theme, kb) ?? new CustomEditor(tui, theme, kb);
+				attachModeKeys(editor, () => apply(ctx, !enabled));
+				return editor;
+			});
+		});
+	}
+
+	if (!rpc) registerKeys();
 
 	pi.on("tool_call", async (event, ctx) => {
 		if (!enabled) return;
@@ -270,7 +304,13 @@ export default function registerPlanMode(pi: ExtensionAPI): void {
 		enabled = entry?.data?.enabled === true;
 		ctx.ui.setStatus(
 			"plan",
-			modeStatus(enabled, (r, t) => ctx.ui.theme.fg(r, t)),
+			modeStatus(enabled, (r, t) => paint(ctx, r, t)),
 		);
+		if (enabled && isRpcClient(ctx)) {
+			ctx.ui.notify(
+				`Plan mode is on: edit/write only inside this project's ${PLAN_DIR}/. Use /plan to turn it off.`,
+				"warning",
+			);
+		}
 	});
 }
