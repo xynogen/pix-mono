@@ -4,7 +4,7 @@
 
 # pix-python
 
-Pi tool — `python_run`: run a local Python snippet behind an approval prompt.
+Pi tool — `python_run`: run a local Python snippet with a visible intent and code.
 
 ## What it does
 
@@ -17,10 +17,10 @@ Models often push Python through `bash` (`python3 -c "…"`, `python3 - <<EOF`).
   - a venv or conda folder: `.venv`, `venv`, `~/envs/ml` → its `bin/python3` (`Scripts\python.exe` on Windows).
   - an interpreter file: `.venv/bin/python`, `/usr/bin/python3.12`.
   - a name on PATH: `python3.12`, `pypy3`.
-  - Relative paths resolve against the session cwd. A missing path fails before the approval prompt, and the prompt shows the resolved interpreter.
+  - Relative paths resolve against the session cwd. A missing path fails before the script runs.
 - **Indentation repair before running:** CRLF → LF, markdown fences dropped, leading tabs → 4 spaces, the indent shared by all lines removed. Line numbers in tracebacks stay correct. The script goes in on stdin, so there is no shell quoting.
-- **Approval** in the shared permission overlay (like `sudo_run`): intent, cwd, and the code. Choices: **Allow**, **Allow for this session** (until `/new` or `/reload`), **Deny**. 60 s idle auto-deny.
-- **Unattended modes:** `/yolo` approves. `/afk` denies unless the session was already allowed. Without a UI the tool is blocked.
+- **No approval prompt:** the tool itself runs the script (and any `packages` pip install) immediately. It has no Allow/Deny dialog and no `/afk` denial of its own.
+- **Path checks** need [`@xynogen/pix-gate`](https://www.npmjs.com/package/@xynogen/pix-gate). A Python audit hook asks it before the script opens, lists, changes or deletes a path; a denial raises `PermissionError` in the script. Its path rules then apply: a protected path opens a prompt (denied without a UI), `/afk` denies `dangerous` and higher rules and approves lower ones, `/yolo` approves (a rule that redirects to a dedicated tool still denies), and `/nuclear` skips the checks. Subprocesses, native code and the pip install are not checked. Without pix-gate nothing is checked.
 - **Card:** `python_run <intent>` with the highlighted code, then the output in the standard result frame. Completed calls collapse to `✓ python_run · <intent> · 3 lines · 120ms` (`collapse.tools.python_run` in `~/.pi/agent/pix.json`).
 - Output keeps the tail (tracebacks end there), capped at Pi's default line/byte limits. A cut card starts with `… N earlier lines (ctrl+o to expand)`.
 

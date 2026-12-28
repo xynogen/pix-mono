@@ -16,7 +16,7 @@ Registers the `ssh_run` tool — run a command through the configured SSH shell 
 - **Every call** → Allow — run command / Allow — host this session / Deny — block command approval, 60-second auto-deny timeout in the terminal (RPC clients such as Paseo have no timeout, and show the password as you type it). Plain Allow covers that one call only.
 - **Non-privileged calls** → auto-approve only after "Allow — host this session" on that host (until `/new`), or in YOLO mode when no password is missing; each auto-approval emits a notification. Privileged calls always ask.
 
-Output is truncated to 50 KB / 2000 lines. A cut preview fades its last rows and ends with `… N more lines (ctrl+o to expand)`. Non-interactive (RPC/JSON) mode blocks the tool immediately.
+Output is truncated to 50 KB / 2000 lines. A cut preview fades its last rows and ends with `… N more lines (ctrl+o to expand)`. Without a UI (JSON or print mode) the tool is blocked immediately, except `action: "info"`. RPC mode has a UI, so the approval dialogs work there.
 
 **Parameters:** `action` (`"command"` default · `"file"` · `"info"`), `host` as `[user@]host[:port]` (e.g. `deploy@10.0.0.5:2222`), `command`, optional `sudo` (run through POSIX `sudo` as root), optional `reason`.
 
