@@ -33,6 +33,7 @@ import {
 } from "@xynogen/pix-pretty/gate-overlay";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import {
+	fileChangeText,
 	gatedCancelResult,
 	gatedCommandOutput,
 	gatedProgress,
@@ -126,7 +127,8 @@ function askApproval(
 		signal,
 		icon: icon("lock"),
 		title: intent || "Root Command Request",
-		command: displayCommand(params),
+		// File actions: the content or hunks are part of what gets approved.
+		command: [displayCommand(params), fileChangeText(params)].filter(Boolean).join("\n"),
 		accent: "error",
 		timeoutMs: ROOT_PROMPT_TIMEOUT_MS,
 		approveValue: ["yes", "session"],

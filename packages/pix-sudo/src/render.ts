@@ -1,6 +1,6 @@
 /** sudo_run tool card: call header and result body. */
 
-import { commandPreview } from "@xynogen/pix-pretty/command-preview";
+import { commandPreview, unfoldPending } from "@xynogen/pix-pretty/command-preview";
 import { bodyText, frameToolResult, reuseText } from "@xynogen/pix-pretty/frame";
 import {
 	hideCollapsedToolCall,
@@ -8,7 +8,11 @@ import {
 	renderToolError,
 } from "@xynogen/pix-pretty/render-row";
 import { getTextContent } from "@xynogen/pix-pretty/result";
-import { gatedCommandMeta, renderGatedCommandResult } from "@xynogen/pix-pretty/shell-tool";
+import {
+	fileChangeText,
+	gatedCommandMeta,
+	renderGatedCommandResult,
+} from "@xynogen/pix-pretty/shell-tool";
 import type { RenderContextLike, ThemeLike, ToolResultLike } from "@xynogen/pix-pretty/types";
 import { fillToolBackground } from "@xynogen/pix-pretty/utils";
 import type { CollapseState } from "@xynogen/pix-runtime/collapse";
@@ -26,6 +30,8 @@ export function renderSudoCall(
 		command?: string;
 		action?: "command" | "read" | "write" | "edit";
 		path?: string;
+		content?: string;
+		edits?: unknown;
 		reason?: string;
 	},
 	theme: ThemeLike,
@@ -41,14 +47,16 @@ export function renderSudoCall(
 
 	const operation =
 		args.action && args.action !== "command"
-			? `${args.action} ${args.path ?? ""}`
+			? [`${args.action} ${args.path ?? ""}`, renderCtx.isPartial ? fileChangeText(args) : ""]
+					.filter(Boolean)
+					.join("\n")
 			: args.command || "(empty command)";
 	return commandPreview(
 		renderTitle(theme, "sudo", renderCtx),
 		operation,
 		args.action && args.action !== "command" ? undefined : "bash",
 		theme,
-		renderCtx,
+		unfoldPending(renderCtx),
 	);
 }
 

@@ -320,3 +320,34 @@ test("SSH package command and overwrite approval components, login then remote s
 		await fixture.restore();
 	}
 });
+
+test("write and edit approvals show the content and hunks", async () => {
+	probe = "ok";
+	for (const [params, shown] of [
+		[{ action: "write", content: "line-one\x1b[2K\nline-two" }, ["line-one\\x1b[2K", "line-two"]],
+		[{ action: "edit", edits: [{ oldText: "was", newText: "now" }] }, ["-was", "+now"]],
+	] as const) {
+		const tool = host();
+		const args = { host: "node.invalid", path: "/etc/fixture", reason: "test", ...params };
+		let card = "";
+		const execute = tool.execute as (...args: unknown[]) => Promise<ToolResultLike>;
+		await execute("fixture", { ...args }, undefined, undefined, {
+			hasUI: true,
+			ui: {
+				custom: async () => undefined,
+				select: async (title: string) => {
+					card = title;
+					return undefined;
+				},
+				theme,
+				notify() {},
+			},
+		});
+		const toolCard = tool.renderCall?.(args, theme, makeRenderCtx({ isPartial: true }));
+		for (const line of shown) {
+			expect(card).toContain(line);
+			expect(toolCard?.render(80).join("\n")).toContain(line);
+		}
+	}
+	expect(runner).not.toHaveBeenCalled();
+});

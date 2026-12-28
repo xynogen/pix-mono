@@ -2,6 +2,7 @@ import { Text, truncateToWidth, visibleWidth, wrapTextWithAnsi } from "@earendil
 import { type ExpandHintCtx, expandHint } from "./frame.ts";
 import { hlBlock } from "./highlight.ts";
 import type { renderRow } from "./render-row.ts";
+import { showControls } from "./sanitize.ts";
 import { fadePaint, fadeRowsOf, fadeText } from "./text.ts";
 import type { ThemeLike } from "./types.ts";
 
@@ -12,6 +13,11 @@ type PreviewCtx = ExpandHintCtx & {
 	expanded?: boolean;
 	executionStarted?: boolean;
 };
+
+/** For approval-gated cards: no fold before the final result, so the user reads it all. */
+export function unfoldPending<C extends { expanded?: boolean; isPartial?: boolean }>(ctx: C): C {
+	return { ...ctx, expanded: ctx.expanded || ctx.isPartial === true };
+}
 
 /** Body column: under the tool name (2-col status glyph + space). */
 const BODY_INDENT = 3;
@@ -25,6 +31,7 @@ export function commandPreview(
 ) {
 	const { state, invalidate, expanded = false } = ctx;
 	if (ctx.executionStarted === false) language = undefined;
+	code = showControls(code);
 	type Slot = { code: string; language: string | undefined; theme: typeof theme; styled: string };
 	let slot = state.commandPreview as Slot | undefined;
 	if (!slot || slot.code !== code || slot.language !== language || slot.theme !== theme) {

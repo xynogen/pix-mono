@@ -5,7 +5,7 @@
  */
 
 import { isRpcClient } from "@xynogen/pix-runtime/platform";
-import { stripEscapes } from "./sanitize.ts";
+import { showControls, visibleText } from "./sanitize.ts";
 
 type Host = { mode?: string } | undefined;
 
@@ -17,7 +17,7 @@ const escapeMarkdown = (text: string) => text.replace(/[\\`*_[\]<>#|~!]/g, "\\$&
 
 /** A fence longer than any backtick run inside, so the content cannot close it. */
 export function codeBlock(text: string, language = ""): string {
-	const code = stripEscapes(text);
+	const code = showControls(text);
 	const longest = Math.max(2, ...(code.match(/`+/g) ?? []).map((run) => run.length));
 	const fence = "`".repeat(longest + 1);
 	return `${fence}${language}\n${code}\n${fence}`;
@@ -25,7 +25,7 @@ export function codeBlock(text: string, language = ""): string {
 
 /** One paragraph per line. A URL line stays literal, so it shows exactly. */
 function paragraphs(text: string, boldFirst: boolean): string {
-	return stripEscapes(text)
+	return visibleText(text)
 		.split("\n")
 		.filter(Boolean)
 		.map((line, i) => {
@@ -48,17 +48,18 @@ type DialogUI = {
 };
 
 /**
- * The UI for plain dialogs: unchanged in the terminal, markdown titles in an RPC client.
+ * The UI for plain dialogs: safe text in the terminal, markdown in an RPC client.
  * Options stay as is, because the answer is matched against them.
  */
 export function dialogUI<T extends DialogUI>(ctx: { mode?: string; ui: T }, accent?: string): T {
 	const { ui } = ctx;
-	if (!isRpcClient(ctx)) return ui;
+	const rpc = isRpcClient(ctx);
+	const head = (title: string) => (rpc ? promptMarkdown(title, accent) : visibleText(title));
+	const body = (message: string) => (rpc ? paragraphs(message, false) : visibleText(message));
 	const dialogs: DialogUI = {
-		select: (title, options, opts) => ui.select(promptMarkdown(title, accent), options, opts),
-		input: (title, placeholder, opts) => ui.input(promptMarkdown(title, accent), placeholder, opts),
-		confirm: (title, message, opts) =>
-			ui.confirm(promptMarkdown(title, accent), paragraphs(message, false), opts),
+		select: (title, options, opts) => ui.select(head(title), options, opts),
+		input: (title, placeholder, opts) => ui.input(head(title), placeholder, opts),
+		confirm: (title, message, opts) => ui.confirm(head(title), body(message), opts),
 	};
 	return Object.assign(Object.create(ui), dialogs);
 }

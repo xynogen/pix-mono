@@ -131,6 +131,7 @@ export function approvalBody(operation: SshOperation, host: string, port?: numbe
 			? [
 					action === "command" ? COMMAND_HINT : `${action.toUpperCase()} ${source}`,
 					...(action === "write" ? ["Warning: replaces the entire file"] : []),
+					...(action === "write" || action === "edit" ? [COMMAND_HINT] : []),
 				]
 			: [
 					`Direction: ${direction === "download" ? "Download" : "Upload"}`,

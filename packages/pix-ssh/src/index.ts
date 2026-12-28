@@ -38,6 +38,7 @@ import {
 } from "@xynogen/pix-pretty/gate-overlay";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import {
+	fileChangeText,
 	gatedCancelResult,
 	gatedCommandOutput,
 	gatedProgress,
@@ -358,6 +359,7 @@ async function runOverlay(
 		return { action: "approved", password: "" };
 	}
 	const title = approvalTitle(operation);
+	const change = fileChangeText(call.params);
 	const body = [
 		...approvalBody(operation, host, spec.port),
 		...(approval.keyOk && !call.creds.loginPassword ? ["Auth: SSH key (no password)"] : []),
@@ -373,7 +375,13 @@ async function runOverlay(
 		signal: sig,
 		icon: action === "file" ? icon("warn") : icon("lock"),
 		title,
-		command: action === "command" ? `${sudo ? "sudo " : ""}${operation.command}` : undefined,
+		command:
+			action === "command"
+				? `${sudo ? "sudo " : ""}${operation.command}`
+				: // A write or edit is approved with its content or hunks in view.
+					change
+					? `${operation.command}\n${change}`
+					: undefined,
 		accent: sudo ? "error" : action === "file" ? "warning" : "accent",
 		timeoutMs: PROMPT_TIMEOUT_MS,
 		approveValue: ["yes", "session"],

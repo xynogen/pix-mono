@@ -43,7 +43,7 @@ export async function selectOverlay(
 	if (!ui.select || config.signal?.aborted) return { action: "denied" };
 	const input = ui.input?.bind(ui);
 	if (config.mode === "sudo" && !input) {
-		throw new Error("Password entry needs a text input: run Pi in a terminal. Nothing was run.");
+		throw new Error("This prompt needs a text input: run Pi in a terminal. Nothing was done.");
 	}
 
 	const body = (config.body ?? []).filter((line) => !config.command || line !== COMMAND_HINT);
@@ -80,7 +80,7 @@ async function askPassword(
 		// A cancel and a client without text input (pi-acp) look the same, so say both.
 		if (typed === undefined) {
 			throw new Error(
-				"No password received: the prompt was cancelled, or this client has no text input. Run Pi in a terminal or in Paseo. Nothing was run.",
+				"No value received: the prompt was cancelled, or this client has no text input. Run Pi in a terminal. Nothing was done.",
 			);
 		}
 		if (!typed.trim()) return { action: "denied" };

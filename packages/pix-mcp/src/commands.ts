@@ -48,7 +48,7 @@ import { openPath } from "./utils.ts";
  */
 function colorizeConfigDiff(diffText: string, th: FgTheme): string[] {
 	const out: string[] = [];
-	for (const line of diffText.split("\n")) {
+	for (const line of diffText.split("\n").map(visibleText)) {
 		if (line === "--- before" || line === "+++ after") continue; // drop diff headers
 		if (line.startsWith("+")) out.push(th.fg("success", line));
 		else if (line.startsWith("-")) out.push(th.fg("error", line));
@@ -465,10 +465,11 @@ export async function openMcpPanel(
 			icon: icon("mcp"),
 			title: `Delete MCP Server "${wantsDelete}"?`,
 			body: [
-				th.fg("text", `Removes it from ${prov.path} — edits the file on disk.`),
+				th.fg("text", visibleText(`Removes it from ${prov.path} — edits the file on disk.`)),
 				"",
 				...diffBody,
 			],
+			styledBody: true,
 			accent: "error",
 			choices: [
 				{
@@ -505,3 +506,5 @@ export async function openMcpPanel(
 
 	return { configChanged: configChanged || !!addedServer };
 }
+
+import { visibleText } from "@xynogen/pix-pretty/sanitize";

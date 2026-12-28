@@ -6,7 +6,7 @@ import {
 	type TextStyle,
 	visibleWidth,
 } from "@earendil-works/pi-tui";
-import { collapsedCommandRow, commandPreview } from "../src/command-preview.ts";
+import { collapsedCommandRow, commandPreview, unfoldPending } from "../src/command-preview.ts";
 
 const theme = { fg: (_key: string, text: string) => text };
 
@@ -135,4 +135,18 @@ test("command layouts reuse idle output and refresh width, replacement and inval
 		component.setText("");
 		expect(component.render(24)).toEqual([]);
 	}
+});
+
+test("a pending command shows every line and every control character", () => {
+	const code = Array.from({ length: 30 }, (_, i) => `echo ${i}\x1b[2K`).join("\n");
+	const keyHint = () => "expand";
+	const render = (isPartial: boolean) =>
+		commandPreview("bash", code, undefined, theme, {
+			...unfoldPending({ state: {}, invalidate: () => {}, isPartial }),
+			keyHint,
+		}).render(80);
+	const pending = render(true);
+	expect(pending).toHaveLength(31);
+	expect(pending.at(-1)).toBe("   echo 29\\x1b[2K");
+	expect(render(false).length).toBeLessThan(31);
 });

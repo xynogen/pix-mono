@@ -24,6 +24,23 @@ export function stripEscapes(text: string): string {
 	return keepSgr(text).replace(SGR, "");
 }
 
+// C0 (not tab or newline), DEL, C1, and the separator and bidi controls that reorder text.
+const UNSAFE = /[\x00-\x08\x0b-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/g;
+
+/** For text under approval: nothing is deleted, each control shows as \xNN or \uNNNN. */
+export function showControls(text: string): string {
+	return text.replace(UNSAFE, (char) => {
+		const code = char.charCodeAt(0);
+		const hex = code.toString(16).padStart(code < 0x100 ? 2 : 4, "0");
+		return `\\${code < 0x100 ? "x" : "u"}${hex}`;
+	});
+}
+
+/** Untrusted prompt titles and bodies: colors are dropped, the rest is shown. */
+export function visibleText(text: string): string {
+	return showControls(text.replace(SGR, "").replace(/\r$/gm, ""));
+}
+
 /** One line: no escapes, no control characters. Spacing is not collapsed or trimmed. */
 export function plainLine(text: string): string {
 	return keepSgr(text, " ")

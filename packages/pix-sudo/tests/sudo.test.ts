@@ -159,7 +159,7 @@ type UpdateFn = (result: SudoToolResult) => void;
 
 type ExecuteFn = (
 	id: string,
-	params: { command: string; reason?: string },
+	params: { command?: string; reason?: string; action?: string; path?: string },
 	signal: AbortSignal | undefined,
 	onUpdate: UpdateFn | undefined,
 	ctx: {
@@ -1079,6 +1079,40 @@ describe("platform guard", () => {
 			expect(registered("win32")).toEqual([]);
 		} finally {
 			os.mockRestore();
+		}
+	});
+});
+
+describe("file change approval", () => {
+	test("the card shows the write content and each edit hunk", async () => {
+		for (const [params, shown] of [
+			[{ action: "write", content: "line-one\x1b[2K\nline-two" }, ["line-one\\x1b[2K", "line-two"]],
+			[{ action: "edit", edits: [{ oldText: "was", newText: "now" }] }, ["-was", "+now"]],
+		] as const) {
+			let card = "";
+			const ctx = makeCtx();
+			ctx.ui.custom = async () => undefined;
+			Object.assign(ctx.ui, {
+				select: async (title: string) => {
+					card = title;
+					return undefined;
+				},
+				input: async () => undefined,
+			});
+			const host = makeHost();
+			const args = { ...params, path: "/etc/fixture", reason: "test" };
+			await host.execute("id", { ...args }, undefined, undefined, ctx);
+			const toolCard = rendered(
+				host.renderCall(args, stubTheme, {
+					state: {},
+					invalidate: () => {},
+					isPartial: true,
+				}),
+			);
+			for (const line of shown) {
+				expect(card).toContain(line);
+				expect(toolCard).toContain(line);
+			}
 		}
 	});
 });

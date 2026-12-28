@@ -11,10 +11,10 @@
 import type { AgentToolUpdateCallback, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { type CollapseState, tickCollapse } from "@xynogen/pix-runtime/collapse";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
-import type { FileView } from "@xynogen/pix-runtime/files";
+import { type FileView, prepareHashArguments } from "@xynogen/pix-runtime/files";
 import { DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES } from "@xynogen/pix-runtime/host";
 import { truncateOutput } from "@xynogen/pix-runtime/output";
-import { collapsedCommandRow, commandPreview } from "./command-preview.ts";
+import { collapsedCommandRow, commandPreview, unfoldPending } from "./command-preview.ts";
 import { fileViewSummary, renderFileView } from "./file-view.ts";
 import { bodyLine, bodyText, frameToolResult, outputBodyRows, reuseText } from "./frame.ts";
 import {
@@ -144,7 +144,8 @@ export function registerShellTool(
 				displayCmdRaw,
 				name === "powershell" ? "powershell" : "bash",
 				theme,
-				renderCtx,
+				// pix-gate asks while this card is on screen.
+				unfoldPending(renderCtx),
 			);
 		},
 
@@ -306,6 +307,35 @@ export function gatedProgress<B extends object>(
 	text: string,
 ): void {
 	onUpdate?.({ content: [{ type: "text", text }], details: { ...base, outcome } });
+}
+
+/** The full content or edit hunks of a write/edit, for the user to approve. Else "". */
+export function fileChangeText(op: {
+	action?: string;
+	content?: unknown;
+	edits?: unknown;
+}): string {
+	if (op.action === "write") return op.content === "" ? "(empty file)" : String(op.content ?? "");
+	if (op.action !== "edit" || op.edits === undefined) return "";
+	const { edits } = prepareHashArguments({ edits: op.edits }) as { edits?: unknown };
+	if (!Array.isArray(edits)) return JSON.stringify(edits);
+	const marked = (mark: string, lines: unknown[]) => lines.map((line) => `${mark}${line}`);
+	return edits
+		.flatMap((edit: Record<string, unknown> | null) => {
+			if (Array.isArray(edit?.lines)) {
+				const range = edit.end ? `${edit.pos}..${edit.end}` : String(edit.pos);
+				return [`@@ ${edit.op} ${range}`, ...marked("+", edit.lines)];
+			}
+			if (typeof edit?.oldText === "string")
+				return [
+					"@@ replace exact text",
+					...marked("-", edit.oldText.split("\n")),
+					...marked("+", String(edit.newText ?? "").split("\n")),
+				];
+			// Unknown or half-streamed shape: show it raw rather than hide it.
+			return [JSON.stringify(edit)];
+		})
+		.join("\n");
 }
 
 /** Tool result for an approval overlay that closed without approval. */

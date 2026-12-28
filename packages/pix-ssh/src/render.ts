@@ -1,6 +1,6 @@
 /** ssh_run tool card: call header and result body. */
 
-import { commandPreview } from "@xynogen/pix-pretty/command-preview";
+import { commandPreview, unfoldPending } from "@xynogen/pix-pretty/command-preview";
 import { bodyText, frameToolResult, reuseText } from "@xynogen/pix-pretty/frame";
 import {
 	hideCollapsedToolCall,
@@ -10,6 +10,7 @@ import {
 } from "@xynogen/pix-pretty/render-row";
 import { getTextContent } from "@xynogen/pix-pretty/result";
 import {
+	fileChangeText,
 	gatedCommandMeta,
 	renderGatedCommandResult,
 	safeOneLine,
@@ -84,10 +85,19 @@ export function renderSshCall(args: SshParams, theme: ThemeLike, renderCtx: Rend
 		return text;
 	}
 	if (args.action === "read" || args.action === "write" || args.action === "edit") {
+		const header = renderTitle(theme, "ssh", renderCtx, args.action);
+		const change = fileChangeText(args);
+		// The approval overlay points here, so a pending write or edit shows what it changes.
+		if (change && renderCtx.isPartial)
+			return commandPreview(
+				`${header} ${theme.fg("dim", host)}`,
+				`${args.path ?? ""}\n${change}`,
+				undefined,
+				theme,
+				unfoldPending(renderCtx),
+			);
 		text.setText(
-			fillToolBackground(
-				`${renderTitle(theme, "ssh", renderCtx, args.action)} ${theme.fg("dim", `${host} ${safeOneLine(args.path ?? "")}`)}`,
-			),
+			fillToolBackground(`${header} ${theme.fg("dim", `${host} ${safeOneLine(args.path ?? "")}`)}`),
 		);
 		return text;
 	}
@@ -101,7 +111,7 @@ export function renderSshCall(args: SshParams, theme: ThemeLike, renderCtx: Rend
 			: prefix + command,
 		"bash",
 		theme,
-		renderCtx,
+		unfoldPending(renderCtx),
 	);
 }
 

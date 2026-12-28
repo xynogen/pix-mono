@@ -116,7 +116,7 @@ test("a denied, cancelled or repeatedly wrong password never approves", async ()
 	const denied = askRoot(["pw"], {}, 1);
 	expect(await denied.result).toEqual({ action: "denied", choice: "no" });
 	expect(denied.labels).toEqual([]);
-	await expect(askRoot([undefined]).result).rejects.toThrow("No password received");
+	await expect(askRoot([undefined]).result).rejects.toThrow("No value received");
 	expect(await askRoot([" "]).result).toEqual({ action: "denied" });
 	const wrong = askRoot(["a", "b", "c", "d"], { validatePassword: async () => false });
 	expect(await wrong.result).toEqual({ action: "denied", passwordAttemptsExhausted: true });
@@ -176,7 +176,6 @@ test("plain dialogs are markdown in RPC only; URLs stay literal and options stay
 		input: async () => undefined,
 		confirm: async (title: string, message: string) => seen.push(title, message) > 0,
 	};
-	expect(dialogUI({ mode: "tui", ui: host })).toBe(host);
 	const ui = dialogUI({ mode: "rpc", ui: host });
 	await ui.select("MCP Request\nhttps://a.dev/x_y", ["a_b"]);
 	await ui.confirm("Approve", "Server: a_b");

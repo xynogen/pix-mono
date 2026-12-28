@@ -1,10 +1,11 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, test } from "bun:test";
 import { stripVTControlCharacters } from "node:util";
 import { visibleWidth } from "@earendil-works/pi-tui";
 import { icon } from "../src/icon-catalog.ts";
 import { renderCollapsed } from "../src/render-row.ts";
 import {
 	collapseProgressFrames,
+	fileChangeText,
 	gatedBase,
 	gatedCancellation,
 	gatedCancelResult,
@@ -503,4 +504,20 @@ describe("registerShellTool", () => {
 		const result = await execute("call-1", { command: "foo" }, undefined, undefined, {});
 		expect(result.details).toMatchObject({ _type: "bashResult", exitCode: 1, command: "foo" });
 	});
+});
+
+test("fileChangeText shows the whole write content and every edit hunk", () => {
+	expect(fileChangeText({ action: "write", content: "a\nb" })).toBe("a\nb");
+	expect(fileChangeText({ action: "write", content: "" })).toBe("(empty file)");
+	expect(fileChangeText({ action: "read" })).toBe("");
+	expect(
+		fileChangeText({
+			action: "edit",
+			edits: [
+				{ op: "replace", pos: "1#AAA", end: "2#BBB", lines: ["x"] },
+				{ oldText: "old", newText: "new" },
+				{ op: "replace" },
+			],
+		}),
+	).toBe('@@ replace 1#AAA..2#BBB\n+x\n@@ replace exact text\n-old\n+new\n{"op":"replace"}');
 });

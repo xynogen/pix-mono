@@ -28,6 +28,7 @@ import {
 	terminalModalHeight,
 } from "./modal-frame.ts";
 import { createOverlayLifecycle } from "./overlay-lifecycle.ts";
+import { visibleText } from "./sanitize.ts";
 import { COMMAND_HINT, type SelectUI, selectOverlay } from "./select-fallback.ts";
 import { alignDashLabels } from "./text.ts";
 import { type UserPromptOptions, type UserPromptState, withUserPrompt } from "./user-prompt.ts";
@@ -70,6 +71,8 @@ interface BaseConfig {
 	title: string;
 	/** Optional body lines under the title. */
 	body?: string[];
+	/** The body has its own colors. The caller must run `visibleText` on each line before it colors it. */
+	styledBody?: boolean;
 	/** Full command under review. Replaces COMMAND_HINT where the host may not show the tool card. */
 	command?: string;
 	/**
@@ -275,8 +278,14 @@ function buildSections(opts: {
  * if (result.action === "approved") runWithSudo(cmd, result.password!);
  * ```
  */
-export async function showOverlay(ui: OverlayUI, config: OverlayConfig): Promise<OverlayResult> {
-	if (config.signal?.aborted) return Promise.resolve({ action: "denied" });
+export async function showOverlay(ui: OverlayUI, request: OverlayConfig): Promise<OverlayResult> {
+	if (request.signal?.aborted) return Promise.resolve({ action: "denied" });
+	// Title and body carry model, command and server text.
+	const config: OverlayConfig = {
+		...request,
+		title: visibleText(request.title),
+		body: request.styledBody ? request.body : request.body?.map(visibleText),
+	};
 	const accent = config.accent ?? "accent";
 	const choices = config.choices ?? DEFAULT_CHOICES;
 	const approveVals = [config.approveValue ?? "yes"].flat();
