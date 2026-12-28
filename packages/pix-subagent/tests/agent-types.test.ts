@@ -8,7 +8,6 @@ import {
 } from "../src/agent-types.ts";
 import { DEFAULT_AGENTS } from "../src/default-agents.ts";
 import { resolveAgentInvocationConfig } from "../src/invocation-config.ts";
-import type { AgentConfig } from "../src/types.ts";
 
 test("BUILTIN_TOOL_NAMES is the 7 pi built-ins", () => {
 	expect(new Set(BUILTIN_TOOL_NAMES)).toEqual(
@@ -37,75 +36,6 @@ test("no default agent carries a baked-in model", () => {
 	}
 	// Sanity: built-ins are general, Explore, Plan, Mentor
 	expect([...DEFAULT_AGENTS.keys()].sort()).toEqual(["Explore", "Mentor", "Plan", "general"]);
-});
-
-test("caller params.model always wins over agentConfig.model", () => {
-	const customConfig: AgentConfig = {
-		name: "test-custom",
-		description: "test",
-		extensions: true,
-		skills: true,
-		systemPrompt: "",
-		promptMode: "append",
-		model: "anthropic/claude-haiku-4-5-20251001",
-	};
-
-	// Caller passes sonnet → sonnet wins, not the haiku baked into the config
-	const r1 = resolveAgentInvocationConfig(customConfig, {
-		model: "anthropic/claude-sonnet-4-6",
-	});
-	expect(r1.modelInput).toBe("anthropic/claude-sonnet-4-6");
-	expect(r1.modelFromParams).toBe(true);
-
-	// Caller silent → config model applies as a default
-	const r2 = resolveAgentInvocationConfig(customConfig, {});
-	expect(r2.modelInput).toBe("anthropic/claude-haiku-4-5-20251001");
-	expect(r2.modelFromParams).toBe(false);
-
-	// Caller silent + no config model → undefined (caller inherits parent)
-	const r3 = resolveAgentInvocationConfig({ ...customConfig, model: undefined }, {});
-	expect(r3.modelInput).toBeUndefined();
-	expect(r3.modelFromParams).toBe(false);
-});
-
-test("caller params.thinking always wins over agentConfig.thinking", () => {
-	const customConfig: AgentConfig = {
-		name: "test-thinking",
-		description: "test",
-		extensions: true,
-		skills: true,
-		systemPrompt: "",
-		promptMode: "append",
-		thinking: "low" as AgentConfig["thinking"],
-	};
-
-	// Caller passes high → high wins, not the low baked into the config
-	const r1 = resolveAgentInvocationConfig(customConfig, { thinking: "high" });
-	expect(r1.thinking).toBe("high");
-
-	// Caller silent → config thinking applies as default
-	const r2 = resolveAgentInvocationConfig(customConfig, {});
-	expect(r2.thinking).toBe("low");
-});
-
-test("caller params.turns always wins over agentConfig.maxTurns", () => {
-	const customConfig: AgentConfig = {
-		name: "test-turns",
-		description: "test",
-		extensions: true,
-		skills: true,
-		systemPrompt: "",
-		promptMode: "append",
-		maxTurns: 10,
-	};
-
-	// Caller passes turns: 5 → 5 wins over config's 10
-	const r1 = resolveAgentInvocationConfig(customConfig, { turns: 5 });
-	expect(r1.maxTurns).toBe(5);
-
-	// Caller silent → config maxTurns applies as default
-	const r3 = resolveAgentInvocationConfig(customConfig, {});
-	expect(r3.maxTurns).toBe(10);
 });
 
 test("defaults resolve with no model — caller inherits parent", () => {

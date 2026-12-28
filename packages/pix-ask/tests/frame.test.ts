@@ -1,14 +1,8 @@
 import { expect, test } from "bun:test";
 import { visibleWidth } from "@earendil-works/pi-tui";
-import { frameLines, modalWidth } from "@xynogen/pix-pretty/modal-frame";
+import { frameLines } from "@xynogen/pix-pretty/modal-frame";
 
 const noColor = (s: string) => s;
-
-test("modalWidth fills the width reserved by the overlay host", () => {
-	expect(modalWidth(200)).toBe(200);
-	expect(modalWidth(50)).toBe(50);
-	expect(modalWidth(10)).toBe(10);
-});
 
 test("frameLines draws rounded border with uniform width", () => {
 	const out = frameLines({

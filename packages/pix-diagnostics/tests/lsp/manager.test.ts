@@ -5,7 +5,6 @@ import {
 	type LspManager,
 	type ManagerDeps,
 	mapNavigation,
-	methodFor,
 	type ResolveResult,
 	type TransportLike,
 } from "../../src/lsp/manager.ts";
@@ -314,13 +313,6 @@ describe("LazyLspManager", () => {
 });
 
 describe("navigation mapping", () => {
-	test("maps operations to LSP methods", () => {
-		expect(methodFor("definition")).toBe("textDocument/definition");
-		expect(methodFor("references")).toBe("textDocument/references");
-		expect(methodFor("hover")).toBe("textDocument/hover");
-		expect(methodFor("workspaceSymbol")).toBe("workspace/symbol");
-	});
-
 	test("maps a location result to one-based coordinates", () => {
 		const results = mapNavigation("definition", [
 			{

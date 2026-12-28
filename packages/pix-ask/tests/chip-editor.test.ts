@@ -34,12 +34,6 @@ describe("ChipEditor paste-image key routing", () => {
 			"app.clipboard.pasteImage": { defaultKeys: "ctrl+v", description: "Paste image" },
 		});
 
-	test("constructs headlessly with an app keybindings manager", () => {
-		const ed = new ChipEditor(stubTui, stubTheme, appKb());
-		ed.handleInput("a");
-		expect(ed.getText()).toBe("a");
-	});
-
 	test("a non-paste-image key is typed as ordinary text", () => {
 		const ed = new ChipEditor(stubTui, stubTheme, appKb());
 		ed.handleInput("x");

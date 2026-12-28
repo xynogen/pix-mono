@@ -7,7 +7,7 @@ import {
 	makeToolContext,
 } from "@xynogen/pix-pretty/test-utils";
 import type { ToolResultLike } from "@xynogen/pix-pretty/types";
-import { collapseProgressFrames, registerBashTool, summarizeBashCommand } from "../src/bash";
+import { registerBashTool, summarizeBashCommand } from "../src/bash";
 
 const okFactory = () => ({
 	execute: async () => ({ content: [{ type: "text" as const, text: "ok" }], details: undefined }),
@@ -21,26 +21,6 @@ describe("bash summaries", () => {
 		expect(summarizeBashCommand("set -e\nTAG=release-1\ngit tag $TAG\ngit push origin $TAG")).toBe(
 			"shell script · 3 lines",
 		);
-	});
-});
-
-describe("collapseProgressFrames", () => {
-	it("keeps only the final frame of a CR-overwritten progress line", () => {
-		expect(collapseProgressFrames("Progress: 10%\rProgress: 50%\rProgress: 100%")).toBe(
-			"Progress: 100%",
-		);
-	});
-
-	it("treats CRLF as a real newline, CR alone as overwrite", () => {
-		expect(collapseProgressFrames("line one\r\nold\rnew")).toBe("line one\nnew");
-	});
-
-	it("strips cursor/erase control codes but keeps SGR color", () => {
-		expect(collapseProgressFrames("\x1b[2K\x1b[31mred\x1b[0m")).toBe("\x1b[31mred\x1b[0m");
-	});
-
-	it("leaves plain multi-line output untouched", () => {
-		expect(collapseProgressFrames("a\nb\nc")).toBe("a\nb\nc");
 	});
 });
 

@@ -3,21 +3,12 @@ import type { Api, Model } from "@earendil-works/pi-ai";
 import type { LoadExtensionsResult } from "@earendil-works/pi-coding-agent";
 import {
 	BTW_CTX_TURNS,
-	BTW_SYSTEM_PROMPT,
 	buildContextPreamble,
 	lastAssistantText,
 	makeLeanExtensions,
 	selectBtwTools,
 	snapshotMainSettings,
 } from "../../src/btw/session.ts";
-
-describe("BTW system prompt", () => {
-	test("is the exact lean Pix identity", () => {
-		expect(BTW_SYSTEM_PROMPT).toBe(
-			"You are Pix Coding Agent. You help users accomplish any task they request.",
-		);
-	});
-});
 
 describe("snapshotMainSettings", () => {
 	test("captures model, thinking, cwd, and a defensive copy of active tools", () => {

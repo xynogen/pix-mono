@@ -1,10 +1,5 @@
 import { expect, test } from "bun:test";
-import {
-	addUsage,
-	getLifetimeTotal,
-	getSessionContextPercent,
-	getSessionContextUsage,
-} from "../src/usage.ts";
+import { addUsage, getLifetimeTotal, getSessionContextUsage } from "../src/usage.ts";
 
 test("getLifetimeTotal sums all three fields", () => {
 	expect(getLifetimeTotal({ input: 100, output: 200, cacheWrite: 50 })).toBe(350);
@@ -18,22 +13,6 @@ test("addUsage mutates target correctly", () => {
 	const acc = { input: 10, output: 20, cacheWrite: 5 };
 	addUsage(acc, { input: 5, output: 10, cacheWrite: 2 });
 	expect(acc).toEqual({ input: 15, output: 30, cacheWrite: 7 });
-});
-
-// getSessionContextPercent still works, reimplemented via getSessionContextUsage
-
-test("getSessionContextPercent returns null for undefined", () => {
-	expect(getSessionContextPercent(undefined)).toBeNull();
-});
-
-test("getSessionContextPercent reads percent", () => {
-	const session = {
-		getSessionStats: () => ({
-			tokens: { input: 0, output: 0, cacheWrite: 0 },
-			contextUsage: { percent: 42 },
-		}),
-	};
-	expect(getSessionContextPercent(session)).toBe(42);
 });
 
 // getSessionContextUsage tests

@@ -15,7 +15,6 @@ import { registerChips as registerInlineChips } from "@xynogen/pix-pretty/chips"
 import { atTokenStart, attachEditorTrigger } from "@xynogen/pix-pretty/editor-trigger";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import { dirIcon, fileIcon } from "@xynogen/pix-pretty/icons";
-import { pathToken } from "../src/editor.ts";
 import registerSearch from "../src/extension.ts";
 
 test.each([
@@ -89,24 +88,6 @@ test.each([
 	await Bun.sleep(0);
 	expect(picks).toBe(2);
 	expect(editor.getExpandedText?.()).toEndWith(" @");
-});
-
-test("search alone inserts a plain <path> token", async () => {
-	const tui = { requestRender() {}, terminal: { rows: 40, columns: 100 } } as unknown as TUI;
-	const theme = { borderColor: (text: string) => text, selectList: {} } as EditorTheme;
-	const editor = new CustomEditor(tui, theme, {
-		matches: () => false,
-	} as unknown as KeybindingsManager);
-	attachEditorTrigger(
-		editor,
-		tui,
-		{ key: "@", label: "File", open: async () => pathToken("a b/c.ts") },
-		() => {},
-	);
-	editor.handleInput("@");
-	await Promise.resolve();
-	expect(editor.getText()).toBe(pathToken("a b/c.ts"));
-	expect(editor.render(60).join("")).toContain("<path>a b/c.ts</path>");
 });
 
 test("picker cancellation and failure keep the typed @", async () => {

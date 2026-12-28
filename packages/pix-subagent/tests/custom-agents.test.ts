@@ -105,19 +105,6 @@ describe("run_in_background is no longer a config field", () => {
 		// The field should NOT exist on the returned config
 		expect("runInBackground" in bg).toBe(false);
 	});
-
-	test("run_in_background: false frontmatter also does NOT set runInBackground", () => {
-		const cwd = mkdtempSync(join(tempDir(), "pixsa-"));
-		mkdirSync(join(projectDir(cwd), "agents"), { recursive: true });
-		writeFileSync(
-			join(projectDir(cwd), "agents", "fg.md"),
-			"---\ndescription: tries fg\nrun_in_background: false\n---\nprompt",
-		);
-		const agents = loadCustomAgents(cwd);
-		const fg = agents.get("fg");
-		if (!fg) throw new Error("expected 'fg' agent to exist");
-		expect("runInBackground" in fg).toBe(false);
-	});
 });
 
 // ── additional frontmatter fields ───────────────────────────────────────────

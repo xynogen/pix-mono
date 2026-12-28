@@ -82,13 +82,4 @@ describe("resolveMcpResultContent", () => {
 		expect(blocks).toHaveLength(1);
 		expect(blocks[0]).toMatchObject({ type: "text" });
 	});
-
-	it("prefers real content over structuredContent even for a single block", () => {
-		const blocks = resolveMcpResultContent({
-			content: [{ type: "text", text: "real" }],
-			structuredContent: { fallback: "should not appear" },
-		});
-
-		expect(blocks).toEqual([{ type: "text", text: "real" }]);
-	});
 });

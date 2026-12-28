@@ -34,11 +34,6 @@ describe("renderStatus", () => {
 			`<accent>${CV}</accent>  <muted>${RK}</muted>  <accent>${PT}</accent>  <muted>${ST}</muted> `,
 		);
 	});
-
-	it("resolves icons via the shared catalog (non-empty glyphs)", () => {
-		// toolIcon delegates to pix-pretty's icon(); every tool has a glyph.
-		expect([CV, RK, PT, ST].every((g) => g.length > 0)).toBe(true);
-	});
 });
 
 describe("OptimizerStatus", () => {

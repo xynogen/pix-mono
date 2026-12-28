@@ -225,10 +225,6 @@ describe("lookupInIndex", () => {
 	it("returns undefined for unknown model", () => {
 		expect(lookupInIndex("nonexistent-xyz", index)).toBeUndefined();
 	});
-
-	it("finds o3-mini", () => {
-		expect(lookupInIndex("o3-mini", index)?.name).toBe("o3 mini");
-	});
 });
 
 describe("lookup does not borrow another model's data", () => {

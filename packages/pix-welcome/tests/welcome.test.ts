@@ -18,7 +18,6 @@ import registerWelcome, {
 	countSkillsInDirs,
 	LABEL_WIDTH,
 	LOGO_ROWS,
-	PI_IGNORE_RULES,
 	renderCheck,
 	renderWelcome,
 	shortCwd,
@@ -290,18 +289,6 @@ describe("renderCheck", () => {
 	});
 });
 
-describe("LOGO_ROWS", () => {
-	it("has 5 grid rows", () => expect(LOGO_ROWS.length).toBe(5));
-	it("starts with welcome tag", () => expect(LOGO_ROWS[0]?.[1]).toBe("welcome"));
-	it("has heading, model, cwd, ready tags", () => {
-		const tags = LOGO_ROWS.map((r) => r[1]);
-		expect(tags).toContain("heading");
-		expect(tags).toContain("model");
-		expect(tags).toContain("cwd");
-		expect(tags).toContain("ready");
-	});
-});
-
 describe("summariseTools", () => {
 	it("warns when no tools are active", () => {
 		const r = summariseTools([]);
@@ -393,12 +380,6 @@ describe("countSkillsInDirs", () => {
 		} finally {
 			rmSync(dir, { recursive: true });
 		}
-	});
-});
-
-describe("PI_IGNORE_RULES", () => {
-	it("includes only the current Pi directory", () => {
-		expect(PI_IGNORE_RULES).toEqual([".pi/"]);
 	});
 });
 

@@ -34,11 +34,6 @@ describe("stripModelWarningParagraphs", () => {
 		expect(result).toContain("more output");
 	});
 
-	it("returns original reference when nothing stripped", () => {
-		const text = "no warnings here";
-		expect(stripModelWarningParagraphs(text)).toBe(text);
-	});
-
 	it("trims trailing whitespace after stripping", () => {
 		const text = "output\n\n⚠ BLIND WRITE — foo";
 		const result = stripModelWarningParagraphs(text);

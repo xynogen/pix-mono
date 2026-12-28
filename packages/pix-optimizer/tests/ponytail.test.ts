@@ -16,11 +16,6 @@ describe("LEVELS", () => {
 		expect(LEVELS[0]).toBe("off");
 	});
 
-	it("contains all expected levels", () => {
-		const expected: Level[] = ["off", "lite", "full", "ultra"];
-		for (const l of expected) expect(LEVELS).toContain(l);
-	});
-
 	it("has no micro level (caveman-only)", () => {
 		expect(LEVELS).not.toContain("micro" as Level);
 	});

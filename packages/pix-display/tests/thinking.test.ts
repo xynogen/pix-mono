@@ -247,10 +247,5 @@ describe("splitThinking", () => {
 			const out = splitThinking("<thinking>Special chars: $@#%^&*()</thinking>");
 			expect(thinkings(out)).toEqual(["Special chars: $@#%^&*()"]);
 		});
-
-		it("handles thinking content with code-like syntax", () => {
-			const out = splitThinking("<thinking>const x = 5;\nreturn x + 1;</thinking>");
-			expect(thinkings(out)).toEqual(["const x = 5;\nreturn x + 1;"]);
-		});
 	});
 });

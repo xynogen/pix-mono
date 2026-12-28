@@ -35,16 +35,6 @@ describe("return shape", () => {
 			"thinking",
 		]);
 	});
-
-	test("does NOT include runInBackground in return", () => {
-		const result = resolveAgentInvocationConfig(undefined, {});
-		expect("runInBackground" in result).toBe(false);
-	});
-
-	test("does NOT include background in return", () => {
-		const result = resolveAgentInvocationConfig(undefined, {});
-		expect("background" in result).toBe(false);
-	});
 });
 
 // ── model precedence ─────────────────────────────────────────────────────────

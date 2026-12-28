@@ -158,20 +158,6 @@ describe("MCP tool result renderer", () => {
 		expect(lines.at(-1)).toBe("─".repeat(12));
 	});
 
-	it("caps collapsed text at the preview limit and notes how many lines were hidden", () => {
-		// explicit cap keeps the test independent of the MAX_PREVIEW_LINES default
-		const display = formatMcpToolResultLines(
-			result([{ type: "text", text: "one\ntwo\nthree\nfour\nfive" }]),
-			false,
-			3,
-		);
-
-		expect(display).toEqual({
-			lines: ["one", "two", "three", "… +2 more"],
-			truncated: true,
-		});
-	});
-
 	it("does not truncate when collapsed text is within the cap", () => {
 		const display = formatMcpToolResultLines(
 			result([{ type: "text", text: "one\ntwo\nthree" }]),

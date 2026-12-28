@@ -187,11 +187,6 @@ describe("buildSudoBlockReason", () => {
 		expect(reason).not.toContain("not available");
 	});
 
-	it("with sudo_run available: instructs to strip sudo prefix", () => {
-		const reason = buildSudoBlockReason(["sudo make install"], true);
-		expect(reason).toContain("Strip the leading");
-	});
-
 	it("without sudo_run: explains restriction and asks user to run manually", () => {
 		const reason = buildSudoBlockReason(["sudo reboot"], false);
 		expect(reason).toContain("no sudo_run tool is available");

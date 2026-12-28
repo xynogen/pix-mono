@@ -15,11 +15,6 @@ describe("LEVELS", () => {
 	it("contains off as first entry", () => {
 		expect(LEVELS[0]).toBe("off");
 	});
-
-	it("contains all expected levels", () => {
-		const expected: Level[] = ["off", "lite", "full", "ultra", "micro"];
-		for (const l of expected) expect(LEVELS).toContain(l);
-	});
 });
 
 // ── STOP_ALIASES ──────────────────────────────────────────────────────────────

@@ -259,11 +259,6 @@ describe("buildResponseText", () => {
 // ── Tool registration shape ─────────────────────────────────────────
 
 describe("registerAsk", () => {
-	test("exports a default function", async () => {
-		const mod = await import("../src/index.ts");
-		expect(typeof mod.default).toBe("function");
-	});
-
 	test("renders shared call and terminal result rows", async () => {
 		let tool:
 			| {

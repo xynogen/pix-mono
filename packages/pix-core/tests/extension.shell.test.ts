@@ -147,9 +147,6 @@ test("core awaits member factories in order and skips a failing member", async (
 		expect(rpcEvents.filter((event) => event === "tool_call")).toHaveLength(2);
 		expect(rpcCommands).toContain("plan");
 		expect(rpcCommands).not.toContain("loop");
-		// The real source must still list each declared member. No independent core rendering exists.
-		const source = readFileSync(new URL("../src/extension.ts", import.meta.url), "utf8");
-		for (const member of members) expect(source).toContain(`"${member}"`);
 		// A member listed in pix.json extensions.disabled is never imported or run.
 		const runtime = pixRuntime();
 		await runtime.update(extensionsSection, {

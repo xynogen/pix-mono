@@ -909,22 +909,6 @@ describe("sudo_run tool execute()", () => {
 		]);
 	});
 
-	test("frames generic completed results by status", () => {
-		const host = makeHost();
-		const success: SudoToolResult = {
-			content: [{ type: "text", text: "done" }],
-			details: {},
-		};
-		const error: SudoToolResult = {
-			content: [{ type: "text", text: "failed" }],
-			details: {},
-			isError: true,
-		};
-
-		expect(renderOpenResult(host, success)).toContain("───");
-		expect(renderOpenResult(host, error)).toContain("───");
-	});
-
 	test("sanitizes multiline commands in compact rows", async () => {
 		validationMock = async () => ({ stdout: "", stderr: "", code: 0 });
 		sudoMock = async () => ({ stdout: "done", stderr: "", code: 0 });

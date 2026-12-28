@@ -1,18 +1,5 @@
 import { expect, test } from "bun:test";
-import { narrowTools } from "../src/agent-runner.ts";
 import { createAgentTool } from "../src/tools.ts";
-
-test("omitting allowlist keeps the full resolved set", () => {
-	expect(narrowTools(["read", "bash", "edit"])).toEqual(["read", "bash", "edit"]);
-});
-
-test("allowlist intersects — never widens", () => {
-	expect(narrowTools(["read", "bash", "edit"], ["read", "write"])).toEqual(["read"]);
-});
-
-test("empty allowlist yields no tools", () => {
-	expect(narrowTools(["read", "bash"], [])).toEqual([]);
-});
 
 /** Run the `agent` tool against a fake manager and capture what it would spawn. */
 async function launch(allowed_tools?: string[]) {

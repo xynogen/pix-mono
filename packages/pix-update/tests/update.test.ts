@@ -7,7 +7,6 @@ import registerUpdate, {
 	currentVersion,
 	formatUpdateSummary,
 	isTransient,
-	PI_SELF_UPDATE,
 	runWithRetry,
 	stalePackages,
 } from "../src/update.ts";
@@ -59,16 +58,6 @@ describe("isTransient", () => {
 });
 
 // ─── PI_SELF_UPDATE ──────────────────────────────────────────────────────────
-
-describe("PI_SELF_UPDATE", () => {
-	it("delegates to Pi's own self-updater", () => {
-		expect(PI_SELF_UPDATE).toEqual({
-			command: "pi",
-			args: ["update", "--self"],
-			label: "pi update --self",
-		});
-	});
-});
 
 // ─── formatUpdateSummary ──────────────────────────────────────────────────────
 

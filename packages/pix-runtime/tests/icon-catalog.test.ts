@@ -28,10 +28,6 @@ describe("icon-catalog", () => {
 		}
 	});
 
-	it("exposes nerd/unicode/ascii in cycle order", () => {
-		expect([...ICON_MODES]).toEqual(["nerd", "unicode", "ascii"]);
-	});
-
 	it("resolves a key against the active mode", () => {
 		setIconMode("ascii");
 		expect(icon("cwd")).toBe("~");

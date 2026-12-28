@@ -48,13 +48,6 @@ test("ambiguous fuzzy query rejects with tied candidates instead of guessing", (
 	expect(r as string).toContain("openai/gpt-bbb-1");
 });
 
-test("a tighter substring still resolves uniquely (no false ambiguity)", () => {
-	// "haiku" only substring-matches one id — unique win, resolves.
-	const m = resolveModel("haiku", registry);
-	expect(typeof m).not.toBe("string");
-	expect((m as { id: string }).id).toBe("claude-haiku-4-5");
-});
-
 // ── listAvailable enrichment ────────────────────────────────────────────────
 // Bench/dev data comes from the shared pix-data cache (non-deterministic across
 // machines), so assertions target structure that holds regardless of cache

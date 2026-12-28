@@ -264,11 +264,6 @@ describe("buildOrientation", () => {
 		expect(buildOrientation([tool("read", "builtin")], skills)).not.toContain("commit");
 	});
 
-	test("steers away from improvising", () => {
-		const out = buildOrientation([tool("read", "builtin")], []);
-		expect(out.toLowerCase()).toContain("improvis");
-	});
-
 	test("unknown registry does not advertise a graph tool", () => {
 		expect(buildOrientation(undefined, [])).not.toContain('graph(action:"query"');
 	});

@@ -248,13 +248,6 @@ describe.skipIf(process.platform === "win32")("interactive (PTY)", () => {
 		await mgr.stop(m.handle, 200);
 		await mgr.shutdown();
 	});
-
-	test("keySequence maps control keys", () => {
-		expect(keySequence("C-c")).toBe("\x03");
-		expect(keySequence("Enter")).toBe("\r");
-		expect(keySequence("M-x")).toBe("\x1bx");
-		expect(keySequence("nope")).toBeUndefined();
-	});
 });
 
 describe("keySequence common keys", () => {

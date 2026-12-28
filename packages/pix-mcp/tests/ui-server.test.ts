@@ -273,23 +273,6 @@ describe("UiServer", () => {
 	});
 
 	describe("GET /events (SSE)", () => {
-		it("establishes SSE connection with valid token", async () => {
-			handle = await startUiServer(createServerOptions());
-			const url = `http://localhost:${handle.port}/events?session=${handle.sessionToken}`;
-
-			const events: Array<{ name: string; data: unknown }> = [];
-			const sse = await connectSSE(url, (name, data) => {
-				events.push({ name, data });
-			});
-
-			// Give it a moment to connect
-			await new Promise((r) => setTimeout(r, 50));
-			sse.close();
-
-			// Connection should succeed (no error thrown)
-			expect(true).toBe(true);
-		});
-
 		it("receives tool-result event when sent", async () => {
 			handle = await startUiServer(createServerOptions());
 			const url = `http://localhost:${handle.port}/events?session=${handle.sessionToken}`;

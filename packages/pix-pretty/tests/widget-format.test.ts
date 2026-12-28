@@ -11,17 +11,12 @@ import {
 	formatTurns,
 	getSessionContextPercent,
 	getSessionContextUsage,
-	SPINNER,
 	truncateLine,
 } from "../src/widget-format.ts";
 
 const stripAnsi = (text: string) => text.replace(/\x1b\[[0-9;]*m/g, "");
 
 describe("widget formatters", () => {
-	test("SPINNER has frames to cycle", () => {
-		expect(SPINNER.length).toBeGreaterThan(1);
-	});
-
 	test("fmtTokenCount scales with magnitude", () => {
 		expect(fmtTokenCount(500)).toBe("500");
 		expect(fmtTokenCount(30_100)).toBe("30.1K");

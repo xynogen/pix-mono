@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { afterAll, describe, expect, it } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { readFile, rm } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -191,9 +191,7 @@ describe("writeTranscriptionFile", () => {
 	});
 
 	// cleanup tmp root
-	it("cleanup", async () => {
-		await rm(tmpRoot, { recursive: true, force: true });
-	});
+	afterAll(() => rm(tmpRoot, { recursive: true, force: true }));
 });
 
 // ── buildTranscriptionResult ─────────────────────────────────────────────────
@@ -262,9 +260,7 @@ describe("buildTranscriptionResult", () => {
 		expect(await readFile(relFile, "utf-8")).toBe("relative path content");
 	});
 
-	it("cleanup", async () => {
-		await rm(tmpRoot, { recursive: true, force: true });
-	});
+	afterAll(() => rm(tmpRoot, { recursive: true, force: true }));
 });
 
 // ── writeTranscriptionFile — rejection propagation ───────────────────────────

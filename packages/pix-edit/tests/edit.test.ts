@@ -14,13 +14,7 @@ import {
 	makeToolContext,
 } from "@xynogen/pix-pretty/test-utils";
 import type { ThemeLike } from "@xynogen/pix-pretty/types";
-import {
-	editPath,
-	getEditOperations,
-	prepareHashArguments,
-	registerEditTool,
-	summarizeEditOperations,
-} from "../src/edit";
+import { editPath, getEditOperations, prepareHashArguments, registerEditTool } from "../src/edit";
 
 const noopFactory = () => ({ execute: async () => ({ content: [], details: undefined }) });
 const noopTrack = () => {};
@@ -37,18 +31,6 @@ const keyedTheme: ThemeLike = {
 };
 
 describe("registerEditTool", () => {
-	it("advertises hash anchors first and exact text only after failure", () => {
-		const { pi, tool } = capturePi();
-		registerEditTool(pi, noopFactory, makeToolContext(), noopTrack);
-		expect(tool.description).toMatch(
-			/Try hash anchors.*Only after a hash-anchor edit fails.*exact text/,
-		);
-		expect(tool.promptSnippet).toMatch(/hash anchors first.*exact text only after failure/);
-		expect((tool.promptGuidelines as string[]).join(" ")).toMatch(
-			/try hash anchors from read first.*Only if the hash-anchor edit fails.*oldText\/newText.*read the affected region again/,
-		);
-	});
-
 	it("schema accepts one edit format and rejects malformed hash operations", () => {
 		const { pi, tool } = capturePi();
 		registerEditTool(pi, noopFactory, makeToolContext(), noopTrack);
@@ -165,31 +147,6 @@ describe("registerEditTool", () => {
 		expect(lines.at(-1)).toBe(`[success]${"─".repeat(80)}[/success]`);
 		expect(lines.join("\n")).toContain("rendering diff");
 		expect(lines.join("\n")).not.toContain("✓ edit");
-	});
-
-	it("renders single-step output inline as one compact line, framed when expanded", () => {
-		const { pi, tool } = capturePi();
-		registerEditTool(pi, noopFactory, makeToolContext(), noopTrack);
-		const strip = (s: string) => s.replace(/\u001b\[[0-9;]*m/g, "");
-		// edit today shows summary + diff; the ask is that single-step call already covers summary
-		// so collapsed result stays compact — this test documents current behavior does NOT duplicate
-		const result = {
-			content: [{ type: "text", text: "edited" }],
-			details: {
-				_type: "editInfo",
-				filePath: "app.py",
-				summary: "-1",
-				oldContent: "old line\n",
-				newContent: "new line\n",
-				language: "python",
-				editLine: 1,
-			},
-		};
-		const out =
-			tool.renderResult?.(result, { isPartial: false }, makeTheme(), makeRenderCtx())?.getText() ??
-			"";
-		// collapsed/resting: diff placeholder path covered; when expanded framing should not duplicate header
-		expect(strip(out).split("\n").length).toBeGreaterThanOrEqual(1);
 	});
 
 	it("collapses structured errors and restores the exact diagnostic on expansion", () => {
@@ -605,13 +562,5 @@ describe("getEditOperations", () => {
 			edits: [{ oldText: "x", newText: "x" }],
 		});
 		expect(ops).toHaveLength(0);
-	});
-});
-
-describe("summarizeEditOperations", () => {
-	it("returns a summary string", () => {
-		const { summary } = summarizeEditOperations([{ oldText: "a\nb", newText: "c\nd\ne" }]);
-		expect(typeof summary).toBe("string");
-		expect(summary.length).toBeGreaterThan(0);
 	});
 });

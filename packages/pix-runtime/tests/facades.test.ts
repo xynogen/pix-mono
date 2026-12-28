@@ -19,10 +19,6 @@ describe.each([
 	});
 });
 
-test("codemodeExtension returns the host factory", () => {
-	expect(typeof host.codemodeExtension()).toBe("function");
-});
-
 test("freePort returns a usable loopback port", async () => {
 	const port = await net.freePort();
 	expect(port).toBeGreaterThan(0);

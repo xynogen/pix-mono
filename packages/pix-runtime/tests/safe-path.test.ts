@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { afterAll, describe, expect, it } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { chmod } from "node:fs/promises";
 import { join } from "node:path";
@@ -141,5 +141,5 @@ describe("validateOutputPath on this host", () => {
 		}
 	});
 
-	it("cleanup", () => rmSync(root, { recursive: true, force: true }));
+	afterAll(() => rmSync(root, { recursive: true, force: true }));
 });
