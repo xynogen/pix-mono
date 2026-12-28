@@ -23,7 +23,7 @@ import {
 	getConfig,
 	getToolNamesForType,
 } from "./agent-types.ts";
-import { buildParentContext, extractText } from "./context.ts";
+import { applyTailBudget, buildParentContext, extractText } from "./context.ts";
 import { DEFAULT_AGENTS } from "./default-agents.ts";
 import { detectEnv } from "./env.ts";
 import { resolveModel } from "./model-resolver.ts";
@@ -266,21 +266,15 @@ interface TurnLimitHandle {
  */
 export function attachTurnLimit(
 	session: AgentSession,
-	options: {
-		maxTurns?: number;
-		graceTurns?: number;
-		onTurnEnd?: (turnCount: number) => void;
-		onTextDelta?: (delta: string, fullText: string) => void;
-		onToolActivity?: (activity: ToolActivity) => void;
-		onAssistantUsage?: (
-			usage: { input: number; output: number; cacheWrite: number },
-			generationMs: number,
-		) => void;
-		onCompaction?: (info: {
-			reason: "manual" | "threshold" | "overflow";
-			tokensBefore: number;
-		}) => void;
-	},
+	options: Pick<
+		RunOptions,
+		| "maxTurns"
+		| "onTurnEnd"
+		| "onTextDelta"
+		| "onToolActivity"
+		| "onAssistantUsage"
+		| "onCompaction"
+	> & { graceTurns?: number },
 ): TurnLimitHandle {
 	let turnCount = 0;
 	let softLimitReached = false;
@@ -749,37 +743,10 @@ async function promptWithTurnLimit(
 	const { ctx, agentConfig, options } = run;
 	// Build the effective prompt first: it can throw, and nothing is attached yet.
 	const parentContext = options.inheritContext ? buildParentContext(ctx) : "";
-	const effectivePrompt = parentContext ? parentContext + prompt : prompt;
-
-	// Track turns for graceful max_turns enforcement via the shared helper.
-	const maxTurns = normalizeMaxTurns(options.maxTurns ?? agentConfig?.maxTurns);
-	const turnLimit = attachTurnLimit(session, {
-		maxTurns,
-		onTurnEnd: options.onTurnEnd,
-		onTextDelta: options.onTextDelta,
-		onToolActivity: options.onToolActivity,
-		onAssistantUsage: options.onAssistantUsage,
-		onCompaction: options.onCompaction,
+	return resumeAgent(session, parentContext + prompt, {
+		...options,
+		maxTurns: options.maxTurns ?? agentConfig?.maxTurns,
 	});
-
-	const collector = collectResponseText(session);
-	const cleanupAbort = forwardAbortSignal(session, options.signal);
-
-	try {
-		options.signal?.throwIfAborted();
-		await session.prompt(effectivePrompt);
-	} finally {
-		turnLimit.unsubscribe();
-		collector.unsubscribe();
-		cleanupAbort();
-	}
-
-	const responseText = collector.getText().trim() || getLastAssistantText(session);
-	return {
-		responseText,
-		aborted: turnLimit.wasAborted(),
-		steered: turnLimit.wasSteered(),
-	};
 }
 
 export async function runAgent(
@@ -813,21 +780,16 @@ export interface ResumeResult {
 export async function resumeAgent(
 	session: AgentSession,
 	prompt: string,
-	options: {
-		maxTurns?: number;
-		onTurnEnd?: (turnCount: number) => void;
-		onTextDelta?: (delta: string, fullText: string) => void;
-		onToolActivity?: (activity: ToolActivity) => void;
-		onAssistantUsage?: (
-			usage: { input: number; output: number; cacheWrite: number },
-			generationMs: number,
-		) => void;
-		onCompaction?: (info: {
-			reason: "manual" | "threshold" | "overflow";
-			tokensBefore: number;
-		}) => void;
-		signal?: AbortSignal;
-	} = {},
+	options: Pick<
+		RunOptions,
+		| "maxTurns"
+		| "onTurnEnd"
+		| "onTextDelta"
+		| "onToolActivity"
+		| "onAssistantUsage"
+		| "onCompaction"
+		| "signal"
+	> = {},
 ): Promise<ResumeResult> {
 	const collector = collectResponseText(session);
 	const cleanupAbort = forwardAbortSignal(session, options.signal);
@@ -895,33 +857,11 @@ function formatMessageParts(messages: AgentSession["messages"]): string[] {
 	return parts;
 }
 
-/** Tail-anchored char budget: keep the most recent parts, drop the oldest. */
-function applyTailBudget(parts: string[], maxChars: number): string {
-	if (parts.length === 0) return "";
-
-	let budget = maxChars;
-	let firstKept = parts.length;
-	for (let i = parts.length - 1; i >= 0; i--) {
-		const part = parts[i];
-		if (!part) break;
-		const cost = part.length + (i < parts.length - 1 ? 2 : 0);
-		if (budget - cost < 0) break;
-		budget -= cost;
-		firstKept = i;
-	}
-
-	const omitted = firstKept;
-	const kept = parts.slice(firstKept);
-	const marker =
-		omitted > 0
-			? `[\u2026truncated: ${omitted} earlier ${omitted === 1 ? "entry" : "entries"} omitted]\n\n`
-			: "";
-
-	return marker + kept.join("\n\n");
-}
+const truncatedMarker = (omitted: number, noun: string) =>
+	`[\u2026truncated: ${omitted} earlier ${noun} omitted]`;
 
 export function getAgentConversation(session: AgentSession, maxChars = 30_000): string {
-	return applyTailBudget(formatMessageParts(session.messages), maxChars);
+	return applyTailBudget(formatMessageParts(session.messages), maxChars, truncatedMarker);
 }
 
 /**
@@ -946,5 +886,5 @@ export function getAgentLastTurns(session: AgentSession, turns: number, maxChars
 
 	const turnGroups = groups.filter((g) => g.some((m) => m.role === "assistant"));
 	const kept = turnGroups.slice(-Math.max(1, Math.floor(turns)));
-	return applyTailBudget(formatMessageParts(kept.flat()), maxChars);
+	return applyTailBudget(formatMessageParts(kept.flat()), maxChars, truncatedMarker);
 }

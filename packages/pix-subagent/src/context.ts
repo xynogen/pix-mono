@@ -13,6 +13,31 @@ export function extractText(content: unknown[]): string {
 }
 
 /**
+ * Join transcript parts within a character budget. Keeps the most recent parts, drops the
+ * oldest, and puts `marker` above them when something was dropped.
+ */
+export function applyTailBudget(
+	parts: string[],
+	maxChars: number,
+	marker: (omitted: number, noun: string) => string,
+): string {
+	let budget = maxChars;
+	let firstKept = parts.length; // index of the first part we keep
+	for (let i = parts.length - 1; i >= 0; i--) {
+		const part = parts[i];
+		if (!part) break;
+		// Account for the "\n\n" separator between parts (except the last one)
+		const cost = part.length + (i < parts.length - 1 ? 2 : 0);
+		if (budget - cost < 0) break;
+		budget -= cost;
+		firstKept = i;
+	}
+	const head =
+		firstKept > 0 ? `${marker(firstKept, firstKept === 1 ? "entry" : "entries")}\n\n` : "";
+	return head + parts.slice(firstKept).join("\n\n");
+}
+
+/**
  * Build a text representation of the parent conversation context.
  * Used when inherit_context is true to give the subagent visibility
  * into what has been discussed/done so far.
@@ -49,32 +74,11 @@ export function buildParentContext(ctx: ExtensionContext, maxChars = 40_000): st
 
 	if (parts.length === 0) return "";
 
-	// Tail-anchored budget: walk from the end, accumulating lengths (each part
-	// separated by "\n\n"), until the budget is exhausted.
-	let budget = maxChars;
-	let firstKept = parts.length; // index of the first part we keep
-	for (let i = parts.length - 1; i >= 0; i--) {
-		// Account for the "\n\n" separator between parts (except the last one)
-		const part = parts[i];
-		if (!part) break;
-		const cost = part.length + (i < parts.length - 1 ? 2 : 0);
-		if (budget - cost < 0) break;
-		budget -= cost;
-		firstKept = i;
-	}
-
-	const omitted = firstKept;
-	const kept = parts.slice(firstKept);
-	const marker =
-		omitted > 0
-			? `[…earlier context omitted (${omitted} older ${omitted === 1 ? "entry" : "entries"})]\n\n`
-			: "";
-
 	return `# Parent Conversation Context
 The following is the conversation history from the parent session that spawned you.
 Use this context to understand what has been discussed and decided so far.
 
-${marker}${kept.join("\n\n")}
+${applyTailBudget(parts, maxChars, (omitted, noun) => `[…earlier context omitted (${omitted} older ${noun})]`)}
 
 ---
 # Your Task (below)

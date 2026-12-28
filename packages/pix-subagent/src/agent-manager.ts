@@ -6,7 +6,6 @@
  * auto-started as running agents complete.
  */
 
-import type { Api, Model } from "@xynogen/pix-data/ai";
 import { onAbort } from "@xynogen/pix-runtime/abort";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import type { AgentSession, ExtensionAPI, ExtensionContext } from "@xynogen/pix-runtime/host";
@@ -14,7 +13,7 @@ import { uniqueLfid } from "@xynogen/pix-runtime/lfid";
 import {
 	resumeAgent as _resumeAgentReal,
 	runAgent as _runAgentReal,
-	type ToolActivity,
+	type RunOptions,
 } from "./agent-runner.ts";
 
 // ── Test-only injection point ────────────────────────────────────────────────
@@ -38,7 +37,7 @@ export function __resetAgentRunnersForTests(): void {
 }
 
 import { beginAgentActivity } from "@xynogen/pix-runtime";
-import type { AgentInvocation, AgentRecord, SubagentType, ThinkingLevel } from "./types.ts";
+import type { AgentInvocation, AgentRecord, SubagentType } from "./types.ts";
 import { addUsage } from "./usage.ts";
 
 export type OnAgentComplete = (record: AgentRecord) => void;
@@ -61,37 +60,11 @@ interface SpawnArgs {
 	options: SpawnOptions;
 }
 
-interface SpawnOptions {
+interface SpawnOptions extends Omit<RunOptions, "pi" | "agentId"> {
 	description: string;
-	model?: Model<Api>;
-	maxTurns?: number;
-	isolated?: boolean;
-	inheritContext?: boolean;
-	thinkingLevel?: ThinkingLevel;
 	isBackground?: boolean;
 	/** Resolved invocation snapshot captured for UI display. */
 	invocation?: AgentInvocation;
-	/** Parent abort signal — when aborted, the subagent is also stopped. */
-	signal?: AbortSignal;
-	/** Called on tool start/end with activity info (for streaming progress to UI). */
-	onToolActivity?: (activity: ToolActivity) => void;
-	/** Called on streaming text deltas from the assistant response. */
-	onTextDelta?: (delta: string, fullText: string) => void;
-	/** Called when the agent session is created (for accessing session stats). */
-	onSessionCreated?: (session: AgentSession) => void;
-	/** Called at the end of each agentic turn with the cumulative count. */
-	onTurnEnd?: (turnCount: number) => void;
-	/** Called once per assistant message_end with that message's usage delta. */
-	onAssistantUsage?: (
-		usage: { input: number; output: number; cacheWrite: number },
-		generationMs: number,
-	) => void;
-	/** Called when the session successfully compacts. */
-	onCompaction?: (info: CompactionInfo) => void;
-	/** Caller-supplied tool-name subset — intersected (never widens). Omit → type default. */
-	allowedToolNames?: string[];
-	/** Called for config warnings (unknown tool names, extension misconfig). */
-	onWarning?: (message: string) => void;
 }
 
 /**
