@@ -209,6 +209,57 @@ describe("sampling handler", () => {
 		expect(ui.confirm.mock.calls[1]?.[1]).toContain("Bonjour");
 	});
 
+	it("does not call the model when the request aborts during the approval", async () => {
+		const { handleSamplingRequest } = await import("../src/sampling-handler.ts");
+		const controller = new AbortController();
+		const confirm = mock(async (_title: string, _body: string, opts?: { signal?: AbortSignal }) => {
+			controller.abort();
+			return opts?.signal?.aborted === true;
+		});
+
+		await expect(
+			handleSamplingRequest(
+				createOptions({
+					autoApprove: false,
+					ui: { confirm } as unknown as ExtensionUIContext,
+				}),
+				createSamplingRequest({
+					messages: [{ role: "user", content: { type: "text", text: "Hello" } }],
+					maxTokens: 50,
+				}),
+				controller.signal,
+			),
+		).rejects.toThrow("aborted");
+		expect(mocks.complete).not.toHaveBeenCalled();
+	});
+
+	it("shows the full prompt and response in the approval dialogs", async () => {
+		const { handleSamplingRequest } = await import("../src/sampling-handler.ts");
+		const long = `${"word ".repeat(400)}END`;
+		mocks.complete.mockResolvedValue({
+			role: "assistant",
+			content: [{ type: "text", text: long }],
+			provider: model.provider,
+			model: model.id,
+			usage,
+			stopReason: "stop",
+		});
+		const ui = { confirm: mock(async (_title: string, _body: string) => true) };
+
+		await handleSamplingRequest(
+			createOptions({ autoApprove: false, ui: ui as unknown as ExtensionUIContext }),
+			createSamplingRequest({
+				systemPrompt: long,
+				messages: [{ role: "user", content: { type: "text", text: long } }],
+				maxTokens: 50,
+			}),
+		);
+
+		expect(ui.confirm.mock.calls[0]?.[1]).toContain(`System: ${long}`);
+		expect(ui.confirm.mock.calls[0]?.[1]).toContain(`1. user: ${long}`);
+		expect(ui.confirm.mock.calls[1]?.[1]).toContain(long);
+	});
+
 	it("uses model preference hints before the current conversation model", async () => {
 		await runBasicSampling(
 			{

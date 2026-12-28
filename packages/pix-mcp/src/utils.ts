@@ -127,3 +127,9 @@ export function extractToolUiStreamMode(
 	}
 	return undefined;
 }
+
+/** One signal that aborts with the MCP request or the agent run. */
+export function anySignal(...signals: (AbortSignal | undefined)[]): AbortSignal | undefined {
+	const live = signals.filter((signal) => signal !== undefined);
+	return live.length > 0 ? AbortSignal.any(live) : undefined;
+}

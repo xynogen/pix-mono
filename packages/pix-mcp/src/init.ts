@@ -61,6 +61,7 @@ export async function initializeMcp(
 		manager.setElicitationConfig({
 			ui: dialogUI(ctx),
 			allowUrl: hasTerminal(ctx),
+			getSignal: () => ctx.signal,
 		});
 	}
 	const lifecycle = new McpLifecycleManager(manager);

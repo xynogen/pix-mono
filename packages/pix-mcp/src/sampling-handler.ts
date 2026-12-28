@@ -16,7 +16,7 @@ import {
 } from "@xynogen/pix-data/ai";
 import { getUnattendedMode } from "@xynogen/pix-runtime";
 import type { EventBus, ExtensionUIContext, ModelRegistry } from "@xynogen/pix-runtime/host";
-import { truncateAtWord } from "./utils.ts";
+import { anySignal } from "./utils.ts";
 
 export interface SamplingHandlerOptions {
 	serverName: string;
@@ -31,15 +31,17 @@ export interface SamplingHandlerOptions {
 export type ServerSamplingConfig = Omit<SamplingHandlerOptions, "serverName">;
 
 export function registerSamplingHandler(client: Client, options: SamplingHandlerOptions): void {
-	client.setRequestHandler("sampling/createMessage", (request) => {
-		return handleSamplingRequest(options, request as CreateMessageRequest);
+	client.setRequestHandler("sampling/createMessage", (request, ctx) => {
+		return handleSamplingRequest(options, request as CreateMessageRequest, ctx.mcpReq.signal);
 	});
 }
 
 export async function handleSamplingRequest(
 	options: SamplingHandlerOptions,
 	request: CreateMessageRequest,
+	requestSignal?: AbortSignal,
 ): Promise<CreateMessageResult> {
+	const signal = anySignal(requestSignal, options.getSignal());
 	const params = request.params;
 
 	if ("task" in params && params.task) {
@@ -69,6 +71,7 @@ export async function handleSamplingRequest(
 			params.systemPrompt,
 			messages,
 		),
+		signal,
 	);
 
 	const result = await complete(
@@ -83,7 +86,7 @@ export async function handleSamplingRequest(
 			maxTokens: params.maxTokens,
 			temperature: params.temperature,
 			metadata: params.metadata as Record<string, unknown> | undefined,
-			signal: options.getSignal(),
+			signal,
 		},
 	);
 
@@ -92,6 +95,7 @@ export async function handleSamplingRequest(
 		options,
 		"Return MCP sampling response",
 		formatResponseApproval(options.serverName, converted),
+		signal,
 	);
 	return converted;
 }
@@ -106,10 +110,10 @@ function formatRequestApproval(
 		`${serverName} wants to sample ${messages.length} message${messages.length === 1 ? "" : "s"} with ${modelName}.`,
 	];
 	if (systemPrompt) {
-		lines.push(`System: ${truncateAtWord(systemPrompt, 400)}`);
+		lines.push(`System: ${systemPrompt}`);
 	}
 	for (const [index, message] of messages.entries()) {
-		lines.push(`${index + 1}. ${message.role}: ${truncateAtWord(messageText(message), 400)}`);
+		lines.push(`${index + 1}. ${message.role}: ${messageText(message)}`);
 	}
 	return lines.join("\n\n");
 }
@@ -117,7 +121,7 @@ function formatRequestApproval(
 function formatResponseApproval(serverName: string, response: CreateMessageResult): string {
 	const text =
 		response.content.type === "text" ? response.content.text : `[${response.content.type} content]`;
-	return `${serverName} will receive this response from ${response.model}:\n\n${truncateAtWord(text, 1000)}`;
+	return `${serverName} will receive this response from ${response.model}:\n\n${text}`;
 }
 
 function messageText(message: Message): string {
@@ -192,7 +196,9 @@ async function confirmSampling(
 	options: SamplingHandlerOptions,
 	title: string,
 	message: string,
+	signal: AbortSignal | undefined,
 ): Promise<void> {
+	signal?.throwIfAborted();
 	if (options.autoApprove || (options.events && getUnattendedMode(options.events) === "nuclear"))
 		return;
 	if (!options.ui) {
@@ -200,7 +206,8 @@ async function confirmSampling(
 			"MCP sampling requires interactive approval. Set settings.samplingAutoApprove to true to allow it without UI.",
 		);
 	}
-	const approved = await options.ui.confirm(title, message);
+	const approved = await options.ui.confirm(title, message, { signal });
+	signal?.throwIfAborted();
 	if (!approved) {
 		throw new Error("MCP sampling request was declined");
 	}

@@ -174,15 +174,18 @@ describe("McpServerManager sampling", () => {
 
 		const client = mocks.clients[0];
 		const requestHandler = client.setRequestHandler.mock.calls[0][1];
-		await requestHandler({
-			method: "elicitation/create",
-			params: {
-				mode: "url",
-				message: "Connect",
-				elicitationId: "known-id",
-				url: "https://example.com/connect",
+		await requestHandler(
+			{
+				method: "elicitation/create",
+				params: {
+					mode: "url",
+					message: "Connect",
+					elicitationId: "known-id",
+					url: "https://example.com/connect",
+				},
 			},
-		});
+			{ mcpReq: { signal: new AbortController().signal } },
+		);
 		const completionHandler = client.setNotificationHandler.mock.calls[0][1];
 		completionHandler({ params: { elicitationId: "unknown-id" } });
 		completionHandler({ params: { elicitationId: "known-id" } });

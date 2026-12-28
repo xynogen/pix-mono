@@ -56,7 +56,7 @@ exports[`MCP approval surfaces show the delete diff and request disclosure 1`] =
     "Continue · Decline                                                              ",
   ],
   "elicitation-2": [
-    "Query (required)                                                                ",
+    "MCP server demo: Query (required)                                               ",
     "                                                                                ",
     "Enter value                                                                     ",
   ],

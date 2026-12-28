@@ -58,3 +58,63 @@ test("RPC session start does not wait for the orphan dialog", async () => {
 	expect(killed).toEqual(["proc-dev"]);
 	await events.get("session_shutdown")!({}, { ui });
 });
+
+test("a late orphan answer does not kill after session shutdown", async () => {
+	const killed: string[] = [];
+	restores.push(
+		spyOn(ProcManager.prototype, "findOrphans").mockResolvedValue([
+			{ handle: "proc-dev", pgid: 42, command: "serve" },
+		]),
+		spyOn(ProcManager.prototype, "killOrphan").mockImplementation((o) => {
+			killed.push(o.handle);
+		}),
+		spyOn(ProcManager.prototype, "shutdown").mockResolvedValue(undefined),
+	);
+	const asked = Promise.withResolvers<{ title: string; signal?: AbortSignal }>();
+	const answer = Promise.withResolvers<string>();
+	const ui = {
+		custom: async () => undefined,
+		select: (title: string, _options: string[], opts?: { signal?: AbortSignal }) => {
+			asked.resolve({ title, signal: opts?.signal });
+			return answer.promise;
+		},
+		setWidget() {},
+		notify() {},
+	};
+	const { events } = setup();
+	await events.get("session_start")!({}, { mode: "rpc", ui });
+	const prompt = await asked.promise;
+	expect(prompt.title).toStartWith("> [!WARNING]");
+	await events.get("session_shutdown")!({}, { ui });
+	expect(prompt.signal?.aborted).toBe(true);
+	// A host that ignores the abort still answers.
+	answer.resolve("Kill all");
+	await Bun.sleep(0);
+	expect(killed).toEqual([]);
+});
+
+test("Kill all skips a group that is no longer an orphan", async () => {
+	const killed: string[] = [];
+	restores.push(
+		spyOn(ProcManager.prototype, "findOrphans")
+			.mockResolvedValueOnce([
+				{ handle: "proc-dev", pgid: 42, command: "serve" },
+				{ handle: "proc-gone", pgid: 43, command: "serve" },
+			])
+			.mockResolvedValue([{ handle: "proc-dev", pgid: 42, command: "serve" }]),
+		spyOn(ProcManager.prototype, "killOrphan").mockImplementation((o) => {
+			killed.push(o.handle);
+		}),
+		spyOn(ProcManager.prototype, "shutdown").mockResolvedValue(undefined),
+	);
+	const ui = {
+		custom: async () => undefined,
+		select: async () => "Kill all",
+		setWidget() {},
+		notify() {},
+	};
+	const { events } = setup();
+	await events.get("session_start")!({}, { mode: "tui", ui });
+	expect(killed).toEqual(["proc-dev"]);
+	await events.get("session_shutdown")!({}, { ui });
+});

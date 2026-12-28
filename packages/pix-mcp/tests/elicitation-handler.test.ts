@@ -46,8 +46,15 @@ describe("MCP elicitation", () => {
 		expect(ui.select.mock.calls[0]).toEqual([
 			"MCP Input Request\nServer: github\n\nPlease provide your GitHub username",
 			["Continue", "Decline"],
+			{ signal: undefined },
 		]);
-		expect(ui.input).toHaveBeenCalledWith("GitHub username (required)", undefined);
+		expect(ui.input).toHaveBeenCalledWith(
+			"MCP server github: GitHub username (required)",
+			undefined,
+			{
+				signal: undefined,
+			},
+		);
 		expect(ui.select.mock.calls[2]?.[0]).toContain("GitHub username: octocat");
 		expect(result).toEqual({ action: "accept", content: { username: "octocat" } });
 	});
@@ -78,7 +85,7 @@ describe("MCP elicitation", () => {
 			}),
 		);
 
-		expect(ui.input.mock.calls[1]).toEqual(["Name", "Old"]);
+		expect(ui.input.mock.calls[1]).toEqual(["MCP server demo: Name", "Old", { signal: undefined }]);
 		expect(result).toEqual({ action: "accept", content: { name: "New" } });
 	});
 
@@ -245,6 +252,7 @@ describe("MCP elicitation", () => {
 				"Open this URL in your browser?",
 			].join("\n"),
 			["Open", "Decline"],
+			{ signal: undefined },
 		);
 		expect(mocks.open).toHaveBeenCalledWith(url);
 		expect(onUrlAccepted).toHaveBeenCalledWith("payment-1");
@@ -369,5 +377,81 @@ describe("MCP elicitation", () => {
 				colors: ["Red"],
 			},
 		});
+	});
+
+	for (const abortAt of ["field prompt", "review"]) {
+		it(`cancels when the request aborts at the ${abortAt}`, async () => {
+			const { handleElicitationRequest } = await import("../src/elicitation-handler.ts");
+			const controller = new AbortController();
+			const signals: (AbortSignal | undefined)[] = [];
+			// Answers as if the user was late: the abort lands while the dialog is open.
+			const answer = (stage: string, value: string) => {
+				if (stage === abortAt) controller.abort();
+				return value;
+			};
+			const ui = {
+				select: mock(async (title: string, _options: string[], opts?: { signal?: AbortSignal }) => {
+					signals.push(opts?.signal);
+					if (title.startsWith("MCP Input Request")) return "Continue";
+					if (title.startsWith("Review")) return answer("review", "Submit");
+					return answer("field prompt", "Enter value");
+				}),
+				input: mock(async () => "octocat"),
+				notify: mock(() => {}),
+			};
+
+			const result = await handleElicitationRequest(
+				{ serverName: "demo", ui: ui as any, allowUrl: true },
+				request({
+					mode: "form",
+					message: "Name?",
+					requestedSchema: { type: "object", properties: { name: { type: "string" } } },
+				}),
+				controller.signal,
+			);
+
+			expect(result).toEqual({ action: "cancel" });
+			expect(signals.every((signal) => signal !== undefined)).toBe(true);
+		});
+	}
+
+	it("does not open the URL when the agent run aborts during the dialog", async () => {
+		const { handleElicitationRequest } = await import("../src/elicitation-handler.ts");
+		const controller = new AbortController();
+		const ui = {
+			select: mock(async () => {
+				controller.abort();
+				return "Open";
+			}),
+			notify: mock(() => {}),
+		};
+
+		const result = await handleElicitationRequest(
+			{ serverName: "demo", ui: ui as any, allowUrl: true, getSignal: () => controller.signal },
+			request({ mode: "url", message: "Go", url: "https://example.com", elicitationId: "e1" }),
+		);
+
+		expect(result).toEqual({ action: "cancel" });
+		expect(mocks.open).not.toHaveBeenCalled();
+	});
+
+	it("does not accept when the request aborts while the browser opens", async () => {
+		const { handleElicitationRequest } = await import("../src/elicitation-handler.ts");
+		const controller = new AbortController();
+		mocks.open.mockImplementation(async () => {
+			controller.abort();
+			return undefined as any;
+		});
+		const onUrlAccepted = mock(() => {});
+		const ui = { select: mock(async () => "Open"), notify: mock(() => {}) };
+
+		const result = await handleElicitationRequest(
+			{ serverName: "demo", ui: ui as any, allowUrl: true, onUrlAccepted },
+			request({ mode: "url", message: "Go", url: "https://example.com", elicitationId: "e1" }),
+			controller.signal,
+		);
+
+		expect(result).toEqual({ action: "cancel" });
+		expect(onUrlAccepted).not.toHaveBeenCalled();
 	});
 });

@@ -67,8 +67,9 @@ describe("initializeMcp elicitation config", () => {
 
 		expect(McpServerManager).toHaveBeenCalledWith(ctx.cwd);
 		expect(mocks.managers[0].setElicitationConfig).toHaveBeenCalledWith({
-			ui: ctx.ui,
+			ui: expect.objectContaining({ select: expect.any(Function) }),
 			allowUrl: true,
+			getSignal: expect.any(Function),
 		});
 	});
 
@@ -82,6 +83,7 @@ describe("initializeMcp elicitation config", () => {
 			// Wrapped for markdown titles.
 			ui: expect.objectContaining({ select: expect.any(Function) }),
 			allowUrl: false,
+			getSignal: expect.any(Function),
 		});
 	});
 

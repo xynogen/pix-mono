@@ -210,6 +210,7 @@ export default function pixEnvExtension(pi: ExtensionAPI): void {
 			const result = await showOverlay(ctx.ui, {
 				state: { events: pi.events, source: "pix-env", message: "secret approval" },
 				mode: "confirm",
+				signal: ctx.signal,
 				icon: icon("secret"),
 				title: `Inject Secret${keys.length > 1 ? "s" : ""} — ${list}`,
 				body: [

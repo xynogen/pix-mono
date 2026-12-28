@@ -14,7 +14,6 @@
 
 import { rule } from "@xynogen/pix-pretty/frame";
 import { showOverlay } from "@xynogen/pix-pretty/gate-overlay";
-import { dialogUI } from "@xynogen/pix-pretty/host-ui";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import { createPoller } from "@xynogen/pix-pretty/live-widget";
 import { modalOverlayOptions } from "@xynogen/pix-pretty/modal-frame";
@@ -127,41 +126,42 @@ function register(pi: ExtensionAPI): void {
 		);
 	}
 
+	let orphanPrompt: AbortController | undefined;
+
 	async function askOrphans(ctx: ExtensionContext): Promise<void> {
+		orphanPrompt?.abort();
+		orphanPrompt = new AbortController();
+		const { signal } = orphanPrompt;
 		const orphans = await mgr.findOrphans();
 		if (orphans.length === 0) return;
-		const title = `${orphans.length} orphaned process group(s) from a previous session`;
-		const labels = orphans.map((o) => `${o.handle} (${procLabel(o)})`);
 		// Never kill silently (§3): show, then ask. Keep is first so a reflexive Enter is safe.
-		const choice =
-			typeof ctx.ui.custom === "function"
-				? (
-						await showOverlay(ctx.ui, {
-							mode: "confirm",
-							icon: icon("process"),
-							title,
-							body: labels,
-							choices: [
-								{ value: "Keep all", label: "Keep all", description: "Adopt and track them" },
-								{ value: "Kill all", label: "Kill all", description: "Terminate every group" },
-							],
-							approveValue: ["Keep all", "Kill all"],
-						})
-					).choice
-				: await dialogUI(ctx, "warning").select([`pix-proc: ${title}`, ...labels].join("\n"), [
-						"Keep all",
-						"Kill all",
-					]);
+		const { choice } = await showOverlay(ctx.ui, {
+			mode: "confirm",
+			signal,
+			accent: "warning",
+			icon: icon("process"),
+			title: `${orphans.length} orphaned process group(s) from a previous session`,
+			body: orphans.map((o) => `${o.handle} (${procLabel(o)})`),
+			choices: [
+				{ value: "Keep all", label: "Keep all", description: "Adopt and track them" },
+				{ value: "Kill all", label: "Kill all", description: "Terminate every group" },
+			],
+			approveValue: ["Keep all", "Kill all"],
+		});
+		if (choice !== "Keep all" && choice !== "Kill all") return;
+		// The answer can be late: act only on groups that are still the same orphans.
+		const current = (await mgr.findOrphans()).filter((o) =>
+			orphans.some((p) => p.handle === o.handle && p.pgid === o.pgid),
+		);
+		if (signal.aborted) return;
 		if (choice === "Kill all") {
-			for (const o of orphans) mgr.killOrphan(o);
-			ctx.ui.notify(`Killed ${orphans.length} orphaned process group(s).`, "warning");
+			for (const o of current) mgr.killOrphan(o);
+			ctx.ui.notify(`Killed ${current.length} orphaned process group(s).`, "warning");
 			return;
 		}
-		if (choice === "Keep all") {
-			for (const orphan of orphans) mgr.adoptOrphan(orphan);
-			poller.start();
-			await tick();
-		}
+		for (const orphan of current) mgr.adoptOrphan(orphan);
+		poller.start();
+		await tick();
 	}
 
 	pi.on("session_start", async (_event, ctx) => {
@@ -178,6 +178,7 @@ function register(pi: ExtensionAPI): void {
 	});
 
 	pi.on("session_shutdown", async () => {
+		orphanPrompt?.abort();
 		poller.stop();
 		watcher?.close();
 		watcher = undefined;

@@ -11,6 +11,7 @@ import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import type { ExtensionUIContext } from "@xynogen/pix-runtime/host";
 import open from "open";
 import { loadAjv, loadSdk } from "./sdk.ts";
+import { anySignal } from "./utils.ts";
 
 type ElicitationValue = string | number | boolean | string[] | undefined;
 type FormProperty = ElicitRequestFormParams["requestedSchema"]["properties"][string];
@@ -21,6 +22,7 @@ interface ElicitationHandlerOptions {
 	serverName: string;
 	ui: ElicitationUIContext;
 	allowUrl: boolean;
+	getSignal?: () => AbortSignal | undefined;
 	onUrlAccepted?: (elicitationId: string) => void;
 }
 
@@ -33,18 +35,40 @@ export function registerElicitationHandler(
 	client: Client,
 	options: ElicitationHandlerOptions,
 ): void {
-	client.setRequestHandler("elicitation/create", (request) =>
-		handleElicitationRequest(options, request),
+	client.setRequestHandler("elicitation/create", (request, ctx) =>
+		handleElicitationRequest(options, request, ctx.mcpReq.signal),
 	);
 }
 
 export async function handleElicitationRequest(
 	options: ElicitationHandlerOptions,
 	request: ElicitRequest,
+	requestSignal?: AbortSignal,
 ): Promise<ElicitResult> {
-	return request.params.mode === "url"
-		? handleUrlElicitation(options, request.params)
-		: handleFormElicitation(options, request.params);
+	if (request.params.mode === "url") {
+		return handleUrlElicitation(options, request.params, requestSignal);
+	}
+	const signal = anySignal(requestSignal, options.getSignal?.());
+	const result = await handleFormElicitation(
+		{ ...options, ui: abortableDialogs(options.ui, signal) },
+		request.params,
+	);
+	return signal?.aborted ? { action: "cancel" } : result;
+}
+
+/** Each dialog closes on abort, and an abort does not look like a missing text input. */
+function abortableDialogs(
+	ui: ElicitationUIContext,
+	signal: AbortSignal | undefined,
+): ElicitationUIContext {
+	const dialogs: Pick<ElicitationUIContext, "select" | "input" | "notify"> = {
+		select: (title, choices) => ui.select(title, choices, { signal }),
+		input: (title, placeholder) => ui.input(title, placeholder, { signal }),
+		notify: (message, type) => {
+			if (!signal?.aborted) ui.notify(message, type);
+		},
+	};
+	return Object.assign(Object.create(ui), dialogs);
 }
 
 async function handleFormElicitation(
@@ -61,7 +85,7 @@ async function handleFormElicitation(
 	const values: Record<string, ElicitationValue> = {};
 	const properties = Object.entries(params.requestedSchema.properties);
 	for (const [name, schema] of properties) {
-		const value = await collectValidField(options.ui, params, name, schema);
+		const value = await collectValidField(options, params, name, schema);
 		if (!("value" in value)) return { action: "cancel" };
 		values[name] = value.value;
 	}
@@ -79,27 +103,31 @@ async function handleFormElicitation(
 		const labels = properties.map(
 			([name, schema]) => `${schema.title ?? humanizeName(name)} (${name})`,
 		);
-		const selected = await options.ui.select("Choose a field to edit", labels);
+		const selected = await options.ui.select(
+			`MCP server ${options.serverName}: Choose a field to edit`,
+			labels,
+		);
 		if (selected === undefined) return { action: "cancel" };
 		const property = properties[labels.indexOf(selected)];
 		if (!property) continue;
 		const [name, schema] = property;
-		const value = await collectValidField(options.ui, params, name, schema, values[name]);
+		const value = await collectValidField(options, params, name, schema, values[name]);
 		if (!("value" in value)) return { action: "cancel" };
 		values[name] = value.value;
 	}
 }
 
 async function collectValidField(
-	ui: ElicitationUIContext,
+	options: ElicitationHandlerOptions,
 	params: ElicitRequestFormParams,
 	name: string,
 	schema: FormProperty,
 	current?: ElicitationValue,
 ): Promise<{ cancelled: true } | { cancelled: false; value: ElicitationValue }> {
+	const { ui } = options;
 	const required = params.requestedSchema.required?.includes(name) === true;
 	while (true) {
-		const result = await collectField(ui, params, name, schema, current);
+		const result = await collectField(options, params, name, schema, current);
 		if (!("value" in result)) return result;
 		try {
 			await coerceAndValidateFormValues(
@@ -122,7 +150,7 @@ async function collectValidField(
 }
 
 async function collectField(
-	ui: ElicitationUIContext,
+	{ ui, serverName }: ElicitationHandlerOptions,
 	params: ElicitRequestFormParams,
 	name: string,
 	schema: FormProperty,
@@ -130,6 +158,7 @@ async function collectField(
 ): Promise<{ cancelled: true } | { cancelled: false; value: ElicitationValue }> {
 	const required = params.requestedSchema.required?.includes(name) === true;
 	const title = [
+		`MCP server ${serverName}:`,
 		schema.title ?? humanizeName(name),
 		required ? "(required)" : "",
 		schema.description,
@@ -355,7 +384,9 @@ function formatReview(
 export async function handleUrlElicitation(
 	options: ElicitationHandlerOptions,
 	params: ElicitRequestURLParams,
+	requestSignal?: AbortSignal,
 ): Promise<ElicitResult> {
+	const signal = anySignal(requestSignal, options.getSignal?.());
 	const { ProtocolError, ProtocolErrorCode } = await loadSdk();
 	if (!options.allowUrl)
 		throw new ProtocolError(ProtocolErrorCode.InvalidParams, "URL elicitation is not supported");
@@ -389,7 +420,9 @@ export async function handleUrlElicitation(
 			"Open this URL in your browser?",
 		].join("\n"),
 		["Open", "Decline"],
+		{ signal },
 	);
+	if (signal?.aborted) return { action: "cancel" };
 	if (decision === undefined) return { action: "cancel" };
 	if (decision === "Decline") return { action: "decline" };
 
@@ -399,6 +432,7 @@ export async function handleUrlElicitation(
 		options.ui.notify(`Could not open MCP elicitation URL: ${getErrorMessage(error)}`, "error");
 		return { action: "cancel" };
 	}
+	if (signal?.aborted) return { action: "cancel" };
 	options.onUrlAccepted?.(params.elicitationId);
 	options.ui.notify("Opened browser for MCP elicitation.", "info");
 	return { action: "accept" };
