@@ -16,7 +16,7 @@
 
 import { createHash } from "@xynogen/pix-runtime/crypto";
 import type { ExtensionAPI } from "@xynogen/pix-runtime/host";
-import { NUDGE_ENTRY, type NudgeCard } from "./card.ts";
+import { showNudge } from "./card.ts";
 
 export const LOOP_THRESHOLD = 3;
 const MAX_CYCLE = 5;
@@ -78,13 +78,13 @@ export function createLoopTracker(threshold = LOOP_THRESHOLD) {
 
 export default function registerLoopNudge(pi: ExtensionAPI): void {
 	const track = createLoopTracker();
-	pi.on("tool_result", (event) => {
+	pi.on("tool_result", (event, ctx) => {
 		const tools = track(event.toolName, event.input, event.content, event.isError);
 		if (!tools) return;
 		const reason = loopReason(tools, LOOP_THRESHOLD, event.isError);
 		// Card body = the exact text appended to the model's tool result.
 		const text = `[pix-nudge] ${reason}`;
-		pi.appendEntry<NudgeCard>(NUDGE_ENTRY, {
+		showNudge(pi, ctx, {
 			kind: "loop",
 			summary: `${tools.join(" → ")} ×${LOOP_THRESHOLD}${event.isError ? " same error" : ""}`,
 			body: text,

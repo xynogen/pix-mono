@@ -15,7 +15,7 @@
 
 import type { ExtensionAPI, ToolResultEvent } from "@xynogen/pix-runtime/host";
 import { currentPlatform, type HostOs } from "@xynogen/pix-runtime/platform";
-import { NUDGE_ENTRY, type NudgeCard } from "./card.ts";
+import { showNudge } from "./card.ts";
 
 /** In-bounds array access that satisfies noUncheckedIndexedAccess without casting. */
 function at<T>(arr: T[], i: number): T {
@@ -361,6 +361,7 @@ export default function registerToolsNudge(
 	 * session lacks the tool or loading it failed. Loading a deferred target the way
 	 * tool_search does saves the model a discovery round-trip; the card keeps it visible.
 	 */
+	let host: Parameters<typeof showNudge>[1];
 	const fire = (
 		rule: Pick<Rule, "reason" | "tool" | "hint" | "note">,
 		summary: string,
@@ -382,7 +383,7 @@ export default function registerToolsNudge(
 			}
 		}
 		const text = `[pix-nudge] ${nudge.text}`;
-		pi.appendEntry<NudgeCard>(NUDGE_ENTRY, {
+		showNudge(pi, host, {
 			kind: "tool",
 			summary: `${summary} → ${rule.tool}${nudge.load ? " (loaded)" : ""}`,
 			body: text,
@@ -392,7 +393,8 @@ export default function registerToolsNudge(
 	const append = (event: ToolResultEvent, text: string | undefined) =>
 		text ? { content: [...(event.content ?? []), { type: "text" as const, text }] } : undefined;
 
-	pi.on("tool_result", (event) => {
+	pi.on("tool_result", (event, ctx) => {
+		host = ctx;
 		if (event.toolName === "read" && !event.isError) return append(event, wholeRead(event));
 		if (event.toolName === "grep" && !event.isError) return append(event, identifierGrep(event));
 		if (event.toolName !== "bash") return;

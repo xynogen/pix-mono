@@ -1,7 +1,13 @@
 import { expect, test } from "bun:test";
 import { BODY_PAD } from "@xynogen/pix-pretty/frame";
 import { captureRows, roleTheme, withUiFixture } from "../../../scripts/ui-capture.ts";
-import { CAPABILITY_MESSAGE, NUDGE_ENTRY, nudgeCard, registerNudgeRenderers } from "../src/card.ts";
+import {
+	CAPABILITY_MESSAGE,
+	NUDGE_ENTRY,
+	nudgeCard,
+	registerNudgeRenderers,
+	showNudge,
+} from "../src/card.ts";
 
 const card = {
 	kind: "tool",
@@ -115,4 +121,14 @@ test("a left click on a rendered nudge card toggles its body", async () => {
 	} finally {
 		await fixture.restore();
 	}
+});
+
+test("RPC clients get one line, the terminal only the card", () => {
+	const lines: string[] = [];
+	const pi = { appendEntry: () => {} };
+	const ui = { notify: (message: string) => lines.push(message) };
+	const card = { kind: "tool", summary: "cat → read", body: "x" };
+	showNudge(pi, { mode: "tui", ui }, card);
+	showNudge(pi, { mode: "rpc", ui }, card);
+	expect(lines).toEqual(["Nudge (tool): cat → read"]);
 });

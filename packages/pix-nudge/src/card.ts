@@ -16,6 +16,7 @@ import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import { clickToggle, padIcon } from "@xynogen/pix-pretty/render-row";
 import { Text } from "@xynogen/pix-pretty/tui";
 import type { ExtensionAPI } from "@xynogen/pix-runtime/host";
+import { isRpcClient } from "@xynogen/pix-runtime/platform";
 
 export const NUDGE_ENTRY = "pix-nudge";
 export const CAPABILITY_MESSAGE = "pix-capability-nudge";
@@ -54,6 +55,18 @@ export function nudgeCard(card: NudgeCard, expanded: boolean, theme: CardTheme) 
 		render: (width: number): string[] => [...head.render(width), ...body.render(width)],
 		invalidate: () => head.invalidate(),
 	};
+}
+
+type NudgeContext = { mode?: string; ui?: { notify(message: string, type?: "info"): void } };
+
+/** Store the card for the terminal. RPC clients drop entries, so they get one line instead. */
+export function showNudge(
+	pi: Pick<ExtensionAPI, "appendEntry">,
+	ctx: NudgeContext | undefined,
+	card: NudgeCard,
+): void {
+	pi.appendEntry<NudgeCard>(NUDGE_ENTRY, card);
+	if (isRpcClient(ctx)) ctx?.ui?.notify(`Nudge (${card.kind}): ${card.summary}`, "info");
 }
 
 /** Register both renderers once per factory run. */
