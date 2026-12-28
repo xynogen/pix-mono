@@ -33,7 +33,7 @@
 		"./file-view": "./src/file-view.ts",
 		"./render-row": "./src/render-row.ts",
 		"./text": "./src/text.ts",
-		"./prompt-markdown": "./src/prompt-markdown.ts",
+		"./host-ui": "./src/host-ui.ts",
 		"./sanitize": "./src/sanitize.ts",
 		"./widget-format": "./src/widget-format.ts",
 		"./resize": "./src/resize.ts",

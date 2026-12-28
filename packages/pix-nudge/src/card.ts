@@ -12,11 +12,11 @@
  */
 
 import { bodyBlock } from "@xynogen/pix-pretty/frame";
+import { notifyRpc } from "@xynogen/pix-pretty/host-ui";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import { clickToggle, padIcon } from "@xynogen/pix-pretty/render-row";
 import { Text } from "@xynogen/pix-pretty/tui";
 import type { ExtensionAPI } from "@xynogen/pix-runtime/host";
-import { isRpcClient } from "@xynogen/pix-runtime/platform";
 
 export const NUDGE_ENTRY = "pix-nudge";
 export const CAPABILITY_MESSAGE = "pix-capability-nudge";
@@ -66,7 +66,7 @@ export function showNudge(
 	card: NudgeCard,
 ): void {
 	pi.appendEntry<NudgeCard>(NUDGE_ENTRY, card);
-	if (isRpcClient(ctx)) ctx?.ui?.notify(`Nudge (${card.kind}): ${card.summary}`, "info");
+	notifyRpc(ctx, `Nudge (${card.kind}): ${card.summary}`);
 }
 
 /** Register both renderers once per factory run. */

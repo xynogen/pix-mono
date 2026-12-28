@@ -10,7 +10,7 @@
  */
 
 import type { OverlayChoice, OverlayConfig, OverlayResult, SudoConfig } from "./gate-overlay.ts";
-import { codeBlock, promptMarkdown } from "./prompt-markdown.ts";
+import { codeBlock, promptMarkdown } from "./host-ui.ts";
 
 export interface SelectUI {
 	select?(
@@ -28,13 +28,9 @@ export interface SelectUI {
 /** Body line for the TUI, where the tool card is visible. `select()` shows `config.command` instead. */
 export const COMMAND_HINT = "Review the command in the tool card below.";
 
-/** The overlay accent as a colored block: red, yellow or the theme accent. */
-const ADMONITIONS: Record<string, string> = { error: "CAUTION", warning: "WARNING" };
-
 /** Title and body in a colored block, then the command in its own block. */
 function cardMarkdown(config: OverlayConfig, body: string[]): string {
-	const quoted = promptMarkdown([config.title, ...body].join("\n")).replace(/^/gm, "> ");
-	const text = `> [!${ADMONITIONS[config.accent ?? ""] ?? "NOTE"}]\n${quoted}`;
+	const text = promptMarkdown([config.title, ...body].join("\n"), config.accent);
 	return config.command ? `${text}\n\n${codeBlock(config.command, "sh")}` : text;
 }
 

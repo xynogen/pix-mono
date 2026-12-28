@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { confirmOverlay } from "../src/confirm.ts";
 import { COMMAND_HINT, type SudoConfig, showOverlay } from "../src/gate-overlay.ts";
-import { markdownUI } from "../src/prompt-markdown.ts";
+import { dialogUI } from "../src/host-ui.ts";
 import { selectOverlay } from "../src/select-fallback.ts";
 
 /** RPC host: custom() resolves undefined without building the component. */
@@ -169,23 +169,24 @@ test("prompt text cannot format the card or close the command block", async () =
 	);
 });
 
-test("dialog titles become markdown, URLs stay literal and options stay as is", async () => {
+test("plain dialogs are markdown in RPC only; URLs stay literal and options stay", async () => {
 	const seen: unknown[] = [];
-	const ui = markdownUI({
+	const host = {
 		select: async (title: string, options: string[]) => void seen.push(title, options) as undefined,
 		input: async () => undefined,
 		confirm: async (title: string, message: string) => seen.push(title, message) > 0,
-	});
+	};
+	expect(dialogUI({ mode: "tui", ui: host })).toBe(host);
+	const ui = dialogUI({ mode: "rpc", ui: host });
 	await ui.select("MCP Request\nhttps://a.dev/x_y", ["a_b"]);
 	await ui.confirm("Approve", "Server: a_b");
 	expect(seen).toEqual([
-		"**MCP Request**\n\n```\nhttps://a.dev/x_y\n```",
+		"> [!NOTE]\n> **MCP Request**\n> \n> ```\n> https://a.dev/x_y\n> ```",
 		["a_b"],
-		"**Approve**",
+		"> [!NOTE]\n> **Approve**",
 		"Server: a\\_b",
 	]);
 });
-
 test("the accent picks the block color", async () => {
 	const ui = rpcUI((o) => o[0]);
 	for (const accent of ["error", "warning", "accent"])

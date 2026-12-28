@@ -19,12 +19,13 @@
  *                                    (never for chained commands or the circuit breaker)
  */
 
+import { paint } from "@xynogen/pix-pretty/host-ui";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import { getUnattendedMode } from "@xynogen/pix-runtime";
 import type { ExtensionAPI, ExtensionContext } from "@xynogen/pix-runtime/host";
 import { once } from "@xynogen/pix-runtime/once";
 import { PATH_ACCESS, type PathDecision, type PathRequest } from "@xynogen/pix-runtime/path-access";
-import { currentPlatform, isRpcClient } from "@xynogen/pix-runtime/platform";
+import { currentPlatform } from "@xynogen/pix-runtime/platform";
 import {
 	type BashCommandCheck,
 	buildRules,
@@ -291,9 +292,7 @@ function notifyApproved(ctx: ExtensionContext, highest: Concern): void {
 				: "accent";
 	ctx.ui.notify(
 		`${highest.icon} ` +
-			(isRpcClient(ctx)
-				? `Approved ${highest.label.toLowerCase()} command`
-				: ctx.ui.theme.fg(severityColor, `Approved ${highest.label.toLowerCase()} command`)),
+			paint(ctx, severityColor, `Approved ${highest.label.toLowerCase()} command`),
 		"info",
 	);
 }
@@ -311,7 +310,7 @@ async function decideConcerns(
 	// They fall through to the interactive dialog (or the no-UI block below).
 	if (breaker && unattendedGateDecision(pi.events, highest.tier) === "allow") {
 		ctx.ui.notify(
-			`${icon("status.blocked")} ${isRpcClient(ctx) ? "CIRCUIT BREAKER" : ctx.ui.theme.fg("error", "CIRCUIT BREAKER")} — refused even under YOLO; confirm manually`,
+			`${icon("status.blocked")} ${paint(ctx, "error", "CIRCUIT BREAKER")} — refused even under YOLO; confirm manually`,
 			"error",
 		);
 	}

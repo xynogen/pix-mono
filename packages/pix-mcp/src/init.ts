@@ -1,10 +1,10 @@
-import { markdownUI } from "@xynogen/pix-pretty/prompt-markdown";
+import { dialogUI } from "@xynogen/pix-pretty/host-ui";
 import { showTransientMessage } from "@xynogen/pix-pretty/transient-error";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import { existsSync } from "@xynogen/pix-runtime/fs";
 import type { ExtensionAPI, ExtensionContext } from "@xynogen/pix-runtime/host";
 import { ioTimeoutMs } from "@xynogen/pix-runtime/io";
-import { hasTerminal, isRpcClient } from "@xynogen/pix-runtime/platform";
+import { hasTerminal } from "@xynogen/pix-runtime/platform";
 import { throwIfAborted } from "./abort.ts";
 import { loadMcpConfig } from "./config.ts";
 import { serverConnector } from "./connect.ts";
@@ -29,9 +29,6 @@ import { buildToolMetadata, totalToolCount } from "./tool-metadata.ts";
 import type { ToolMetadata } from "./types.ts";
 import { UiResourceHandler } from "./ui-resource-handler.ts";
 import { openUrl, parallelLimit } from "./utils.ts";
-
-/** RPC clients render markdown in dialogs; the terminal would show its source. */
-const dialogUI = (ctx: ExtensionContext) => (isRpcClient(ctx) ? markdownUI(ctx.ui) : ctx.ui);
 
 const FAILURE_BACKOFF_MS = 60 * 1000;
 
