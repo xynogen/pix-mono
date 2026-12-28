@@ -4,7 +4,8 @@
  * `~/.pi/agent` (Windows `os.homedir()` follows USERPROFILE, not HOME).
  * Tests that set their own HOME/agent dir still override this.
  */
-import { mkdtempSync, realpathSync } from "node:fs";
+import { afterAll } from "bun:test";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -16,10 +17,21 @@ if (process.platform === "win32") {
 	process.env.TMP = temp;
 }
 
-const home = mkdtempSync(join(tmpdir(), "pix-test-home-"));
+// `--isolate` runs this preload once per test file and keeps the env, so remember the real
+// temp root: without it each sandbox would nest inside the previous, already removed one.
+const tempRoot = process.env.PIX_TEST_TMPROOT ?? tmpdir();
+process.env.PIX_TEST_TMPROOT = tempRoot;
+const home = mkdtempSync(join(tempRoot, "pix-test-home-"));
 process.env.HOME = home;
 process.env.USERPROFILE = home;
 process.env.PI_CODING_AGENT_DIR = join(home, ".pi", "agent");
+// Temp files that tests and the code under test create live here, so one removal clears them.
+const temp = join(home, "tmp");
+mkdirSync(temp);
+process.env.TMPDIR = temp;
+process.env.TEMP = temp;
+process.env.TMP = temp;
+afterAll(() => rmSync(home, { recursive: true, force: true }));
 
 // User settings in the shell must not change test results. CI has none of these,
 // so a developer machine must match it. Tests that need one set it themselves.
