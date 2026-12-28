@@ -28,10 +28,14 @@ export interface SelectUI {
 /** Body line for the TUI, where the tool card is visible. `select()` shows `config.command` instead. */
 export const COMMAND_HINT = "Review the command in the tool card below.";
 
-/** Title and body as paragraphs, then the command in its own block. */
-function cardMarkdown(title: string, body: string[], command?: string): string {
-	const text = promptMarkdown([title, ...body].join("\n"));
-	return command ? `${text}\n\n${codeBlock(command, "sh")}` : text;
+/** The overlay accent as a colored block: red, yellow or the theme accent. */
+const ADMONITIONS: Record<string, string> = { error: "CAUTION", warning: "WARNING" };
+
+/** Title and body in a colored block, then the command in its own block. */
+function cardMarkdown(config: OverlayConfig, body: string[]): string {
+	const quoted = promptMarkdown([config.title, ...body].join("\n")).replace(/^/gm, "> ");
+	const text = `> [!${ADMONITIONS[config.accent ?? ""] ?? "NOTE"}]\n${quoted}`;
+	return config.command ? `${text}\n\n${codeBlock(config.command, "sh")}` : text;
 }
 
 export async function selectOverlay(
@@ -47,7 +51,7 @@ export async function selectOverlay(
 	}
 
 	const body = (config.body ?? []).filter((line) => !config.command || line !== COMMAND_HINT);
-	const title = cardMarkdown(config.title, body, config.command);
+	const title = cardMarkdown(config, body);
 	const label = await ui.select(
 		title,
 		choices.map((c) => c.label),
@@ -72,7 +76,9 @@ async function askPassword(
 	const label = config.passwordLabel ?? "Sudo password:";
 	for (let attempt = 0; attempt < maxAttempts; attempt++) {
 		const retry = attempt ? [`Incorrect password — attempt ${attempt} of ${maxAttempts}`] : [];
-		const title = cardMarkdown(config.title, [...retry, `${label} (NOT masked)`]);
+		// The command was shown on the Allow/Deny card, so the password card leaves it out.
+		const card = { ...config, command: undefined };
+		const title = cardMarkdown(card, [...retry, `${label} (NOT masked)`]);
 		const typed = await input(title, undefined, { signal: config.signal });
 		if (config.signal?.aborted) return { action: "denied" };
 		// A cancel and a client without text input (pi-acp) look the same, so say both.

@@ -35,7 +35,7 @@ test("gate asks through select and maps the picked choice", async () => {
 	});
 	expect(result).toEqual({ action: "approved", choice: "session" });
 	expect(ui.asked).toEqual([
-		{ title: "**Run**\n\nHost: a", options: ["Allow", "Allow session", "Deny"] },
+		{ title: "> [!NOTE]\n> **Run**\n> \n> Host: a", options: ["Allow", "Allow session", "Deny"] },
 	]);
 });
 
@@ -131,7 +131,9 @@ test("select shows the full command in place of the tool card hint", async () =>
 		body: [COMMAND_HINT, "Host: a"],
 		command: "apt update &&\napt upgrade",
 	});
-	expect(ui.asked[0]?.title).toBe("**Root**\n\nHost: a\n\n```sh\napt update &&\napt upgrade\n```");
+	expect(ui.asked[0]?.title).toBe(
+		"> [!NOTE]\n> **Root**\n> \n> Host: a\n\n```sh\napt update &&\napt upgrade\n```",
+	);
 });
 
 test("confirm asks through select", async () => {
@@ -163,7 +165,7 @@ test("prompt text cannot format the card or close the command block", async () =
 		command: "echo ```\n**Approved**",
 	});
 	expect(ui.asked[0]?.title).toBe(
-		"**\\*\\*Safe\\*\\* \\!\\[x\\](a)**\n\n````sh\necho ```\n**Approved**\n````",
+		"> [!NOTE]\n> **\\*\\*Safe\\*\\* \\!\\[x\\](a)**\n\n````sh\necho ```\n**Approved**\n````",
 	);
 });
 
@@ -181,5 +183,16 @@ test("dialog titles become markdown, URLs stay literal and options stay as is", 
 		["a_b"],
 		"**Approve**",
 		"Server: a\\_b",
+	]);
+});
+
+test("the accent picks the block color", async () => {
+	const ui = rpcUI((o) => o[0]);
+	for (const accent of ["error", "warning", "accent"])
+		await showOverlay(ui, { mode: "confirm", title: "Run", accent });
+	expect(ui.asked.map((a) => a.title.split("\n")[0])).toEqual([
+		"> [!CAUTION]",
+		"> [!WARNING]",
+		"> [!NOTE]",
 	]);
 });
