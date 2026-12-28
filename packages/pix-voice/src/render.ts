@@ -9,8 +9,6 @@
 import { type BodyCardSpec, bodyCardRenderer } from "@xynogen/pix-pretty/tool-card";
 import { Text } from "@xynogen/pix-pretty/tui";
 
-export type { BodyCardSpec as CompactRendererConfig };
-
 /** Build a `renderResult` with a bounded dim preview and optional compact terminal row. */
 export function makeRenderResult<TDetails>(config?: BodyCardSpec<TDetails>) {
 	// Preview cap is intentionally generous — dimming already de-emphasises the body, so we only

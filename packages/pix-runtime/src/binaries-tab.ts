@@ -12,11 +12,7 @@ import { readBinaryStore, setBinaryChoice, syncBinaryStore } from "./binaries/st
 import { getErrorMessage } from "./errors.ts";
 import { type IconKey, icon } from "./icon-catalog.ts";
 import { ListFilter } from "./list-filter.ts";
-
-export interface TabTheme {
-	fg(color: string, text: string): string;
-	bold(text: string): string;
-}
+import type { TabTheme } from "./tab-bar.ts";
 
 interface BinariesTabOptions {
 	env: NodeJS.ProcessEnv;

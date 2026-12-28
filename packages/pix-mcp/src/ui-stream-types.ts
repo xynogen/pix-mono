@@ -18,7 +18,6 @@ export const visualizationStreamPhaseSchema = z.enum([
 export type VisualizationStreamPhase = z.infer<typeof visualizationStreamPhaseSchema>;
 
 export const visualizationStreamFrameTypeSchema = z.enum(["patch", "checkpoint", "final"]);
-export type VisualizationStreamFrameType = z.infer<typeof visualizationStreamFrameTypeSchema>;
 
 export const visualizationStreamStatusSchema = z.enum(["ok", "error"]);
 export type VisualizationStreamStatus = z.infer<typeof visualizationStreamStatusSchema>;

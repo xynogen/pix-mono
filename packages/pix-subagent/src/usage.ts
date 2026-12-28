@@ -33,5 +33,4 @@ export {
 	getSessionContextPercent,
 	getSessionContextUsage,
 	type SessionLike,
-	type SessionStatsLike,
 } from "@xynogen/pix-pretty/widget-format";

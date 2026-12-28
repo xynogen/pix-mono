@@ -126,20 +126,9 @@ export {
 	UI_STREAM_HOST_CONTEXT_KEY,
 	UI_STREAM_REQUEST_META_KEY,
 	UI_STREAM_STRUCTURED_CONTENT_KEY,
-	type UiStreamHostContext,
 	type UiStreamMode,
 	type UiStreamSummary,
-	uiStreamCallToolResultSchema,
-	uiStreamHostContextSchema,
-	uiStreamModeSchema,
 	type VisualizationStreamEnvelope,
-	type VisualizationStreamFrameType,
-	type VisualizationStreamPhase,
-	type VisualizationStreamStatus,
-	visualizationStreamEnvelopeSchema,
-	visualizationStreamFrameTypeSchema,
-	visualizationStreamPhaseSchema,
-	visualizationStreamStatusSchema,
 } from "./ui-stream-types.ts";
 
 export interface UiMessageParams {

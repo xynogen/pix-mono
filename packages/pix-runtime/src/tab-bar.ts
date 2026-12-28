@@ -8,7 +8,7 @@
 
 import { decodeKittyPrintable, Key, matchesKey, visibleWidth } from "@earendil-works/pi-tui";
 
-interface TabTheme {
+export interface TabTheme {
 	fg(color: string, text: string): string;
 	bold(text: string): string;
 }

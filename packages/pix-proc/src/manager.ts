@@ -702,5 +702,3 @@ export function keySequence(key: string): string | undefined {
 	const code = ch.toUpperCase().charCodeAt(0);
 	return code >= 64 && code <= 95 ? String.fromCharCode(code & 31) : undefined;
 }
-
-export { MAX_LOG_LINES };

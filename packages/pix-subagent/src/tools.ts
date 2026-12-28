@@ -45,22 +45,17 @@ import type { AgentActivity, AgentDetails, AgentInvocation } from "./types.ts";
 import { getSessionContextUsage, type SessionLike } from "./usage.ts";
 
 export {
-	describeActivity,
 	fmtTokenCount,
 	formatContext,
 	formatMs,
-	formatSpeed,
 	formatTokens,
 	formatToolUses,
 	formatTurns,
-	SPINNER,
-	TOOL_DISPLAY,
 } from "@xynogen/pix-pretty/widget-format";
 export {
 	formatAgentCall,
 	formatAgentCompletedLine,
 	formatAgentFinishedLine,
-	formatAgentRunningLine,
 } from "./tool-render.ts";
 export type { AgentActivity, AgentDetails, Theme } from "./types.ts";
 

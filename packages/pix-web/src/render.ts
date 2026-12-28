@@ -3,8 +3,6 @@
 import { type BodyCardSpec, bodyCardRenderer } from "@xynogen/pix-pretty/tool-card";
 import { Text } from "@xynogen/pix-pretty/tui";
 
-export type { BodyCardSpec as CompactRendererConfig };
-
 /** Build a `renderResult` with a Markdown body whose tail fades, plus a compact terminal row. */
 export function makeRenderResult<TDetails>(config?: BodyCardSpec<TDetails>) {
 	// Preview budget in rendered rows; the last few fade out. Expand shows the full page.

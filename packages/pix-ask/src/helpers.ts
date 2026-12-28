@@ -1,7 +1,7 @@
 import { getMarkdownTheme, type MarkdownTheme } from "@xynogen/pix-pretty/tui";
-import type { OptionData, QuestionData } from "./schema.ts";
-import { SENTINEL_CHAT, SENTINEL_FREEFORM, SENTINEL_NEXT } from "./schema.ts";
-import type { AnswerKind, QuestionAnswer } from "./types.ts";
+import type { QuestionData } from "./schema.ts";
+import { SENTINEL_FREEFORM, SENTINEL_NEXT } from "./schema.ts";
+import type { QuestionAnswer } from "./types.ts";
 
 // ── Markdown theme ─────────────────────────────────────────────────────
 
@@ -66,8 +66,4 @@ export function buildResponseText(answers: QuestionAnswer[], questions: Question
 	return `User answered: ${segs.join(". ")}.${tail}`;
 }
 
-// ── Scroll indicator ───────────────────────────────────────────────────
-
-export type { AnswerKind, OptionData, QuestionData };
-// Re-export sentinel constants so callers don't need to import schema directly
-export { SENTINEL_CHAT, SENTINEL_FREEFORM, SENTINEL_NEXT };
+export type { QuestionData };
