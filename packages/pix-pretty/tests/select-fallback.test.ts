@@ -4,14 +4,16 @@ import { COMMAND_HINT, type SudoConfig, showOverlay } from "../src/gate-overlay.
 import { type SecretDialog, selectOverlay } from "../src/select-fallback.ts";
 
 /** RPC host: custom() resolves undefined without building the component. */
-function rpcUI(pick: (options: string[]) => string | undefined, delayMs = 0) {
+function rpcUI(pick: (options: string[]) => string | undefined) {
 	const asked: { title: string; options: string[] }[] = [];
+	const opts: unknown[] = [];
 	return {
 		asked,
+		opts,
 		custom: async () => undefined,
-		select: async (title: string, options: string[]) => {
+		select: async (title: string, options: string[], o?: unknown) => {
 			asked.push({ title, options });
-			await Bun.sleep(delayMs);
+			opts.push(o);
 			return pick(options);
 		},
 	};
@@ -58,11 +60,10 @@ test("gate denies on deny, dismissal and unknown answers", async () => {
 	).toEqual({ action: "denied" });
 });
 
-test("gate reports an expired dialog as a timeout", async () => {
-	const ui = rpcUI(() => undefined, 20);
-	expect(await showOverlay(ui, { mode: "confirm", title: "Run", timeoutMs: 5 })).toEqual({
-		action: "timeout",
-	});
+test("gate gives the host dialog no timer", async () => {
+	const ui = rpcUI((o) => o[0]);
+	await showOverlay(ui, { mode: "confirm", title: "Run", timeoutMs: 5 });
+	expect(ui.opts).toEqual([{ signal: undefined }]);
 });
 
 test("an approval that arrives after an abort is denied", async () => {

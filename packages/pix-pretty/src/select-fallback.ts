@@ -3,6 +3,8 @@
  *
  * In RPC mode (ACP clients) `ui.custom()` resolves undefined without building the
  * component. The same decision is then asked through the host's `select()` dialog.
+ * No timer here: these clients run long, unattended work, so a prompt waits for an
+ * answer or an abort. `timeoutMs` applies to the TUI overlay only.
  * A password is typed in a masked desktop dialog on the machine that runs Pi,
  * or, when the user sets `gate.passwordInput: "client"`, in the client's unmasked input.
  */
@@ -14,24 +16,20 @@ import type { OverlayChoice, OverlayConfig, OverlayResult, SudoConfig } from "./
 import { stripEscapes } from "./sanitize.ts";
 
 export interface SelectUI {
-	notify?(message: string, type?: "info" | "warning" | "error"): void;
 	select?(
 		title: string,
 		options: string[],
-		opts?: { signal?: AbortSignal; timeout?: number },
+		opts?: { signal?: AbortSignal },
 	): Promise<string | undefined>;
 	input?(
 		title: string,
 		placeholder?: string,
-		opts?: { signal?: AbortSignal; timeout?: number },
+		opts?: { signal?: AbortSignal },
 	): Promise<string | undefined>;
 }
 
 /** Body line for the TUI, where the tool card is visible. `select()` shows `config.command` instead. */
 export const COMMAND_HINT = "Review the command in the tool card below.";
-
-/** Typing time for the desktop dialog, which cannot report keypresses to stop the prompt timer. */
-const SECRET_TIMEOUT_MS = 120_000;
 
 /** Seam for tests: no real dialog may open. */
 export interface SecretDialog {
@@ -49,11 +47,8 @@ function clientDialog(ui: SelectUI): SecretDialog | undefined {
 	if (!input) return undefined;
 	return {
 		tool: () => "zenity",
-		ask: async (_tool, { title, label, signal, timeoutMs }) => {
-			const value = await input(`${title}\n${label} (NOT masked)`, undefined, {
-				signal,
-				timeout: timeoutMs,
-			});
+		ask: async (_tool, { title, label, signal }) => {
+			const value = await input(`${title}\n${label} (NOT masked)`, undefined, { signal });
 			return value === undefined ? { action: "cancelled" } : { action: "entered", value };
 		},
 	};
@@ -80,24 +75,15 @@ export async function selectOverlay(
 	const body = (config.body ?? []).filter((line) => !config.command || line !== COMMAND_HINT);
 	if (config.command) body.push(`Command: ${config.command}`);
 	const title = stripEscapes([config.title, ...body].join("\n"));
-	const timeout = config.timeoutMs || undefined;
-	const startedAt = performance.now();
 	const label = await ui.select(
 		title,
 		choices.map((c) => c.label),
-		{ signal: config.signal, timeout },
+		{ signal: config.signal },
 	);
 	if (config.signal?.aborted) return { action: "denied" };
 
 	const choice = choices.find((c) => c.label === label)?.value;
-	if (choice === undefined) {
-		// The host reports a timeout and a dismissal the same way.
-		const timedOut = timeout !== undefined && performance.now() - startedAt >= timeout;
-		// Paseo keeps the card after Pi's timer ends, and a late "Allow" does nothing.
-		if (timedOut)
-			ui.notify?.(`Permission request expired and was denied: ${config.title}`, "warning");
-		return { action: timedOut ? "timeout" : "denied" };
-	}
+	if (choice === undefined) return { action: "denied" };
 	if (!approveVals.includes(choice)) return { action: "denied", choice };
 	if (config.mode === "sudo" && tool) return askPassword(config, choice, tool, prompt);
 	return { action: "approved", choice };
@@ -118,10 +104,8 @@ async function askPassword(
 			title: stripEscapes(config.title),
 			label: stripEscapes(retry + label),
 			signal: config.signal,
-			timeoutMs: config.timeoutMs ? SECRET_TIMEOUT_MS : undefined,
 		});
 		if (config.signal?.aborted) return { action: "denied" };
-		if (typed.action === "timeout") return { action: "timeout" };
 		if (typed.action !== "entered" || !typed.value.trim()) return { action: "denied" };
 		const valid = (await config.validatePassword?.(typed.value, config.signal)) ?? true;
 		if (config.signal?.aborted) return { action: "denied" };
