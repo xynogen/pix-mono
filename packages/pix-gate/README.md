@@ -26,6 +26,8 @@ Intercepts every tool call and classifies it against severity rules before it ru
 | `dangerous` | destructive git (including force-push), recursive delete, `chmod 777`, `curl … \| sh` | 30s auto-deny confirmation |
 | `risky` | — | 60s allow-first dialog; silently passes non-interactive |
 
+The timed auto-deny applies to the terminal dialog. In RPC clients (Paseo, ACP) a prompt has no timeout; use `/afk` for unattended runs.
+
 Without a UI, `block` and `warn` paths are blocked in file tools and shell commands alike. Shell commands of tier `dangerous` and above are blocked too, and `risky` ones pass. A session mode can still allow any of these, and an `autoApprove` pattern can allow a shell command.
 
 **Privileged auth redirect** — bash `sudo`/`ssh` can't have their password/passphrase auto-typed, so they are hard-blocked and redirected to the dedicated tool (`sudo_run`/`ssh_run`) with no bypass, but *only when that tool is installed* (pix-sudo/pix-ssh are opt-in; without them the bash form is the only path and passes through). This is **guarding** (stop + redirect); the softer **steering** of non-privileged stand-ins (`cat`→`read`, `grep`→`grep`, …) lives in [`pix-nudge`](https://www.npmjs.com/package/@xynogen/pix-nudge).

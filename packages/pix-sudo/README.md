@@ -8,7 +8,7 @@ Pi tool — `sudo_run` with interactive PAM password prompt.
 
 ## What it does
 
-Registers the `sudo_run` tool — run shell commands as root behind a permission dialog (the shared overlay from `@xynogen/pix-pretty`). Every command needs explicit per-call Allow/Deny, with a 60-second auto-deny timeout. That approval is never skipped.
+Registers the `sudo_run` tool — run shell commands as root behind a permission dialog (the shared overlay from `@xynogen/pix-pretty`). Every command needs explicit per-call Allow/Deny, with a 60-second auto-deny timeout in the terminal (RPC clients have no timeout). That approval is never skipped.
 
 **Approval flow** — depends on PAM's sudo ticket cache:
 
