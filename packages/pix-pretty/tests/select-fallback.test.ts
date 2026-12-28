@@ -116,7 +116,7 @@ test("a denied, cancelled or repeatedly wrong password never approves", async ()
 	const denied = askRoot(["pw"], {}, 1);
 	expect(await denied.result).toEqual({ action: "denied", choice: "no" });
 	expect(denied.labels).toEqual([]);
-	expect(await askRoot([undefined]).result).toEqual({ action: "denied" });
+	await expect(askRoot([undefined]).result).rejects.toThrow("No password received");
 	expect(await askRoot([" "]).result).toEqual({ action: "denied" });
 	const wrong = askRoot(["a", "b", "c", "d"], { validatePassword: async () => false });
 	expect(await wrong.result).toEqual({ action: "denied", passwordAttemptsExhausted: true });

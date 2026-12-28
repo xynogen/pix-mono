@@ -74,7 +74,14 @@ async function askPassword(
 		const retry = attempt ? [`Incorrect password — attempt ${attempt} of ${maxAttempts}`] : [];
 		const title = cardMarkdown(config.title, [...retry, `${label} (NOT masked)`]);
 		const typed = await input(title, undefined, { signal: config.signal });
-		if (config.signal?.aborted || !typed?.trim()) return { action: "denied" };
+		if (config.signal?.aborted) return { action: "denied" };
+		// A cancel and a client without text input (pi-acp) look the same, so say both.
+		if (typed === undefined) {
+			throw new Error(
+				"No password received: the prompt was cancelled, or this client has no text input. Run Pi in a terminal or in Paseo. Nothing was run.",
+			);
+		}
+		if (!typed.trim()) return { action: "denied" };
 		const valid = (await config.validatePassword?.(typed, config.signal)) ?? true;
 		if (config.signal?.aborted) return { action: "denied" };
 		if (valid) return { action: "approved", password: typed, choice };
