@@ -67,13 +67,18 @@ function safeRead(p: string, maxBytes?: number): string | null {
  * SOP for hosts other than the TUI. pix-display renders `::card` and friends only in the
  * TUI; an ACP client shows them as raw text. Mermaid stays, as many clients render it.
  */
-export function sopWithoutDirectives(sop: string): string {
+export function sopWithoutDirectives(sop: string, style = ""): string {
 	return sop.replace(
 		/^## 8\. Display Directives\n[\s\S]*?^(\*\*Diagrams\.\*\*[\s\S]*?)^Rules:\n[\s\S]*?(?=^---$)/m,
 		(_section, diagrams: string) =>
-			`## 8. Diagrams\n\nThis client does not render Pix directives (\`::name\`, \`:name[...]\`). Never write them, also when a skill asks for them: use plain words, bold text, and Markdown tables.\n\n${diagrams.replace(" A few named values: `::bar`.", "")}`,
+			`## 8. Display\n\n${style ? `${style}\n\n` : ""}This client does not render Pix directives (\`::name\`, \`:name[...]\`). Never write them, also when a skill asks for them: use plain words, bold text, and Markdown tables.\n\n${diagrams.replace(" A few named values: `::bar`.", "")}`,
 	);
 }
+
+// The terminal gets color from directives. Markdown admonitions are the RPC equivalent: Paseo
+// colors them, and other clients show a plain quote.
+const RPC_STYLE =
+	"Color and separate replies that have more than one section, such as reports and reviews. Start each section with an admonition that names it (`> [!CAUTION]` high risk or failure, `> [!WARNING]` medium, `> [!NOTE]` information or low, `> [!TIP]` next step), put the items in a table below it, and put `---` between sections. In table status cells use 🔴 🟡 🟢 🔵 before the word; this is the only emoji use. Keep short answers plain.";
 
 const RPC_NOTE =
 	"`ask_user` and `todo` do not exist in this client. When a skill asks for them, ask in chat and wait, and keep the task list in your reply.";
@@ -135,9 +140,14 @@ export default function registerPrompts(pi: ExtensionAPI): void {
 			if (prompt.includes(`path="${path}"`)) continue; // host already injected it
 			const raw = safeRead(path, maxBytes);
 			if (!raw) continue;
-			let content = path === ownSopMdPath && !hasTerminal(ctx) ? sopWithoutDirectives(raw) : raw;
+			const style = isRpcHost() ? RPC_STYLE : "";
+			let content =
+				path === ownSopMdPath && !hasTerminal(ctx) ? sopWithoutDirectives(raw, style) : raw;
 			// Skills still name these tools; an RPC client does not have them.
-			if (path === ownSopMdPath && isRpcHost()) content += `\n${RPC_NOTE}`;
+			if (path === ownSopMdPath && isRpcHost()) {
+				// These tools mostly differ in their terminal card, so an RPC host may use bash.
+				content = `${content.replace(/^\|.*\| `(ls|find|grep)` \|\n/gm, "")}\n${RPC_NOTE}`;
+			}
 			prompt = prompt ? `${prompt}\n\n${wrap(tag, content)}` : wrap(tag, content);
 		}
 

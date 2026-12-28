@@ -74,10 +74,28 @@ describe("pix-prompts host-aware injection", () => {
 		const rpc = (await getHandler()({ systemPrompt: "BASE" }, { mode: "rpc" }))?.systemPrompt ?? "";
 		expect(rpc).not.toMatch(/::(card|bar|stacked|fold|image)|:badge|:spark/);
 		expect(rpc).toContain("## 7. Code Style");
-		expect(rpc).toContain("## 8. Diagrams");
+		expect(rpc).toContain("## 8. Display");
 		expect(rpc).toContain("also when a skill asks for them");
 		expect(rpc).toContain("sequenceDiagram");
 		expect(rpc).toContain("Gather first.");
+	});
+
+	it("asks an RPC host for colored, separated sections", async () => {
+		const { pi, getHandler } = fakePi();
+		registerPrompts(pi);
+		const argv = process.argv;
+		process.argv = [...argv, "--mode", "rpc"];
+		try {
+			const rpc = await getHandler()({ systemPrompt: "BASE" }, { mode: "rpc" });
+			expect(rpc?.systemPrompt).toMatch(/## 8\. Display\n\n.*> \[!CAUTION\]/);
+			expect(rpc?.systemPrompt).not.toMatch(/\| `(ls|find|grep)` \|$/m);
+			expect(rpc?.systemPrompt).toContain("| `read` |");
+		} finally {
+			process.argv = argv;
+		}
+		const tui = await getHandler()({ systemPrompt: "BASE" });
+		expect(tui?.systemPrompt).not.toContain("> [!CAUTION]");
+		expect(tui?.systemPrompt).toContain("| `ls`, `tree` | `ls` |");
 	});
 
 	it("injects a repo directive file the host has NOT already injected", async () => {
