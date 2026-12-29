@@ -9,13 +9,14 @@
  */
 
 import { registerPackageSettings } from "@xynogen/pix-runtime";
+import { ALWAYS_ON_TOOLS } from "@xynogen/pix-runtime/always-on";
 import { config, pixRuntime, updateConfig } from "@xynogen/pix-runtime/config";
 import { createHash } from "@xynogen/pix-runtime/crypto";
 import type { ExtensionAPI, ExtensionContext, ToolInfo } from "@xynogen/pix-runtime/host";
 import { once } from "@xynogen/pix-runtime/once";
 import { toolboxSection } from "@xynogen/pix-runtime/sections";
 import { showToolPicker } from "./picker.ts";
-import { ALWAYS_ON_TOOLS, type ToggleOps, type ToolState } from "./rows.ts";
+import type { ToggleOps, ToolState } from "./rows.ts";
 
 // ─── Persistence ───────────────────────────────────────────────────────────
 

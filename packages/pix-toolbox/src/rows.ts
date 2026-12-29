@@ -1,19 +1,9 @@
 /** Tool rows and gate states shared by the gate (toolbox.ts) and the picker (picker.ts). */
 
+import { ALWAYS_ON_TOOLS } from "@xynogen/pix-runtime/always-on";
 import type { ToolInfo } from "@xynogen/pix-runtime/host";
 
 // ─── Constants ──────────────────────────────────────────────────────────────
-
-/** Always-on tools stay visible but read-only. Keep in sync with pix-core `ALWAYS_ON_TOOLS`. */
-export const ALWAYS_ON_TOOLS: ReadonlySet<string> = new Set([
-	"read",
-	"bash",
-	"edit",
-	"write",
-	"tool_search",
-	"codemode",
-	"read_skills",
-]);
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 

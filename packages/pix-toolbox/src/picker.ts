@@ -22,11 +22,11 @@ import {
 	type TUI,
 	visibleWidth,
 } from "@xynogen/pix-pretty/tui";
+import { ALWAYS_ON_TOOLS } from "@xynogen/pix-runtime/always-on";
 import type { ExtensionAPI, ExtensionContext } from "@xynogen/pix-runtime/host";
 import { ListFilter } from "@xynogen/pix-runtime/list-filter";
 import { isSubTabKey, renderSubTabBar, renderTabRule } from "@xynogen/pix-runtime/tab-bar";
 import {
-	ALWAYS_ON_TOOLS,
 	buildRows,
 	canDefer,
 	nextState,
