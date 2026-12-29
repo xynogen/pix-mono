@@ -9,17 +9,33 @@
 const SECTIONS = ["Breaking changes", "Features", "Fixes"] as const;
 type Section = (typeof SECTIONS)[number];
 
+const REPO = "https://github.com/xynogen/pix-mono";
+const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+
 /** `%h`, `%s`, `%b` separated by US, one record per RS. */
 const FORMAT = "%h%x1f%s%x1f%b%x1e";
 
+/** A release tag reads as its date, with a link to the release below it. */
+function heading(title: string): string {
+	const tag = /^release-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})$/.exec(title);
+	if (!tag) return `## ${title}`;
+	const [, year, month, day, hour, minute] = tag;
+	const date = `${Number(day)} ${MONTHS[Number(month) - 1]} ${year}`;
+	return `## ${date} · ${hour}:${minute}\n\n<sub><a href="${REPO}/releases/tag/${title}">${title}</a></sub>`;
+}
+
 /** The release notes for one `git log` output, or "" when nothing is user-facing. */
 export function releaseNotes(title: string, log: string): string {
-	const found: Record<Section, string[]> = { "Breaking changes": [], Features: [], Fixes: [] };
+	const found: Record<Section, { scope: string; line: string }[]> = {
+		"Breaking changes": [],
+		Features: [],
+		Fixes: [],
+	};
 	for (const record of log.split("\x1e")) {
 		const [hash = "", subject = "", body = ""] = record.trim().split("\x1f");
 		const match = /^(\w+)(?:\(([^)]*)\))?(!)?: (.+)$/.exec(subject);
 		if (!match) continue;
-		const [, type, scope, bang, text] = match;
+		const [, type, rawScope = "", bang, text = ""] = match;
 		const note = /BREAKING CHANGE: ([\s\S]+?)(?:\n\n|$)/.exec(body)?.[1];
 		const section: Section | undefined =
 			bang || note
@@ -30,13 +46,26 @@ export function releaseNotes(title: string, log: string): string {
 						? "Fixes"
 						: undefined;
 		if (!section) continue;
-		const detail = note ? ` ${note.replace(/\s+/g, " ").trim()}` : "";
-		found[section].push(`- ${scope ? `**${scope}:** ` : ""}${text} (${hash})${detail}`);
+		// Commits name a package both ways; one name keeps its entries together.
+		const scope = rawScope.replace(/^pix-/, "");
+		// A leading identifier such as `resultCardRenderer` or `python_run` keeps its case.
+		const summary = /^[a-z]+(?![\w])/.test(text)
+			? text.charAt(0).toUpperCase() + text.slice(1)
+			: text;
+		const detail = note ? `\n  <br>${note.replace(/\s+/g, " ").trim()}` : "";
+		found[section].push({
+			scope,
+			line: `- ${scope ? `**${scope}** — ` : ""}${summary} ([\`${hash}\`](${REPO}/commit/${hash}))${detail}`,
+		});
 	}
-	const parts = SECTIONS.filter((name) => found[name].length).map(
-		(name) => `### ${name}\n\n${found[name].join("\n")}`,
-	);
-	return parts.length ? `## ${title}\n\n${parts.join("\n\n")}\n` : "";
+	const parts = SECTIONS.filter((name) => found[name].length).map((name) => {
+		// By package, then the entries that span several of them (the sort is stable).
+		const entries = found[name].sort(
+			(a, b) => Number(!a.scope) - Number(!b.scope) || a.scope.localeCompare(b.scope),
+		);
+		return `### ${name}\n\n${entries.map((entry) => entry.line).join("\n")}`;
+	});
+	return parts.length ? `${heading(title)}\n\n${parts.join("\n\n")}\n` : "";
 }
 
 function git(...args: string[]): string {
@@ -56,6 +85,6 @@ if (import.meta.main) {
 	});
 	const head = git("log", `--format=${FORMAT}`, `${tags.at(-1)}..HEAD`);
 	releases.push(releaseNotes(process.argv[2] ?? "Unreleased", head));
-	const notes = releases.reverse().filter(Boolean).join("\n");
+	const notes = releases.reverse().filter(Boolean).join("\n---\n\n");
 	await Bun.write("CHANGELOG.md", `${HEADER}\n${notes}`);
 }
