@@ -89,7 +89,7 @@ transcribe:recovery-expanded
 <error>────────────────────────────────────────────────────────────────────────────────</error>
 transcribe:written
 
-<success>✓︎ </success> <toolTitle+bold>transcribe</toolTitle+bold> <dim>meeting.wav</dim> <muted>·</muted> <muted>12.4K chars · wrote notes.md</muted>                        
+<success>✓︎ </success> <toolTitle+bold>transcribe</toolTitle+bold> <dim>meeting.wav</dim> <muted>·</muted> <muted>12.4K chars · 9router/dg/nova-3 · wrote notes.md</muted>    
 transcribe:preview-32
 
    <dim>line 1</dim>                                                                       

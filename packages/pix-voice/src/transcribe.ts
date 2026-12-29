@@ -11,7 +11,7 @@ import type { ExtensionAPI } from "@xynogen/pix-runtime/host";
 import { validateOutputPath } from "@xynogen/pix-runtime/safe-path";
 import { runToolExecution } from "@xynogen/pix-runtime/tool-execution";
 import { Type } from "typebox";
-import { voiceConfig, voiceModel } from "./config.ts";
+import { modelField, resolveCall, voiceConfig, voiceModel } from "./config.ts";
 import { resolveProvider } from "./providers.ts";
 import { makeRenderResult } from "./render.ts";
 
@@ -159,7 +159,7 @@ export default function registerTranscribe(pi: ExtensionAPI): void {
 			if (details.outcome === "cancelled") return "cancelled";
 			const chars = `${compactChars(details.chars)} chars`;
 			return details.output_path
-				? `${chars} · wrote ${basename(details.output_path)}`
+				? `${chars} · ${details.provider}/${details.model} · wrote ${basename(details.output_path)}`
 				: `${chars} · ${details.provider}/${details.model}`;
 		},
 		status: (details) =>
@@ -176,7 +176,7 @@ export default function registerTranscribe(pi: ExtensionAPI): void {
 		label: "Transcribe",
 		renderShell: "self",
 		description: "Transcribe an audio file to text through the configured voice provider.",
-		promptSnippet: "transcribe(file, output_file?, language?)",
+		promptSnippet: "transcribe(file, output_file?, language?, model?)",
 		renderCall: renderCall("transcribe", (args) => basename(String(args.file ?? ""))),
 		renderResult: (result, options, theme, context) =>
 			renderTerminal(result, options, theme, {
@@ -194,6 +194,7 @@ export default function registerTranscribe(pi: ExtensionAPI): void {
 				}),
 			),
 			language: Type.Optional(Type.String({ description: "ISO 639-1 code, e.g. en" })),
+			model: modelField,
 		}),
 
 		async execute(_toolCallId, params, signal, onUpdate) {
@@ -221,8 +222,7 @@ export default function registerTranscribe(pi: ExtensionAPI): void {
 					isError: !cancelled,
 				}),
 				execute: async ({ update }) => {
-					const provider = resolveProvider("stt", voiceConfig.sttProvider);
-					const model = voiceModel("stt", provider);
+					const { provider, model } = resolveCall("stt", voiceConfig.sttProvider, params.model);
 					Object.assign(base, { provider: provider.id, model });
 					update({
 						content: [

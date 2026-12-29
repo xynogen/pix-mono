@@ -14,8 +14,7 @@ import { validateOutputPath } from "@xynogen/pix-runtime/safe-path";
 import { runToolExecution } from "@xynogen/pix-runtime/tool-execution";
 import { Type } from "typebox";
 import { playAudio } from "./audio.ts";
-import { voiceConfig, voiceModel } from "./config.ts";
-import { resolveProvider } from "./providers.ts";
+import { modelField, resolveCall, voiceConfig } from "./config.ts";
 import { makeRenderResult } from "./render.ts";
 import { resolveOutputPath } from "./transcribe.ts";
 
@@ -73,7 +72,7 @@ export default function registerSpeak(pi: ExtensionAPI): void {
 		label: "Text to speech",
 		renderShell: "self",
 		description: "Text to speech: speak text aloud through the configured voice provider.",
-		promptSnippet: "speak(input, output_file?)",
+		promptSnippet: "speak(input, output_file?, model?)",
 		renderCall: renderCall("speak", (args) => String(args.input ?? "").slice(0, 60)),
 		renderResult,
 		parameters: Type.Object({
@@ -81,6 +80,7 @@ export default function registerSpeak(pi: ExtensionAPI): void {
 			output_file: Type.Optional(
 				Type.String({ description: "Save the audio here (default: temp file)" }),
 			),
+			model: modelField,
 		}),
 
 		async execute(_id, params, signal, onUpdate) {
@@ -108,9 +108,9 @@ export default function registerSpeak(pi: ExtensionAPI): void {
 					isError: !cancelled,
 				}),
 				execute: async ({ update }) => {
-					const provider = resolveProvider("tts", voiceConfig.ttsProvider);
+					const { provider, model } = resolveCall("tts", voiceConfig.ttsProvider, params.model);
 					details.provider = provider.id;
-					details.model = voiceModel("tts", provider);
+					details.model = model;
 					update({
 						content: [
 							{ type: "text", text: `Generating speech with ${provider.id}/${details.model}...` },

@@ -381,7 +381,7 @@ describe("transcribe compact renderer", () => {
 				output_path: "/tmp/notes.md",
 			},
 		});
-		expect(written).toContain("12.4K chars · wrote notes.md");
+		expect(written).toContain("12.4K chars · 9router/dg/nova-3 · wrote notes.md");
 	});
 
 	it("summarizes write failure and restores both exact blocks when expanded", () => {

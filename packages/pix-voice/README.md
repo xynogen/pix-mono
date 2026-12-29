@@ -12,13 +12,14 @@ Provider-neutral speech for Pi: push-to-talk dictation into the prompt
 The model calls the tools with these fields:
 
 ```ts
-transcribe({ file: string, output_file?: string, language?: string });
-speak({ input: string, output_file?: string });
+transcribe({ file: string, output_file?: string, language?: string, model?: string });
+speak({ input: string, output_file?: string, model?: string });
 ```
 
-The user picks the provider, the model, and playback in the `/pix` Voice tab. The model
-gives only the input. Every result names the provider and model that ran. There
-is no silent fallback to another provider.
+The user picks the provider, the model, and playback in the `/pix` Voice tab.
+`model` replaces the 9router model for one call. It runs on 9router only and
+fails when another provider is selected. Every result names the provider and
+model that ran. There is no silent fallback to another provider.
 
 For most TTS providers, a model is `model/voice`, for example
 `gpt-4o-mini-tts/nova`. Some providers return `wav` or `mp3` for every request.
