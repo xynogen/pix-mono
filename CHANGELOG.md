@@ -4,6 +4,33 @@
 
 Every Pix release, newest first. Read the red **Breaking changes** box before you update.
 
+## 29 Dec 2026 · 17:34
+
+<sub><a href="https://github.com/xynogen/pix-mono/releases/tag/release-20261229-1734">release-20261229-1734</a> · 2 features · 5 fixes</sub>
+
+### Features
+
+| Package | Change | Commit |
+| :-- | :-- | :-- |
+| **gate** | Let subagents ask through the parent, with a command grant at spawn | [`2d53cf58`](https://github.com/xynogen/pix-mono/commit/2d53cf58) |
+| **pretty** | Show the intent of shell commands and break long commands on approval cards | [`6a7aeb8f`](https://github.com/xynogen/pix-mono/commit/6a7aeb8f) |
+
+### Fixes
+
+| Package | Change | Commit |
+| :-- | :-- | :-- |
+| **nudge** | Lay out the orientation notice in sections | [`b01685e8`](https://github.com/xynogen/pix-mono/commit/b01685e8) |
+|  | Flag Python written into bash by heredoc | [`5cfbea9f`](https://github.com/xynogen/pix-mono/commit/5cfbea9f) |
+| **pretty** | Color heredoc scripts in the terminal card and tidy them on approval cards | [`7f708114`](https://github.com/xynogen/pix-mono/commit/7f708114) |
+|  | Color heredoc scripts in their own language on approval cards | [`1426b266`](https://github.com/xynogen/pix-mono/commit/1426b266) |
+| **general** | Stop aria2c and language servers that start during shutdown | [`e0341033`](https://github.com/xynogen/pix-mono/commit/e0341033) |
+
+<br>
+
+---
+
+<br>
+
 ## 29 Dec 2026 · 10:42
 
 <sub><a href="https://github.com/xynogen/pix-mono/releases/tag/release-20261229-1042">release-20261229-1042</a> · 2 breaking · 15 features · 35 fixes</sub>
