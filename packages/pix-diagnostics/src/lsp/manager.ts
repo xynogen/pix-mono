@@ -211,6 +211,8 @@ class LazyLspManager implements LspManager {
 	private readonly starting = new Map<string, Promise<ManagedServer>>();
 	private readonly backoff = new Map<string, BackoffState>();
 	private readonly idleMs: number;
+	/** Final: Pi builds a new extension instance, and manager, after session_shutdown. */
+	private closed = false;
 
 	constructor(
 		private readonly deps: ManagerDeps,
@@ -492,7 +494,10 @@ class LazyLspManager implements LspManager {
 
 	private startServer(key: string, resolved: ResolvedLspServer): Promise<ManagedServer> {
 		const promise = (async (): Promise<ManagedServer> => {
+			this.assertOpen();
 			const transport = await this.deps.start(resolved);
+			if (this.closed) await transport.stop();
+			this.assertOpen();
 			const server: ManagedServer = {
 				key,
 				resolved,
@@ -516,6 +521,10 @@ class LazyLspManager implements LspManager {
 			throw error;
 		});
 		return promise;
+	}
+
+	private assertOpen(): void {
+		if (this.closed) throw new Error("language server manager is shut down");
 	}
 
 	private async evictIdle(): Promise<boolean> {
@@ -550,12 +559,15 @@ class LazyLspManager implements LspManager {
 	}
 
 	async shutdown(): Promise<void> {
+		this.closed = true;
 		for (const server of this.live.values()) this.clearIdle(server);
 		const transports = [...this.live.values()].map((s) => s.transport);
 		this.live.clear();
+		// A late start stops its own transport; wait so that Pi does not exit first.
+		const pending = [...this.starting.values()];
 		this.starting.clear();
 		this.backoff.clear();
-		await Promise.allSettled(transports.map((t) => t.stop()));
+		await Promise.allSettled([...transports.map((t) => t.stop()), ...pending]);
 	}
 }
 

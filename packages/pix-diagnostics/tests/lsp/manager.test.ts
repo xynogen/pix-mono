@@ -310,6 +310,23 @@ describe("LazyLspManager", () => {
 		await harness.manager.shutdown();
 		expect(harness.stops).toBe(1);
 	});
+
+	test("stops a server whose start resolves after shutdown, and starts no more", async () => {
+		const harness = createManagerHarness({ pausedStart: true });
+		const pending = harness.manager.check({ paths: ["/repo/a.ts"], severity: "all" });
+		for (let turn = 0; turn < 20 && harness.starts === 0; turn++) await Promise.resolve();
+		const closing = harness.manager.shutdown();
+		harness.resolveStart();
+		await closing;
+		expect(harness.stops).toBe(1);
+		expect((await pending)[0]?.state).toBe("unavailable");
+		expect(harness.stops).toBe(1);
+		expect(harness.manager.activeServerIds()).toEqual([]);
+
+		const [later] = await harness.manager.check({ paths: ["/repo/a.ts"], severity: "all" });
+		expect(later?.state).toBe("unavailable");
+		expect(harness.starts).toBe(1);
+	});
 });
 
 describe("navigation mapping", () => {

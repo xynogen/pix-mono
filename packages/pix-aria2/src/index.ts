@@ -165,6 +165,8 @@ class DownloadManager {
 		this.ui?.setWidget(WIDGET_KEY, undefined);
 		this.completed.clear();
 		this.unreported.clear();
+		// A start still in flight would assign its daemon after us and orphan aria2c.
+		await this.starting?.catch(() => {});
 		await this.daemon?.shutdown();
 		this.daemon = undefined;
 	}
