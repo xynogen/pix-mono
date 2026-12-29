@@ -9,6 +9,7 @@
  * shows the text and may log it.
  */
 
+import { heredocSegments } from "./command-preview.ts";
 import type { OverlayChoice, OverlayConfig, OverlayResult, SudoConfig } from "./gate-overlay.ts";
 import { codeBlock, promptMarkdown } from "./host-ui.ts";
 
@@ -41,31 +42,61 @@ export function commandLines(command: string): string {
 	);
 }
 
-const HEREDOC = /<<-?[ \t]*(['"]?)(\w+)\1/;
+function hasOpenQuote(line: string): boolean {
+	return /["']/.test(line.replace(/\\.|'[^']*'|"(?:\\.|[^"\\])*"/g, ""));
+}
 
-/** The script language a heredoc line feeds: from the interpreter or the target file name. */
-function heredocLanguage(line: string): string {
-	if (/\bpython3?\b|\.py\b/.test(line)) return "python";
-	if (/\b(node|bun|deno)\b|\.[cm]?[jt]s\b/.test(line)) return "ts";
-	return "";
+/**
+ * `commandLines` for the shell text around a heredoc, one line at a time. On a heredoc line
+ * `<<` starts a new line, so the
+ * marker stands apart like its closing line. Text with an open quote stays as written.
+ */
+function shellLines(code: string): string {
+	const lines = code.split("\n");
+	if (lines.some(hasOpenQuote)) return code;
+	return lines
+		.map((line) => {
+			const at = line.indexOf("<<");
+			if (at < 0) return commandLines(line);
+			const head = line.slice(0, at);
+			if (hasOpenQuote(head)) return line;
+			const command = commandLines(head.trimEnd());
+			return command ? `${command}\n${line.slice(at)}` : line;
+		})
+		.join("\n");
+}
+
+const MARKER = /[ \t]*<<-?[ \t]*(['"]?)\w+\1/;
+
+/**
+ * Drop `<<TAG` and its closing line around each script: the block edges show the same. They
+ * stay when the shell still expands the body (unquoted tag with `$`, a backtick or `\`).
+ */
+function withoutMarkers(segments: ReturnType<typeof heredocSegments>) {
+	const out = segments.map((segment) => ({ ...segment }));
+	for (const [i, { code, language }] of out.entries()) {
+		const before = out[i - 1];
+		const after = out[i + 1];
+		if (!language || !before || !after) continue;
+		const lines = before.code.split("\n");
+		const opener = lines.pop() ?? "";
+		if (!MARKER.exec(opener)?.[1] && /[$`\\]/.test(code)) continue;
+		before.code = [...lines, opener.replace(MARKER, "")].join("\n");
+		after.code = after.code.replace(/^[ \t]*\w+[ \t]*(\n|$)/, "");
+	}
+	return out.filter((segment) => segment.code.trim());
 }
 
 /** The command in code blocks; a Python or JS heredoc body gets its own, so it is colored right. */
 export function commandBlocks(command: string): string {
-	const lines = command.split("\n");
-	const start = lines.findIndex((line) => HEREDOC.test(line));
-	const head = lines[start] ?? "";
-	const language = start < 0 ? "" : heredocLanguage(head);
-	const tag = HEREDOC.exec(head)?.[2];
-	const end = lines.findIndex((line, i) => i > start && line.trim() === tag);
-	if (!language || end < 0) return codeBlock(commandLines(command), "sh");
-	// Every line stays on the card, in order: only the fences are added.
-	const rest = lines.slice(end).join("\n");
-	return [
-		codeBlock(lines.slice(0, start + 1).join("\n"), "sh"),
-		codeBlock(lines.slice(start + 1, end).join("\n"), language),
-		rest.includes("\n") ? commandBlocks(rest) : codeBlock(rest, "sh"),
-	].join("\n\n");
+	const segments = heredocSegments(command);
+	if (segments.length === 1) return codeBlock(commandLines(command), "sh");
+	// Every command and script line stays on the card, in order.
+	return withoutMarkers(segments)
+		.map(({ code, language }) =>
+			language ? codeBlock(code, language) : codeBlock(shellLines(code), "sh"),
+		)
+		.join("\n\n");
 }
 
 /** Title and body in a colored block, then the command in its own block. */

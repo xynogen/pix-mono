@@ -210,12 +210,22 @@ test("breaks a command at separators, but never inside quotes or unclear syntax"
 		expect(commandLines(same)).toBe(same);
 });
 
-test("colors a heredoc body in its own language and keeps every line", () => {
-	const command = "cat > /tmp/a.py <<'E'\nimport re\nE\npython3 /tmp/a.py";
-	const card = commandBlocks(command);
-	expect(card).toContain("```python\nimport re\n```");
-	expect(card.split("\n").filter((line) => line && !line.startsWith("```"))).toEqual(
-		command.split("\n"),
+test("colors a heredoc body in its own language without its markers", () => {
+	const command = "cd a; cat > /tmp/a.py <<'E'\nimport re\nE\npython3 /tmp/a.py";
+	expect(commandBlocks(command)).toBe(
+		"```sh\ncd a;\ncat > /tmp/a.py\n```\n\n```python\nimport re\n```\n\n```sh\npython3 /tmp/a.py\n```",
 	);
 	expect(commandBlocks("cat > notes <<E\nhi\nE")).toStartWith("```sh\ncat > notes");
+});
+
+test("keeps the markers when the shell expands the script", () => {
+	const card = commandBlocks('python3 <<E\nprint("$HOME")\nE');
+	expect(card).toContain("<<E");
+	expect(card).toContain("```sh\nE\n```");
+});
+
+test("breaks shell lines after a heredoc, but not inside an open quote", () => {
+	expect(commandBlocks("python3 <<E\n1\nE\nls; rm -rf x")).toContain("```sh\nls;\nrm -rf x\n```");
+	const quoted = "python3 <<E\n1\nE\necho 'a\nb; c'";
+	expect(commandBlocks(quoted)).toContain("echo 'a\nb; c'");
 });

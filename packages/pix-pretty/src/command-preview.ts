@@ -14,6 +14,41 @@ type PreviewCtx = ExpandHintCtx & {
 	executionStarted?: boolean;
 };
 
+const HEREDOC = /<<-?[ \t]*(['"]?)(\w+)\1/;
+
+/** The script language a heredoc line feeds: from the interpreter or the target file name. */
+function heredocLanguage(line: string): "python" | "ts" | undefined {
+	if (/\bpython3?\b|\.py\b/.test(line)) return "python";
+	if (/\b(node|bun|deno)\b|\.[cm]?[jt]s\b/.test(line)) return "ts";
+	return undefined;
+}
+
+/**
+ * Cut a shell command so that each Python or JS heredoc body can be colored in its language.
+ * `language` is absent for shell text. The segments joined with "\n" give the command back.
+ */
+export function heredocSegments(command: string): { code: string; language?: "python" | "ts" }[] {
+	const lines = command.split("\n");
+	const segments: { code: string; language?: "python" | "ts" }[] = [];
+	let shellFrom = 0;
+	for (let i = 0; i < lines.length; i++) {
+		const tag = HEREDOC.exec(lines[i] ?? "")?.[2];
+		if (!tag) continue;
+		const end = lines.findIndex((line, at) => at > i && line.trim() === tag);
+		if (end < 0) break;
+		const language = heredocLanguage(lines[i] ?? "");
+		if (language && end > i + 1) {
+			segments.push({ code: lines.slice(shellFrom, i + 1).join("\n") });
+			segments.push({ code: lines.slice(i + 1, end).join("\n"), language });
+			shellFrom = end;
+		}
+		// A heredoc body is data: a `<<` inside it starts nothing.
+		i = end;
+	}
+	segments.push({ code: lines.slice(shellFrom).join("\n") });
+	return segments;
+}
+
 /** For approval-gated cards: no fold before the final result, so the user reads it all. */
 export function unfoldPending<C extends { expanded?: boolean; isPartial?: boolean }>(ctx: C): C {
 	return { ...ctx, expanded: ctx.expanded || ctx.isPartial === true };
@@ -38,8 +73,16 @@ export function commandPreview(
 		slot = { code, language, theme, styled: language ? theme.fg("dim", code) : code };
 		state.commandPreview = slot;
 		const pending = slot;
-		if (language)
-			void hlBlock(code, language, theme).then(
+		if (language) {
+			const shell = language;
+			const parts = shell === "bash" || shell === "powershell" ? heredocSegments(code) : [];
+			const highlighted =
+				parts.length > 1
+					? Promise.all(
+							parts.map((part) => hlBlock(part.code, part.language ?? shell, theme)),
+						).then((blocks) => blocks.flat())
+					: hlBlock(code, shell, theme);
+			void highlighted.then(
 				(lines) => {
 					if (state.commandPreview !== pending) return;
 					const styled = lines.join("\n");
@@ -51,6 +94,7 @@ export function commandPreview(
 					/* Plain text remains available if highlighting fails. */
 				},
 			);
+		}
 	}
 	const current = slot;
 	let replacement: string | undefined;
