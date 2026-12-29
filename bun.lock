@@ -98,7 +98,7 @@
     },
     "packages/pix-commands": {
       "name": "@xynogen/pix-commands",
-      "version": "0.7.4",
+      "version": "0.8.0",
       "dependencies": {
         "@xynogen/pix-data": "^0.6.1",
         "@xynogen/pix-pretty": "^4.0.0",
@@ -116,10 +116,10 @@
       "dependencies": {
         "@xynogen/pix-ask": "^0.5.0",
         "@xynogen/pix-bash": "^0.2.21",
-        "@xynogen/pix-commands": "^0.7.4",
+        "@xynogen/pix-commands": "^0.8.0",
         "@xynogen/pix-data": "^0.6.4",
         "@xynogen/pix-diagnostics": "^0.6.0",
-        "@xynogen/pix-display": "^0.10.2",
+        "@xynogen/pix-display": "^0.11.0",
         "@xynogen/pix-edit": "^0.2.22",
         "@xynogen/pix-find": "^0.3.16",
         "@xynogen/pix-footer": "^0.3.0",
@@ -132,14 +132,14 @@
         "@xynogen/pix-optimizer": "^1.4.1",
         "@xynogen/pix-powershell": "^0.1.13",
         "@xynogen/pix-pretty": "^4.0.0",
-        "@xynogen/pix-prompts": "^0.6.7",
+        "@xynogen/pix-prompts": "^0.7.0",
         "@xynogen/pix-read": "^0.4.18",
         "@xynogen/pix-runtime": "^0.27.0",
         "@xynogen/pix-skills": "^0.14.0",
         "@xynogen/pix-subagent": "^0.12.0",
         "@xynogen/pix-todo": "^0.6.0",
-        "@xynogen/pix-update": "^0.2.17",
-        "@xynogen/pix-welcome": "^0.2.22",
+        "@xynogen/pix-update": "^0.3.0",
+        "@xynogen/pix-welcome": "^0.3.0",
         "@xynogen/pix-write": "^0.2.21",
       },
       "peerDependencies": {
@@ -178,7 +178,7 @@
     },
     "packages/pix-display": {
       "name": "@xynogen/pix-display",
-      "version": "0.10.2",
+      "version": "0.11.0",
       "dependencies": {
         "@xynogen/pix-pretty": "^4.0.0",
         "@xynogen/pix-runtime": "^0.27.0",
@@ -441,7 +441,7 @@
     },
     "packages/pix-prompts": {
       "name": "@xynogen/pix-prompts",
-      "version": "0.6.7",
+      "version": "0.7.0",
       "dependencies": {
         "@xynogen/pix-runtime": "^0.27.0",
       },
@@ -588,7 +588,7 @@
     },
     "packages/pix-update": {
       "name": "@xynogen/pix-update",
-      "version": "0.2.17",
+      "version": "0.3.0",
       "dependencies": {
         "@xynogen/pix-pretty": "^4.0.0",
         "@xynogen/pix-runtime": "^0.27.0",
@@ -600,7 +600,7 @@
     },
     "packages/pix-voice": {
       "name": "@xynogen/pix-voice",
-      "version": "0.2.16",
+      "version": "0.3.0",
       "dependencies": {
         "@xynogen/pix-data": "^0.6.1",
         "@xynogen/pix-pretty": "^4.0.0",
@@ -630,7 +630,7 @@
     },
     "packages/pix-welcome": {
       "name": "@xynogen/pix-welcome",
-      "version": "0.2.22",
+      "version": "0.3.0",
       "dependencies": {
         "@xynogen/pix-pretty": "^4.0.0",
         "@xynogen/pix-runtime": "^0.27.0",
