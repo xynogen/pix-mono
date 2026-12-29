@@ -479,3 +479,14 @@ describe("whole-file read nudge", () => {
 		expect(await off(readEvent("src/big.ts", 400), ctx)).toBeUndefined();
 	});
 });
+
+test("flags Python written into bash, also by heredoc after a cd", () => {
+	for (const c of [
+		"cd ~/app; cat > /tmp/fe.py <<'E'\nimport re\nE\npython3 /tmp/fe.py",
+		"cd app && python3 - <<E\nprint(1)\nE",
+		"git status; python3 -c 'print(1)'",
+	])
+		expect(classifyCompound(c)?.category).toBe("python");
+	for (const c of ["python3 build.py", "curl x | python3 -c 'pass'", "git commit -m 'python3 -c'"])
+		expect(classifyCompound(c)?.category).not.toBe("python");
+});

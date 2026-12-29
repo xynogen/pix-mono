@@ -146,6 +146,17 @@ function scriptWritesFile(command: string): boolean {
 	return /open\([^)]*['"][wa]\+?['"]|\.write_(text|bytes)\(/.test(command);
 }
 
+/** A Python snippet written into the shell command: `-c`, a heredoc, or a heredoc'd script. */
+function isInlinePython(command: string): boolean {
+	const skeleton = shellSkeleton(command);
+	// After a pipe is not matched: python_run cannot read that pipe.
+	if (/(^|[;&\n])\s*python3?\s+(-c\b|(-\s*)?<<)/.test(skeleton)) return true;
+	return (
+		/\b(cat|tee)\b[^\n]*\.py\b[^\n]*<<|<<[^\n]*\.py\b/.test(skeleton) &&
+		/\bpython3?\s+\S+\.py\b/.test(skeleton)
+	);
+}
+
 /**
  * Whole-command patterns. Unlike RULES these look across the full command,
  * because the idiom (heredoc body, trailing `&`) only shows up in compound
@@ -175,8 +186,7 @@ const WHOLE_RULES: Rule[] = [
 	},
 	{
 		category: "python",
-		// Only a standalone snippet: `cmd | python3 -c …` reads a pipe python_run cannot feed.
-		test: (c) => /^\s*(cd\s+\S+\s*&&\s*)?python3?\s+(-c\b|(-\s*)?<<)/.test(c),
+		test: isInlinePython,
 		tool: "python_run",
 		reason: "Running an inline Python snippet via bash.",
 		hint: "intent + code; tabs/indent repaired, no shell quoting",
