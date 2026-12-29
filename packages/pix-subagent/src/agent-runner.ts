@@ -5,6 +5,7 @@
 import { basename, dirname, isAbsolute, resolve } from "node:path";
 import type { Api, AssistantMessage, Model, ToolCall } from "@xynogen/pix-data/ai";
 import { onAbort } from "@xynogen/pix-runtime/abort";
+import { type GateGrant, grantGate } from "@xynogen/pix-runtime/gate-grant";
 import {
 	type AgentSession,
 	type AgentSessionEvent,
@@ -162,6 +163,8 @@ export interface RunOptions {
 	isolated?: boolean;
 	inheritContext?: boolean;
 	thinkingLevel?: ThinkingLevel;
+	/** Lets the child's gate ask through the parent. Absent without a parent UI. */
+	gate?: GateGrant;
 	/** Called on tool start/end with activity info. */
 	onToolActivity?: (activity: ToolActivity) => void;
 	/** Called for config warnings (unknown tool names, extension misconfig). */
@@ -789,6 +792,7 @@ export async function resumeAgent(
 		| "onAssistantUsage"
 		| "onCompaction"
 		| "signal"
+		| "gate"
 	> = {},
 ): Promise<ResumeResult> {
 	const collector = collectResponseText(session);
@@ -804,10 +808,13 @@ export async function resumeAgent(
 		onCompaction: options.onCompaction,
 	});
 
+	// The grant lives only while the agent runs.
+	const revoke = options.gate && grantGate(session.sessionManager.getSessionId(), options.gate);
 	try {
 		options.signal?.throwIfAborted();
 		await session.prompt(prompt);
 	} finally {
+		revoke?.();
 		turnLimit.unsubscribe();
 		collector.unsubscribe();
 		cleanupAbort();

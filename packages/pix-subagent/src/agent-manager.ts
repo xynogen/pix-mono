@@ -65,6 +65,8 @@ interface SpawnOptions extends Omit<RunOptions, "pi" | "agentId"> {
 	isBackground?: boolean;
 	/** Resolved invocation snapshot captured for UI display. */
 	invocation?: AgentInvocation;
+	/** Commands the user approved for this agent at spawn. */
+	gateCommands?: string[];
 }
 
 /**
@@ -195,6 +197,15 @@ export class AgentManager {
 			detachParentSignal = undefined;
 		};
 
+		record.gate = ctx.hasUI
+			? {
+					ui: ctx.ui,
+					events: pi.events,
+					commands: options.gateCommands ?? [],
+					label: `${type}#${id.slice(0, 8)}`,
+				}
+			: undefined;
+
 		const promise = _runAgentImpl(ctx, type, prompt, {
 			pi,
 			agentId: id,
@@ -204,6 +215,7 @@ export class AgentManager {
 			inheritContext: options.inheritContext,
 			thinkingLevel: options.thinkingLevel,
 			allowedToolNames: options.allowedToolNames,
+			gate: record.gate,
 			onWarning: options.onWarning,
 			signal: record.abortController?.signal,
 			onToolActivity: (activity) => {
@@ -362,6 +374,7 @@ export class AgentManager {
 							this.onCompact?.(record, info);
 						},
 						signal: signal ? AbortSignal.any([controller.signal, signal]) : controller.signal,
+						gate: record.gate,
 					},
 				);
 				// Don't overwrite status if externally stopped via abort()

@@ -5,6 +5,7 @@
  */
 
 import type { ThinkingLevel } from "@xynogen/pix-data/ai";
+import type { GateGrant } from "@xynogen/pix-runtime/gate-grant";
 import type { AgentSession } from "@xynogen/pix-runtime/host";
 import type { LifetimeUsage } from "./usage.ts";
 
@@ -101,6 +102,8 @@ export interface AgentConfig {
 
 export interface AgentRecord {
 	id: string;
+	/** How this agent's gate reaches the parent; reused on resume. */
+	gate?: GateGrant;
 	type: SubagentType;
 	description: string;
 	status: "queued" | "running" | "completed" | "steered" | "aborted" | "stopped" | "error";

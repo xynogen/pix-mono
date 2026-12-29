@@ -34,6 +34,7 @@
 		"./exec": "./src/exec.ts",
 		"./files": "./src/files.ts",
 		"./fs": "./src/fs.ts",
+		"./gate-grant": "./src/gate-grant.ts",
 		"./hashline": "./src/hashline.ts",
 		"./host": "./src/host.ts",
 		"./modal-frame": "./src/modal-frame.ts",

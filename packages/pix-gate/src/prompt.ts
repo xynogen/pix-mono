@@ -206,6 +206,9 @@ export async function promptConcerns(
 	events?: UserPromptState["events"],
 	signal?: AbortSignal,
 	command?: string,
+	/** Name of the subagent that asks, when it is not this session. */
+	agent?: string,
+	intent?: string,
 ): Promise<GateDecision> {
 	// Sort by tier desc so the highest-severity concern drives dialog behavior.
 	const sorted = [...concerns].sort((a, b) => b.tier - a.tier);
@@ -217,5 +220,8 @@ export async function promptConcerns(
 		source: "gate",
 		message: `${highest.label} ${dialog.subject === "file" ? "path" : "command"} approval required`,
 	};
-	return confirmGate(ui, { ...dialog, command, state, signal });
+	const title = agent ? `${dialog.title} (subagent ${agent})` : dialog.title;
+	// Labelled as the AI's claim: the command below it is what runs.
+	const body = intent ? [`AI intent: ${intent}`, ...dialog.body] : dialog.body;
+	return confirmGate(ui, { ...dialog, title, body, command, state, signal });
 }

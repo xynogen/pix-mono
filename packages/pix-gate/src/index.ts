@@ -21,7 +21,14 @@
 
 import { paint } from "@xynogen/pix-pretty/host-ui";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
+import { intentLine } from "@xynogen/pix-pretty/shell-tool";
 import { getUnattendedMode } from "@xynogen/pix-runtime";
+import {
+	type GateGrant,
+	gateGrant,
+	isGranted,
+	queueGatePrompt,
+} from "@xynogen/pix-runtime/gate-grant";
 import type { ExtensionAPI, ExtensionContext } from "@xynogen/pix-runtime/host";
 import { once } from "@xynogen/pix-runtime/once";
 import { PATH_ACCESS, type PathDecision, type PathRequest } from "@xynogen/pix-runtime/path-access";
@@ -74,6 +81,8 @@ interface ShellCall {
 	command: string;
 	bash: BashCommandCheck | undefined;
 	ctx: ExtensionContext;
+	/** The model's own words for why it runs this. */
+	intent: string;
 }
 
 const ALLOW: Verdict = { outcome: "allow" };
@@ -174,12 +183,14 @@ async function decidePath(
 	path: string,
 	{ op, context: ctx, signal }: Pick<PathRequest, "op" | "context" | "signal">,
 ): Promise<PathDecision> {
+	const parent = parentOf(ctx);
+	const events = parent?.events ?? pi.events;
 	if (hit.severity === "info") {
 		ctx.ui.notify(`${PATH_SEVERITY_ICON.info} ${hit.reason}: ${path}`, "info");
 		return { approved: true, reason: hit.reason };
 	}
 
-	const unattended = unattendedGateDecision(pi.events, SEVERITY_TIER[hit.severity]);
+	const unattended = unattendedGateDecision(events, SEVERITY_TIER[hit.severity]);
 	if (unattended === "allow") return { approved: true, reason: "Auto-approved" };
 	if (unattended === "deny") {
 		return {
@@ -188,14 +199,16 @@ async function decidePath(
 		};
 	}
 
-	if (!ctx.hasUI)
+	if (!ctx.hasUI && !parent)
 		return {
 			approved: false,
 			reason: `[PATH:${hit.severity.toUpperCase()}] ${hit.reason} (no UI)`,
 		};
 
 	const concern = pathConcern(hit, path, op);
-	const decision = await promptConcerns(ctx.ui, [concern], pi.events, signal);
+	const decision = await ask(ctx, parent, (ui) =>
+		promptConcerns(ui, [concern], events, signal, undefined, parent?.label),
+	);
 	if (!decision.approved)
 		return {
 			approved: false,
@@ -283,6 +296,20 @@ function authRedirectReason(
 	return undefined;
 }
 
+/** The parent's dialogs and mode, for a subagent session that has no UI of its own. */
+function parentOf(ctx: ExtensionContext): GateGrant | undefined {
+	return ctx.hasUI ? undefined : gateGrant(ctx.sessionManager?.getSessionId() ?? "");
+}
+
+function ask<T>(
+	ctx: ExtensionContext,
+	parent: GateGrant | undefined,
+	prompt: (ui: ExtensionContext["ui"]) => Promise<T>,
+): Promise<T> {
+	if (!parent) return prompt(ctx.ui);
+	return queueGatePrompt(() => prompt(parent.ui));
+}
+
 function notifyApproved(ctx: ExtensionContext, highest: Concern): void {
 	const severityColor =
 		highest.tier >= SEVERITY_TIER.block
@@ -300,21 +327,23 @@ function notifyApproved(ctx: ExtensionContext, highest: Concern): void {
 /** Unattended mode, then auto-approve, then no-UI, then the prompt. */
 async function decideConcerns(
 	{ pi, autoApprove }: Gate,
-	{ command, bash, ctx }: ShellCall,
+	{ command, bash, ctx, intent }: ShellCall,
 	{ concerns, sshInfoSteer }: { concerns: Concern[]; sshInfoSteer: string },
 ): Promise<Verdict> {
 	const highest = concerns.reduce((a, b) => (a.tier > b.tier ? a : b));
+	const parent = parentOf(ctx);
+	const events = parent?.events ?? pi.events;
 	const breaker = bash?.circuitBreaker ?? isCircuitBreaker(command);
 
 	// Circuit breaker: catastrophic commands never auto-approve, even under YOLO.
 	// They fall through to the interactive dialog (or the no-UI block below).
-	if (breaker && unattendedGateDecision(pi.events, highest.tier) === "allow") {
+	if (breaker && unattendedGateDecision(events, highest.tier) === "allow") {
 		ctx.ui.notify(
 			`${icon("status.blocked")} ${paint(ctx, "error", "CIRCUIT BREAKER")} — refused even under YOLO; confirm manually`,
 			"error",
 		);
 	}
-	const unattended = breaker ? undefined : unattendedGateDecision(pi.events, highest.tier);
+	const unattended = breaker ? undefined : unattendedGateDecision(events, highest.tier);
 	if (unattended === "allow") return ALLOW;
 	if (unattended === "deny") {
 		return block(`[AFK][${highest.label}] ${highest.detail}${sshInfoSteer}`);
@@ -322,8 +351,13 @@ async function decideConcerns(
 
 	if (canAutoApprove(command, autoApprove, breaker)) return ALLOW;
 
+	// A spawn grant covers commands only: never protected paths, critical rules or the breaker.
+	const grantable =
+		!breaker && highest.tier < SEVERITY_TIER.block && concerns.every((c) => !c.pathMatch);
+	if (parent && grantable && isGranted(command, parent.commands)) return ALLOW;
+
 	// No UI: block protected paths (like the file tools) and dangerous+ commands; risky passes.
-	if (!ctx.hasUI) {
+	if (!ctx.hasUI && !parent) {
 		if (highest.tier >= SEVERITY_TIER.warn) {
 			return block(
 				`[${highest.label}] ${highest.detail} (no UI, auto-blocked). This needs user approval and no UI is available: report back or use a safer command. Do not try to bypass the gate.${sshInfoSteer}`,
@@ -332,7 +366,9 @@ async function decideConcerns(
 		return ALLOW;
 	}
 
-	const decision = await promptConcerns(ctx.ui, concerns, pi.events, ctx.signal, command);
+	const decision = await ask(ctx, parent, (ui) =>
+		promptConcerns(ui, concerns, events, ctx.signal, command, parent?.label, intent),
+	);
 
 	if (!decision.approved) {
 		ctx.ui.notify(`${highest.icon} ${decision.reason}: ${highest.detail}`, "warning");
@@ -349,6 +385,7 @@ async function checkCommand(
 	toolName: string,
 	command: string,
 	ctx: ExtensionContext,
+	intent: string,
 ): Promise<Verdict> {
 	// Bash uses its AST; other shells keep the full-string rules.
 	const bash =
@@ -356,7 +393,7 @@ async function checkCommand(
 			? undefined
 			: await classifyBash(command, gate.rules);
 
-	const call: ShellCall = { toolName, command, bash, ctx };
+	const call: ShellCall = { toolName, command, bash, ctx, intent };
 
 	const found = collectConcerns(gate, call);
 	if ("blocked" in found) return block(found.blocked);
@@ -396,10 +433,11 @@ function register(pi: ExtensionAPI): void {
 		const toolName = String(event.toolName);
 		if (!GATED_COMMAND_TOOLS.has(toolName)) return undefined;
 
-		const command = String((event.input as Record<string, unknown>).command ?? "");
+		const input = event.input as Record<string, unknown>;
+		const command = String(input.command ?? "");
 		if (!command.trim()) return undefined;
 
-		const verdict = await checkCommand(gate, toolName, command, ctx);
+		const verdict = await checkCommand(gate, toolName, command, ctx, intentLine(input.reason));
 		return verdict.outcome === "allow" ? undefined : { block: true, reason: verdict.reason };
 	});
 }

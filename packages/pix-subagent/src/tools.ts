@@ -20,6 +20,7 @@
 import { lookupBenchmark } from "@xynogen/pix-data";
 import { commandPreview } from "@xynogen/pix-pretty/command-preview";
 import { bodyText, frameToolResult, glyphBody, titleBlock } from "@xynogen/pix-pretty/frame";
+import { showOverlay } from "@xynogen/pix-pretty/gate-overlay";
 import { renderTitle } from "@xynogen/pix-pretty/render-row";
 import { getTextContent, makeErrorResult } from "@xynogen/pix-pretty/result";
 import { Text, truncateToWidth } from "@xynogen/pix-pretty/tui";
@@ -27,6 +28,7 @@ import { describeActivity, formatContext } from "@xynogen/pix-pretty/widget-form
 import { type CollapseState, tickCollapse } from "@xynogen/pix-runtime/collapse";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import { defineTool, type ToolDefinition } from "@xynogen/pix-runtime/host";
+import { icon } from "@xynogen/pix-runtime/icon-catalog";
 import { isRpcClient } from "@xynogen/pix-runtime/platform";
 import { Type } from "typebox";
 import { type AgentManager, DEFAULT_MAX_RETAINED } from "./agent-manager.ts";
@@ -109,6 +111,12 @@ export function createAgentTool(
 					type: "string",
 					description:
 						'Reasoning effort. Use only "medium" (default) or "high" unless the user explicitly approves a higher level after a concrete benefit and cost/latency justification.',
+				}),
+			),
+			grant: Type.Optional(
+				Type.Array(Type.String(), {
+					description:
+						"Gated shell commands this agent will need, such as `rm -rf /tmp/x` or `git push *` (` *` matches any arguments). The user approves the list once at spawn. Omit when not needed.",
 				}),
 			),
 			turns: Type.Optional(
@@ -245,6 +253,32 @@ function resolveInvocation(params: AgentParams, ctx: AgentLaunch["ctx"]) {
 	};
 }
 
+/** Ask once for the listed commands. No UI, a denial or an empty list means no grant. */
+async function approveGrant(
+	commands: string[] | undefined,
+	agent: string,
+	signal: AbortSignal | undefined,
+	ctx: AgentLaunch["ctx"],
+): Promise<string[] | undefined> {
+	if (!commands?.length || !ctx.hasUI) return undefined;
+	// JSON quoting keeps control characters and line breaks visible.
+	const list = commands.map((command) => JSON.stringify(command).slice(1, -1));
+	const result = await showOverlay(ctx.ui, {
+		mode: "confirm",
+		icon: icon("warn"),
+		title: `Dangerous — commands for subagent ${agent}`,
+		body: ["These run without a prompt while the agent works.", ...list],
+		command: list.join("\n"),
+		accent: "warning",
+		signal,
+		choices: [
+			{ value: "yes", label: "Allow — for this agent", description: "Run these without asking" },
+			{ value: "no", label: "Deny — ask each time", description: "Keep the gate prompts" },
+		],
+	});
+	return result.action === "approved" ? commands : undefined;
+}
+
 async function executeAgent(
 	deps: AgentToolDeps,
 	params: AgentParams,
@@ -285,6 +319,14 @@ async function executeAgent(
 		detailBase.tags.push(`(unknown tool names ignored: ${unknownTools.join(", ")})`);
 	}
 
+	const gateCommands = await approveGrant(
+		params.grant as string[] | undefined,
+		detailBase.displayName,
+		signal,
+		ctx,
+	);
+	if (params.grant && !gateCommands) detailBase.tags.push("(grant denied)");
+
 	const launch: AgentLaunch = {
 		pi,
 		ctx,
@@ -293,7 +335,7 @@ async function executeAgent(
 		subagentType,
 		prompt: params.prompt as string,
 		detailBase,
-		spawn: { ...invocation.spawn, allowedToolNames: allowedTools },
+		spawn: { ...invocation.spawn, allowedToolNames: allowedTools, gateCommands },
 	};
 	if (isBackground) return launchBackground(launch, invocation.spawn.invocation.remind === true);
 	return runForeground(launch, signal, onUpdate);
@@ -307,7 +349,9 @@ function renderAgentCall(...[args, theme, renderCtx]: Parameters<AgentRender["re
 	const input = args as Record<string, unknown>;
 	const header = formatAgentCall(input, theme, false, renderTitle(theme, "agent", renderCtx));
 	if (typeof input.prompt !== "string" || !input.prompt) return new Text(header, 0, 0);
-	return commandPreview(header, input.prompt, undefined, theme, renderCtx);
+	const preview = commandPreview(header, input.prompt, undefined, theme, renderCtx);
+	// A blank row, so the status row below does not run into the prompt.
+	return { ...preview, render: (width: number) => [...preview.render(width), ""] };
 }
 
 /** A background launch: stays "Launched" until the manager record settles. */
