@@ -19,12 +19,12 @@ Skip the gate if the user already decided this exact trade-off.
 
 1. Gather evidence first (read, search, web). Never ask blind.
 2. Write 3-7 bullets: current state, constraints, trade-offs, your recommendation.
-3. Call `ask_user` once. Group related questions in that call (max 4).
+3. Call `ask_user` once. Group related questions in that call (max 4). If the tool is not available (RPC clients), ask the same questions in chat and wait.
    - Each question: 2-4 options, a `header` of 16 characters or fewer (count them: "DB path", not "Database Setup"), labels of 1-5 words, and a `description` with the trade-off.
    - Put risk-reducing preconditions into the options (e.g. "Back up, then migrate") so no option skips a safety step.
    - Put the recommended option first and add "(Recommended)" to its label.
    - Use `multiSelect` only for independent choices. Use `preview` to compare code or layouts side by side.
-   - Single-select adds a free-text row by itself. Do not add an "Other" option.
+   - Each question gets a free-text row by itself. Do not add an "Other" option.
 4. Restate the decision, name the next step, and continue.
 
 ## Budget

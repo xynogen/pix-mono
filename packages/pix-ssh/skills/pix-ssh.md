@@ -12,9 +12,9 @@ Remote only. For the local machine use `bash`, or `sudo_run` for local root.
 | `info` | — | `host` (omit = list aliases; set = effective config) |
 | `command` | `host`, `command` | `sudo`, `fresh` |
 | `upload` / `download` | `host`, `source`, `destination` | `recursive`, `fresh` |
-| `read` | `host`, `path` | `offset`, `limit` |
-| `write` | `host`, `path`, `content` | — |
-| `edit` | `host`, `path`, `edits` | — |
+| `read` | `host`, `path` | `offset`, `limit`, `sudo`, `fresh` |
+| `write` | `host`, `path`, `content` | `sudo`, `fresh` |
+| `edit` | `host`, `path`, `edits` | `sudo`, `fresh` |
 
 Always set `reason`. `host` is `[user@]host[:port]` or an SSH config alias.
 
@@ -23,7 +23,7 @@ Always set `reason`. `host` is `[user@]host[:port]` or an SSH config alias.
 1. Unknown host or user: `info` first, never `read ~/.ssh/config`.
 2. Change a remote file: `read` (it returns hash anchors), then `edit` with those anchors. `write` replaces the whole file. Anchors from another host or a local file never apply.
 3. Several commands: join them in one `command` with `&&`. One call per step costs a round trip each.
-4. Root on the remote: `sudo: true` on `command`. File actions (`read`/`write`/`edit`) run as the SSH user and never use sudo.
+4. Root on the remote: `sudo: true` on `command`, `read`, `write`, or `edit` (file actions then need an absolute path). `upload`/`download` never use sudo.
 
 ## Connection failures in history
 

@@ -11,8 +11,9 @@ disable-model-invocation: true
 |---|---|---|
 | `start` | `command`, `cwd?`, `name?` | handle plus the first output |
 | `logs` | `handle`, `tail?` | new output since the last read, or the last `tail` lines |
-| `list` | — | running processes |
+| `list` | — | tracked processes and their status |
 | `stop` | `handle` | stops the process |
+| `restart` | `handle` | stops, then starts the same command under a new handle |
 | `rm` | `handle` | removes a stopped process |
 
 ## Pattern

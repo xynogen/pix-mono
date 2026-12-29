@@ -30,7 +30,7 @@ The timed auto-deny applies to the terminal dialog. In RPC clients (Paseo, ACP) 
 
 Without a UI, `block` and `warn` paths are blocked in file tools and shell commands alike. Shell commands of tier `dangerous` and above are blocked too, and `risky` ones pass. A session mode can still allow any of these, and an `autoApprove` pattern can allow a shell command.
 
-**Privileged auth redirect** — bash `sudo`/`ssh` can't have their password/passphrase auto-typed, so they are hard-blocked and redirected to the dedicated tool (`sudo_run`/`ssh_run`) with no bypass, but *only when that tool is installed* (pix-sudo/pix-ssh are opt-in; without them the bash form is the only path and passes through). This is **guarding** (stop + redirect); the softer **steering** of non-privileged stand-ins (`cat`→`read`, `grep`→`grep`, …) lives in [`pix-nudge`](https://www.npmjs.com/package/@xynogen/pix-nudge).
+**Privileged auth redirect** — bash `sudo`/`ssh` can't have their password/passphrase auto-typed, so they are hard-blocked and redirected to the dedicated tool (`sudo_run`/`ssh_run`) with no bypass except `/nuclear`, but *only when that tool is installed* (pix-sudo/pix-ssh are opt-in; without them the bash form is the only path and passes through). This is **guarding** (stop + redirect); the softer **steering** of non-privileged stand-ins (`cat`→`read`, `grep`→`grep`, …) lives in [`pix-nudge`](https://www.npmjs.com/package/@xynogen/pix-nudge).
 
 Auto-approve patterns and extra rules go in the `gate` section of `~/.pi/agent/pix.json`; set `guardrails: "off"` to disable built-in rules entirely.
 
@@ -39,9 +39,9 @@ Auto-approve patterns and extra rules go in the `gate` section of `~/.pi/agent/p
 - `/afk` — `warn` and `risky` gates auto-allow; `dangerous`, `block`, `critical` and root auto-deny, so only stops requiring attention surface.
 - `/yolo` — every tier including red auto-approves (capable models only).
 
-Bare `sudo` in bash is always redirected to `sudo_run`, regardless of mode.
+Bare `sudo` in bash is redirected to `sudo_run` in every mode except `/nuclear`.
 
-**Circuit breaker.** A small set of catastrophic, unrecoverable commands (`rm -rf /` or `~`, `dd`/redirect onto a raw disk, `mkfs` on a device, a fork bomb) can never be auto-approved by any mode, including YOLO. They always fall through to the interactive dialog (or a no-UI block). This mirrors Claude Code's `bypassPermissions` floor, which still prompts on root/home wipes.
+**Circuit breaker.** A small set of catastrophic, unrecoverable commands (`rm -rf /` or `~`, `dd`/redirect onto a raw disk, `mkfs` on a device, a fork bomb) can never be auto-approved by AFK or YOLO mode. They always fall through to the interactive dialog (or a no-UI block). Only `/nuclear` turns this off. This mirrors Claude Code's `bypassPermissions` floor, which still prompts on root/home wipes.
 
 **Project trust.** Replaces Pi's five-choice project-trust prompt with two remembered choices: **Trust** and **Do not trust**. Saved decisions, a `defaultProjectTrust` other than `ask`, and no-UI runs fall through to Pi unchanged.
 
@@ -68,10 +68,8 @@ AFK mode off — approval prompts restored.
 ```
 
 The point is to let the agent keep working on safe, medium-risk actions while you
-are away, without silently permitting destructive ones such as a force-push. It pairs with
-[`pix-notify`](https://www.npmjs.com/package/@xynogen/pix-notify): you still get
-a sound when something needs you (a denied gate or root), and auto-deny turns
-that into a stop rather than an approval.
+are away, without silently permitting destructive ones such as a force-push.
+Auto-deny turns a destructive action into a stop rather than an approval.
 
 ### `/yolo`
 
@@ -98,18 +96,24 @@ Four guardrails temper the blast radius:
   benchmark score of at least `75` (from `pix-data`). A weaker or off-catalog
   model is rejected with a message, because auto-approving red and root demands a
   model that reasons well about consequences.
-- **Root still needs a ticket.** `sudo_run` auto-approves only when a valid PAM
-  ticket is already cached — the password cannot be auto-typed, so a first root
-  command with no cached ticket still shows the password prompt. Bare `sudo` in
-  `bash` is always redirected to `sudo_run`, never run directly.
+- **Root still needs a password once.** `sudo_run` auto-approves only when no
+  password is needed (a valid PAM ticket, or a password `sudo_run` still holds
+  in memory) — the password cannot be auto-typed, so otherwise the password
+  prompt still shows. Bare `sudo` in `bash` is still redirected to `sudo_run`.
 - **Circuit breaker.** A short list of catastrophic, unrecoverable commands —
   `rm -rf /` or `~`, `dd`/redirect onto a raw disk, `mkfs` on a device, a fork
-  bomb — is exempt from *every* mode, including YOLO (see **Circuit breaker**
+  bomb — is exempt from AFK and YOLO auto-approval (see **Circuit breaker**
   above). This does not
   forbid the command: an intentional `dd`-to-USB or `mkfs` still runs, it just falls
   back to a one-time Allow/Deny prompt instead of a silent auto-approve. One
   extra click, only under YOLO, only on the handful of commands you can't undo.
   Mirrors Claude Code's `bypassPermissions` floor.
+
+### `/nuclear`
+
+`/nuclear` turns off all Pix approval gates for the session after a confirm
+dialog: command and path rules, the `sudo`/`ssh` redirects, secret injection
+approval, and the circuit breaker.
 
 #### Mode awareness (both modes)
 
@@ -134,7 +138,7 @@ classification logic can be reused without the TUI:
 
 - `@xynogen/pix-gate/lib` — pure rules: `DEFAULT_RULES`, `buildRules`,
   `classify`, `loadUserConfig`, `isSudoCommand`. No Pi/TUI dependency.
-- `@xynogen/pix-gate/prompt` — `promptGateDecision()`, the confirm/deny dialog
+- `@xynogen/pix-gate/prompt` — `promptConcerns()`, the confirm/deny dialog
   (depends on `pi-tui`). This is now a thin adapter over the shared
   `@xynogen/pix-pretty/gate-overlay` component, so the gate and `sudo_run`
   dialogs share one implementation.

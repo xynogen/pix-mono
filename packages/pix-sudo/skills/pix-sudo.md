@@ -11,6 +11,7 @@ disable-model-invocation: true
 
 - `command` runs through `sh -c` as root.
 - `reason` is required. It is the approval title, so write what root is for, not a restatement of the command.
+- For a root-owned local text file, use `action: "read" | "write" | "edit"` with `path` (plus `content` or `edits`), not `sed`/`tee`.
 
 ## Right tool
 
@@ -24,7 +25,7 @@ disable-model-invocation: true
 
 ## Approval
 
-The user sees a dialog with the reason and the command. Unattended modes apply: `/afk` denies it, `/yolo` runs it without the prompt. A denial is a decision, not a transient error; report it instead of reshaping the same command to slip through.
+The user sees a dialog with the reason and the command. Unattended modes apply: `/afk` denies it, `/yolo` runs it without the prompt only when no password is needed. A denial is a decision, not a transient error; report it instead of reshaping the same command to slip through.
 
 ## Do not
 

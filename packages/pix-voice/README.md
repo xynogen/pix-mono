@@ -50,7 +50,7 @@ The set follows the direct adapters in 9Router.
 | `xiaomi-mimo` | | yes | `XIAOMI_API_KEY` |
 | `selfhosted` | yes | yes | `SELFHOSTED_STT_URL`, `SELFHOSTED_TTS_URL`, `SELFHOSTED_API_KEY` (optional) |
 
-`auto` uses the first configured provider in the table order. The `9router`
+`auto` uses the first configured provider. STT follows the table order. TTS order is `9router`, `openai`, `elevenlabs`, `gemini`, `minimax`, `minimax-cn`, `fish-audio`, `cartesia`, `inworld`, `nvidia`, `openrouter`, `xiaomi-mimo`, `selfhosted`. The `9router`
 provider also reaches the providers that are not direct adapters here, for
 example `edge-tts`, `google-tts`, and `aws-polly`.
 
@@ -103,6 +103,7 @@ Hold-to-talk needs a terminal with the Kitty keyboard protocol, for example
 Kitty, Ghostty, WezTerm, foot, or iTerm2 3.5+. Other terminals, and tmux, do not
 report a key release. There, each press toggles the recording. `/stt` also
 toggles it.
+RPC clients get the `transcribe` and `speak` tools, but no dictation key or `/stt`.
 
 A widget above the editor shows the microphone and its level while it records.
 The recording is deleted after transcription. A set `language` is often faster

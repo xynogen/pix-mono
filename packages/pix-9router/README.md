@@ -10,7 +10,7 @@ Other 9Router features live in separate packages. Each one reuses
 `NINEROUTER_URL` and `NINEROUTER_KEY`:
 
 - Speech tools (`transcribe`, `speak`, `/stt`) moved to `@xynogen/pix-voice` in
-  0.7.0. Pick `9router` as the provider in its `/voice` command.
+  0.7.0. Pick `9router` as the provider in the `/pix` Voice tab.
 - Web search and fetch live in `@xynogen/pix-web`.
 
 ## Environment

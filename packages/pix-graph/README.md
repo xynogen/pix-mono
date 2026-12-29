@@ -20,26 +20,27 @@ only present when you install it.
 
 ## `graph` tool
 
-One tool, four actions:
+One tool, five actions:
 
 | Call | Effect |
 |---|---|
-| `graph(action:"build", path?)` | (Re)build/update the graph from source into `.pi/graph/`. Run again after edits to refresh. |
+| `graph(action:"build", path?)` | (Re)build/update the graph from source into `.pi/pix-graph/`. Run again after edits to refresh. |
 | `graph(action:"query", question, dfs?)` | Lexical search: match keywords against symbol/file names, then traverse. Ties between seeds break by PageRank. BFS (default) for broad context, `dfs:true` to trace a path. |
 | `graph(action:"query", question, scope:"global")` | Rank whole modules (workspace packages) for architecture questions. Returns each module's summary and evidence card. |
 | `graph(action:"impact", question, path?)` | Reverse dependencies: who calls, uses (types, constants) or imports a symbol or file, transitively (3 hops, 60 nodes). Class methods and properties are their own `Class.member` nodes, so impact can target one method. Ends with affected files and tests. Above 25 direct dependents, the result folds them per package with counts and still lists every test file. `path` narrows an ambiguous name. |
 | `graph(action:"summarize")` | List up to 5 modules whose summary is missing or stale, with their evidence cards and a token estimate. |
 | `graph(action:"summarize", module, summary)` | Store a summary written by the agent. It must cite the module's card. |
+| `graph(action:"analyze")` | Join the graph with git history: hotspots, hidden coupling and untested central files. |
 
 When sources changed after the last build, `query` and `impact` rebuild the graph first (cached, about 2 s) and say so. If that rebuild fails, they answer from the old graph and add a stale note.
 
-Summaries live in `.pi/graph/summaries.json`, keyed by module, evidence hash, model,
+Summaries live in `.pi/pix-graph/summaries.json`, keyed by module, evidence hash, model,
 and prompt version. The tool never calls a model itself: the session model writes each
 summary, and the result shows which model did it. An unchanged rebuild leaves every
 summary current, so a repeat run has no work.
 
 `pix-nudge` also drops a one-line reminder to prefer `graph(action:"query")` over
-grepping when `.pi/graph/graph.json` exists (it also detects a legacy
+grepping when `.pi/pix-graph/graph.json` exists (it also detects a legacy
 `graphify-out/graph.json`). Output lives under the gitignored `.pi/` dir.
 
 ## CLI
@@ -50,21 +51,21 @@ pix-graph query "<question>" [--graph FILE] [--dfs] [--depth N]
 pix-graph path "<from>" "<to>" [--graph FILE]      # shortest path between nodes
 ```
 
-`build` writes into `--out` (default `.pi/graph/`):
+`build` writes into `--out` (default `.pi/pix-graph/`):
 
 | Output | Description |
 |---|---|
 | `graph.json` | Full graph: nodes (with `package`), links, community assignments |
 | `graph.cleaned.json` | Graph that query reads, after validation; communities are computed on this graph |
 | `GRAPH_REPORT.md` | Named communities, package boundaries (imports, calls, APIs, `file:line` sites), unresolved internal imports, god nodes, surprising connections |
-| `graph.html` | Interactive view of `graph.cleaned.json`: community colors, search, node details. Open it with `/graph`. |
+| `graph.html` | Interactive view of `graph.cleaned.json`: community colors, search, node details. Open it with `/graph` (Pi terminal only). |
 
 ## Library
 
 ```ts
 import { buildCodeGraph, query, analyzeGraph } from "@xynogen/pix-graph";
 
-const result = buildCodeGraph("src", process.cwd(), ".pi/graph");
+const result = buildCodeGraph("src", process.cwd(), ".pi/pix-graph");
 // → { nodes, links, communities, outputDir }
 ```
 

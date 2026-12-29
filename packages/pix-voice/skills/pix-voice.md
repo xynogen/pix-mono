@@ -9,7 +9,7 @@ The provider, model, and playback are the user's choice in the `/pix` Voice tab.
 
 ## speak
 
-`{ "input": "text", "output_file": "path.mp3" }` — speaks the text aloud, or saves the audio when `output_file` is set (default: a temp file). Keep the text short: this is for a sentence or two, not a document.
+`{ "input": "text", "output_file": "path.mp3" }` — saves the speech to `output_file` (default: a temp file) and plays it when the user enabled playback. Keep the text short: this is for a sentence or two, not a document.
 
 ## transcribe
 

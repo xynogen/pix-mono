@@ -13,12 +13,12 @@ Pi tool — `ssh_run`: run a command through a remote host's configured SSH shel
 
 Registers the `ssh_run` tool — run a command through the configured SSH shell on a remote machine, behind the same permission dialog pix-sudo uses (shared overlay from `@xynogen/pix-pretty`).
 
-- **Every call** → Allow — run command / Allow — host this session / Deny — block command approval, 60-second auto-deny timeout in the terminal (RPC clients such as Paseo have no timeout, and show the password as you type it). Plain Allow covers that one call only.
-- **Non-privileged calls** → auto-approve only after "Allow — host this session" on that host (until `/new`), or in YOLO mode when no password is missing; each auto-approval emits a notification. "Allow — host this session" never covers a privileged call; only YOLO and nuclear mode skip the dialog for one, and only when no password is missing.
+- **Every call** → Allow / Deny approval ("Allow — host this session" is offered only for non-privileged `command` calls), 60-second auto-deny timeout in the terminal (RPC clients such as Paseo have no timeout, and show the password as you type it). Plain Allow covers that one call only.
+- **Non-privileged calls** → auto-approve only after "Allow — host this session" on that host (`command` only, until `/new`), in YOLO mode when no password is missing, or for `upload`/`download` in AFK mode when the login password is not missing; a session or transfer auto-approval emits a notification. "Allow — host this session" never covers a privileged call; only YOLO and nuclear mode skip the dialog for one, and only when no password is missing.
 
 Output is truncated to 50 KB / 2000 lines. A cut preview fades its last rows and ends with `… N more lines (ctrl+o to expand)`. Without a UI (JSON or print mode) the tool is blocked immediately, except `action: "info"`. RPC mode has a UI, so the approval dialogs work there.
 
-**Parameters:** `action` (required: `"command"` · `"upload"` · `"download"` · `"read"` · `"write"` · `"edit"` · `"info"`), `host` as `[user@]host[:port]` (e.g. `deploy@10.0.0.5:2222`), `command`, `source`/`destination`/`recursive` (upload, download), `path` (read, write, edit), optional `sudo` (run through POSIX `sudo` as root; not for upload, download, or info), optional `reason`.
+**Parameters:** `action` (required: `"command"` · `"upload"` · `"download"` · `"read"` · `"write"` · `"edit"` · `"info"`), `host` as `[user@]host[:port]` (e.g. `deploy@10.0.0.5:2222`), `command`, `source`/`destination`/`recursive` (upload, download), `path` (read, write, edit), `offset`/`limit` (read), `content` (write), `edits` (edit), optional `sudo` (run through POSIX `sudo` as root; not for upload, download, or info), optional `fresh` (re-authenticate), optional `reason`.
 
 ### `action: "info"` — SSH config, no connection
 
@@ -40,7 +40,7 @@ OpenSSH ControlMaster multiplexing keeps one authenticated connection per host a
 
 While the approval dialog is open, `ssh_run` holds the shared agent-state coordinator in `blocked` (via `withAgentBlock` from [`@xynogen/pix-runtime`](https://www.npmjs.com/package/@xynogen/pix-runtime)), so [`@xynogen/pix-notify`](https://www.npmjs.com/package/@xynogen/pix-notify), when installed, alerts an away user that a command is waiting on approval. `/afk` (pix-gate) denies `command`, `read`, `write`, and `edit` immediately; `upload` and `download` follow the transfer policy (auto-approved, or denied when the login password is missing); `/yolo` auto-approves it only when no password is missing (a password prompt can't be auto-typed).
 
-Completed calls collapse after the configured Pix delay into a status row such as `✓ ssh deploy@10.0.0.5  apt update · exit 0 · 12 lines`. Configure the delay with `collapse.delaySec` and the per-tool toggle with `collapse.tools.ssh` in `~/.pi/agent/pix.json`. Overlays are never collapsed, and passwords are never included in result metadata or render state.
+Completed calls collapse after the configured Pix delay into a status row such as `✓ ssh deploy@10.0.0.5 · exit 0 · key auth · reused connection · 12 lines · apt update`. Configure the delay with `collapse.delaySec` and the per-tool toggle with `collapse.tools.ssh` in `~/.pi/agent/pix.json`. Overlays are never collapsed, and passwords are never included in result metadata or render state.
 
 ## Requirements
 

@@ -117,17 +117,17 @@ The test suite uses `bun:test` throughout:
 bun run test
 ```
 
-The suite uses `bun test --isolate` (see root `package.json`). This is
+The `test` script runs `bun test --isolate` (see root `package.json`). This is
 required because `mock.module()` is process-global and leaks between files
-without isolation. The flag is intentionally on the default `bun test`
-command so bare runs pass everywhere (`bunfig.toml` does not support
-`[test].isolate` in Bun 1.3).
+without isolation. A bare `bun test` does not isolate (`bunfig.toml` does not
+support `[test].isolate` in Bun 1.3).
 
 ## Compatibility
 
 The package preserves the upstream MCP transport, OAuth, sampling,
 elicitation, MCP Apps/UI, resource, direct-tool, lifecycle, and output-guard
-capabilities. Existing `.mcp.json` files remain compatible.
+capabilities. Existing `.mcp.json` files remain compatible. RPC clients (Paseo,
+ACP) do not open an MCP UI viewer.
 
 ## Install
 

@@ -27,7 +27,7 @@ finder online. The `/pix` settings command lives in `pix-runtime`.
 - **Bash exit summary** — colored status, line count, truncation notice
 - **Truncated previews** — a cut preview fades out bottom-up (`./text`:
   `fadeRowsOf`) and ends with one muted footer, `… N more lines (ctrl+o to expand)`
-  (`./utils`: `moreLines`, `expandHint`). The hint shows the user's own expand
+  (`./frame`: `moreLines`, `expandHint`). The hint shows the user's own expand
   key through Pi's `keyHint`. Expanded views show every row.
 
 ### Icon catalog (l10n-style)
@@ -42,8 +42,8 @@ problem on terminals without a Nerd Font, becomes a one-file edit here.
   mode. Modes: `nerd` (Nerd Font PUA, default), `unicode` (standard BMP glyphs,
   no patched font needed), `ascii` (plain letters). Also `iconFor(key, mode)`,
   `getIconMode()`, `setIconMode()`, `ICON_KEYS`, `ICON_MODES`.
-- **`./icon-persist`** — reads/writes the icon mode via `pix.json`
-  (`pretty.icons`); `initIconMode()` applies it on load.
+- **`./icon-persist`** — `initIconMode()` applies the icon mode from `pix.json`
+  (`pretty.icons`) on load and on later changes.
 - **`/pix`** (in `pix-runtime`) — unified settings overlay that includes the icon
   mode switch. One global knob governs every pix-* package (footer, paste
   chips, model picker, welcome banner, optimizer cell). Seeded from
@@ -52,11 +52,11 @@ problem on terminals without a Nerd Font, becomes a one-file edit here.
 ### Shared overlay
 
 - **Gate overlay** (`./gate-overlay`) — the one permission-dialog component
-  shared by `pix-gate` and `pix-sudo`. Two modes: `confirm` (SelectList) and
-  `sudo` (SelectList + masked password). Returns
-  `{ action: "approved" | "denied" | "timeout", password? }`. Padded with
-  `Box` `paddingX=2`, `paddingY=1`. The simpler `./confirm` export is the
-  plain boolean Yes/No dialog.
+  shared by `pix-gate`, `pix-sudo`, `pix-ssh`, and `pix-env`. Two modes: `confirm`
+  (SelectList) and `sudo` (SelectList + masked password). Returns
+  `{ action: "approved" | "denied" | "timeout", password? }`. In RPC hosts it uses
+  the client's select/input dialogs: no timeout, and the password is not masked.
+  The simpler `./confirm` export is the plain boolean Yes/No dialog.
 - **Provider picker** (`./provider-picker`) — the color-coded settings UI
   shared by `/web` and `/voice`: a sectioned settings overview, and a provider
   tree with a default dot, connection status, and expandable shell variables
@@ -106,7 +106,7 @@ Syntax highlighting, diffs, and tool surfaces use the active Pi theme. Color ove
 - `PRETTY_MAX_HL_CHARS` — max characters to highlight (default: 80000)
 - `PRETTY_MAX_HL_LINE_CHARS` — max characters per line to highlight (default: 2000; env only)
 - `PRETTY_MAX_PREVIEW_LINES` — max lines in preview output
-- `PRETTY_CACHE_LIMIT` — FFF cache size limit
+- `PRETTY_CACHE_LIMIT` — max entries in the highlight cache
 - `PRETTY_ICONS` — default icon mode when none is persisted: `nerd` (default),
   `unicode`, `ascii`, or `none`/`off` (→ `ascii`).
   Note: this seeds the file-icon helpers AND the semantic icon catalog.
@@ -161,6 +161,10 @@ The package exposes its sub-modules via `exports`:
 @xynogen/pix-pretty/markdown-transform (display transform for custom Markdown cards)
 @xynogen/pix-pretty/user-prompt  (blocking user prompt that reports blocked state)
 @xynogen/pix-pretty/overlay-lifecycle (exactly-once overlay completion)
+@xynogen/pix-pretty/context-window
+@xynogen/pix-pretty/editor-trigger
+@xynogen/pix-pretty/live-widget
+@xynogen/pix-pretty/host-ui      (terminal vs RPC message forms)
 ```
 
 ## Install

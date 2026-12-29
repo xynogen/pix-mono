@@ -11,7 +11,7 @@ Pi coding agent extension — skill loader tool + skills bundle.
 | Resource | Type | Description |
 |---|---|---|
 | `read_skills` | tool | Browse local skills, search Skills.sh, explicitly fetch/cache a selected public GitHub skill, read references, and copy bundled resources. |
-| `skills/` | skills | 37 bundled skills (off-context by default — discovered on demand via `read_skills`) |
+| `skills/` | skills | 39 bundled skills (off-context by default — discovered on demand via `read_skills`) |
 
 ## New: Skills.sh search and remote skill cache
 
@@ -160,6 +160,7 @@ as `/skill:<name>` slash commands.
 | `command-runner` | Inspect workspace health from pre-populated git status + diff |
 | `commit` | Split, write, and maintain Conventional-Commit-style commits; secret checks |
 | `composio-mcp` | Safe Composio MCP workflow — prefer direct servers, introspect before writing |
+| `config` | Change Pix settings and MCP servers by editing their files |
 | `debug` | Root-cause analysis: reproduce, isolate, fix, and prove |
 | `diff` | Review current git changes from pre-populated staged/unstaged diffs |
 | `environment` | Detect OS/distro/kernel/arch before platform-specific commands |

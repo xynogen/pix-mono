@@ -32,7 +32,7 @@ web({
 
 The user picks the provider, not the model. Use `/pix web` (the Web tab in `/pix`) to set the default
 fetch provider and the 9Router fetch model. When no API provider is configured,
-automatic selection uses `curl`. Other packages can register providers through
+automatic selection uses Jina Reader, which works without a key. Select `curl` in `/pix web` to fetch directly. Other packages can register providers through
 `@xynogen/pix-web/providers`.
 
 `/pix web` sets the fetch and search defaults in one settings view.

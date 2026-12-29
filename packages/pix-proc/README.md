@@ -6,7 +6,7 @@
 
 Pi tool to run and manage long-lived processes that must outlive a single agent
 turn — `npm run dev`, `vite`, `python main.py`, or a test watcher. The `proc`
-tool starts a detached process, the child writes its own output to a log file,
+tool starts a detached process, writes its output to a log file,
 and the agent manages it by a short `proc-*` handle.
 
 ## Why not `bash`
@@ -19,7 +19,7 @@ exits fast.
 
 ## Tool
 
-The `proc` tool supports five actions:
+The `proc` tool supports eight actions:
 
 | Action | Required input | Result |
 |---|---|---|
@@ -28,9 +28,13 @@ The `proc` tool supports five actions:
 | `logs` | `handle` | Returns new output since your last read; pass `tail` for the last n lines |
 | `stop` | `handle` | Sends SIGTERM to the whole process group, then SIGKILL after a 2s grace |
 | `rm` | `handle` | Removes a stopped process and its log file (refuses while running) |
+| `restart` | `handle` | Stops the process and starts the same command under a new handle |
+| `send` | `handle`, `input` or `keys` | Types into an interactive process, then returns its screen |
+| `screen` | `handle` | Returns the rendered terminal screen of an interactive process |
 
-`start` also accepts `cwd` (working directory, default the session cwd) and `name`
-(a friendly label). `logs` accepts `tail` (integer, max 1000).
+`start` also accepts `cwd` (working directory, default the session cwd), `name`
+(a friendly label), and `interactive` (run in a pseudo-terminal, for `send` and
+`screen`). `logs` accepts `tail` (integer, max 1000).
 
 Example calls:
 
@@ -85,13 +89,12 @@ RPC clients (Paseo, ACP) do not get `/proc`; the `proc` tool works as usual.
 ## Limits
 
 Processes are attached to the Pi session and stop when the session ends. A
-survive-restart daemon, a `restart` action, a `pix.json` config section, and
-stdin/TTY passthrough for watchers that need a PTY are outside current scope.
+survive-restart daemon and a `pix.json` config section are outside current scope.
 
 ## Development
 
 ```bash
-bun test packages/pix-proc
+bun test --isolate packages/pix-proc
 bun run check
 bun run typecheck
 ```

@@ -4,13 +4,14 @@
 
 # pix-optimizer
 
-Token-optimization suite for Pi Coding Agent. Three tools wired into one
+Token-optimization suite for Pi Coding Agent. Four tools wired into one
 extension via `src/index.ts`, fronted by one **Optimizer** tab in `/pix` and one
 shared status-bar cell:
 
 - **Caveman** (`Cv`) — terse-output system prompt
 - **RTK** (`Rk`) — prefixes shell commands with `rtk` + injects RTK prompt
 - **Ponytail** (`Pt`) — lazy-senior-dev system prompt (minimal code, YAGNI)
+- **STE** (`St`) — ASD-STE100 Simplified Technical English system prompt
 
 TOON guidance lives exclusively in the on-demand `toon-json` skill bundled by
 `@xynogen/pix-skills`; it is no longer optimizer state or prompt injection.
@@ -27,11 +28,11 @@ There is no separate `/optimizer` command and no text-arg form: the overlay is t
 the tool's `run()` handler, which persists the new value and repaints the
 shared status cell. Headless/test fallbacks print a plain status summary.
 
-State (caveman/rtk/ponytail) persists in the `optimizer` section of `~/.pi/agent/pix.json`. That section is the only place it is stored; the old `optimizer.json` file is imported once by pix-runtime and never written again.
+State (caveman/rtk/ponytail/ste) persists in the `optimizer` section of `~/.pi/agent/pix.json`. That section is the only place it is stored; the old `optimizer.json` file is imported once by pix-runtime and never written again.
 
 ## Status bar
 
-A single cell always shows all three tool icons in a fixed order, color-coded by
+A single cell always shows all four tool icons in a fixed order, color-coded by
 state: **accent** when the tool is enabled, **muted** when disabled.
 
 ### Icon style (Nerd Font, Unicode, or ASCII)
@@ -43,8 +44,8 @@ font (e.g. MesloLGS NF). Terminals without one render them as missing-glyph
 | Mode | Glyphs | Needs Nerd Font? |
 |---|---|---|
 | `nerd` (default) | Nerd Font PUA glyphs | yes |
-| `unicode` | `♤ ♡ ♧` (outline card suits) | no |
-| `ascii` | `Cv Rk Pt` | no |
+| `unicode` | `♤ ♡ ♧ ♢` (outline card suits) | no |
+| `ascii` | `Cv Rk Pt St` | no |
 
 Icons follow the global `pix-pretty` mode. Set it via `/pix` or the
 `PRETTY_ICONS` environment variable; the optimizer has no separate icon toggle.
@@ -53,21 +54,23 @@ Icons follow the global `pix-pretty` mode. Set it via `/pix` or the
 
 ### Caveman Mode (`Cv`)
 
-Makes replies follow [ASD-STE100 Simplified Technical English](https://asd-ste100.org).
-Two layers: Layer 1 sets the words and sentences, Layer 2 sets the reply shape
-(next action first, numbered steps, no preamble or closer). Both govern prose
-only, not code or command syntax. Keeps the article, unlike the old
-article-dropping caveman prompt.
+Sets reply length only: concise replies without loss of meaning, required
+detail, or safety checks. STE mode sets the words and sentences.
 
 | Level | Description                       |
 |-------|-----------------------------------|
-| lite  | STE-flavored words, light shape   |
-| full  | STE words + full reply shape      |
-| ultra | Strict STE + full reply shape     |
-| micro | Experimental prompt-minimized     |
+| lite  | Remove filler, keep context       |
+| full  | Answer and needed context only    |
+| ultra | Shortest complete answer          |
+| micro | Length rule only, minimal prompt  |
 
 The Optimizer tab opens a settings dialog when needed. Default level
 for new sessions is restored from `pix.json` → `optimizer`.
+
+### STE Mode (`St`)
+
+Writes reply prose in [ASD-STE100 Simplified Technical English](https://asd-ste100.org).
+Code, commands, paths, and error strings stay exact. Levels: `off`, `lite`, `full`, `ultra`.
 
 ### RTK Tool Rewriting (`Rk`)
 
@@ -130,7 +133,8 @@ Optimizer state lives in `~/.pi/agent/pix.json`. You can edit it by hand, or use
   "optimizer": {
     "caveman": "off",    // off | lite | full | ultra | micro
     "rtk":     "on",     // off | on
-    "ponytail": "off"   // off | lite | full | ultra
+    "ponytail": "off",   // off | lite | full | ultra
+    "ste": "off"         // off | lite | full | ultra
   }
 }
 ```
@@ -139,18 +143,19 @@ Optimizer state lives in `~/.pi/agent/pix.json`. You can edit it by hand, or use
 
 | File              | Role                                                      |
 |-------------------|-----------------------------------------------------------|
-| `src/index.ts`    | Wires the three tools + shared status and the Optimizer tab |
+| `src/index.ts`    | Wires the four tools + shared status and the Optimizer tab |
 | `src/opt.ts`      | The Optimizer tab overlay in `/pix` (keyboard nav + cycling) |
-| `src/mode.ts`     | Shared level/prompt/persistence plumbing for caveman and ponytail |
+| `src/mode.ts`     | Shared level/prompt/persistence plumbing for caveman, ponytail, and ste |
 | `src/status.ts`   | Shared status-bar cell (`toolIcon()` → shared `pix-pretty` catalog) |
 | `src/caveman.ts`  | Caveman logic, levels, prompt                            |
 | `src/rtk.ts`      | RTK prompt + bash command rewriting                       |
 | `src/ponytail.ts` | Ponytail logic, levels, prompt                            |
+| `src/ste.ts`      | STE logic, levels, prompt                                 |
 | `src/persist.ts`  | Reads/writes the `optimizer` section of `pix.json` via pix-runtime |
 | `src/tool-result-filter.ts` | Strips model-guidance warnings from tool_result |
 
 Each tool registers its own lifecycle hooks and exposes an `OptimizerHandle`
-that the Optimizer tab dispatches to. All three share one `OptimizerStatus`.
+that the Optimizer tab dispatches to. All four share one `OptimizerStatus`.
 
 ## Development
 

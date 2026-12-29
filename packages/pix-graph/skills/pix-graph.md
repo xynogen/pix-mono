@@ -1,6 +1,6 @@
 ---
 name: pix-graph
-description: "Use for any question about a TS/JS codebase — its architecture, what calls what, how a feature works, or tracing data flow. Prefer this over grepping when a graph exists. Builds, queries, and summarizes a native knowledge graph via the `graph` tool (build / query / summarize) or the pix-graph CLI. No Python, no external service."
+description: "Use for any question about a TS/JS codebase — its architecture, what calls what, how a feature works, or tracing data flow. Prefer this over grepping when a graph exists. Builds, queries, and summarizes a native knowledge graph via the `graph` tool (build / query / impact / summarize / analyze) or the pix-graph CLI. No Python, no external service."
 disable-model-invocation: true
 ---
 
@@ -18,7 +18,7 @@ same `.pi/pix-graph/graph.json`.
 
 ## The `graph` tool (preferred)
 
-One tool, three actions:
+One tool, five actions:
 
 ```
 graph(action:"build")                          # build/update the graph for the whole repo
@@ -28,6 +28,8 @@ graph(action:"query", question:"buildGraph write", dfs:true)   # DFS — follow 
 graph(action:"query", question:"auth session", scope:"global")  # rank whole modules
 graph(action:"summarize")                      # list modules that need a summary
 graph(action:"summarize", module:"@x/auth", summary:"…")  # store one
+graph(action:"impact", question:"buildGraph")   # who calls or imports it
+graph(action:"analyze")                        # hotspots, hidden coupling, untested files
 ```
 
 - **build** extracts, cleans, and clusters, then writes `.pi/pix-graph/{graph.json, graph.cleaned.json, GRAPH_REPORT.md, graph.html}`. A live progress widget streams scan → parse → analyze → cluster → write. Re-run after edits to refresh (this is the "update" path).
@@ -58,7 +60,7 @@ bun packages/pix-graph/src/cli.ts path "<from>" "<to>"          # shortest path 
 ```
 
 `--graph <file>` points query/path at a specific graph (default
-`.pi/pix-graph/graph.cleaned.json`, falling back to `graph.json`).
+`.pi/pix-graph/graph.cleaned.json`).
 
 ## Outputs
 
@@ -76,16 +78,16 @@ The `.pi/` directory is gitignored, so the graph never gets committed.
 
 - **Depth 0 rows are seeds** — the nodes that matched your question directly.
 - **Indented rows are neighbors**, tagged with the relation used to reach them
-  (`contains`, `calls`, `imports`). `contains` = a symbol declared in a file;
-  `calls` = a call from a declaration to an imported symbol; `imports` = a file
+  (`contains`, `calls`, `references`, `imports`). `contains` = a symbol declared in a file;
+  `calls` = a call from a declaration to a known symbol; `imports` = a file
   imports another file.
 - A node's `source_file` tells you exactly where to open next.
-- `calls` edges follow import bindings only. A call through a callback or a method
-  on an object is not in the graph, and neither are URL/route strings. Confirm by reading the file.
+- `calls` edges follow import bindings, local names, `this.x` and `Class.member`. A call through a callback or a method
+  on an object instance is not in the graph, and neither are URL/route strings. Confirm by reading the file.
 
 ## Scope and limits
 
-- **TS/JS are exact; other languages are coarse.** Python, Go, Rust, Java, C/C++, Ruby, … are parsed with ast-grep when `@xynogen/pix-astgrep` is installed. They get definitions and unambiguous cross-file `calls` (`INFERRED`), no import edges. The first build in a new language asks to install its grammar; the result lists skipped languages.
+- **TS/JS are exact; other languages are coarse.** Python, Go, Rust, Java, C/C++, Ruby, … are parsed with ast-grep. They get definitions and unambiguous cross-file `calls` (`INFERRED`), no import edges. The first build in a new language asks to install its grammar; the result lists skipped languages.
 - **Louvain clustering**, not Leiden — communities are good, not maximally refined.
 - **Lexical seed matching**, no embeddings — queries lean on keyword overlap with
   symbol names and paths. Use concrete identifiers when recall matters. Global

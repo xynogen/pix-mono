@@ -25,7 +25,7 @@ Pi activates extensions per installed package via each package's `pi.extensions`
 | `pix-commands` | Slash commands — `/clear` and concurrent `/btw` side questions |
 | `pix-diagnostics` | Compact LSP diagnostic widget; shows the age of the last check, and `stale · Nm ago` after 5 minutes |
 | `pix-display` | Paste chip rendering + thinking block display |
-| `pix-prompts` | System-prompt injection (AGENTS.md + repo directive files) |
+| `pix-prompts` | System-prompt injection (SOP.md + repo directive files) |
 | `pix-skills` | Agent skill loader (`read_skills` tool + bundled on-demand skills, including TOON) |
 | `pix-nudge` | Tool + capability nudge hooks |
 
@@ -68,11 +68,11 @@ Every change needs a fresh Pi process: `/reload` is not enough, because runtime 
 
 ## Tool exposure
 
-Only `read`, `bash`, `edit`, `write`, `tool_search`, and `codemode` are declared up front (plus `powershell` on Windows). Pix-core marks every other direct tool from a bundled member as deferred, so the model loads it on demand through `tool_search`. Standalone installs keep their own exposure. Pix-core also re-ranks `tool_search` hits so native tools beat MCP tools that only share a word with the query.
+Only `read`, `bash`, `edit`, `write`, `tool_search`, `codemode`, and `read_skills` are declared up front (plus `powershell` on Windows). Pix-core marks every other direct tool from a bundled member as deferred, so the model loads it on demand through `tool_search`. Standalone installs keep their own exposure. Pix-core also re-ranks `tool_search` hits so native tools beat MCP tools that only share a word with the query.
 
 ## Plan mode
 
-RPC clients (Paseo, ACP) do not load the terminal-only features: `welcome`, `footer`, `update`, `todo`, `ask_user` and `/loop`. `/plan` works there with plain dialogs, without its keyboard shortcuts. Change settings there through the `config` skill, because `/pix` is terminal-only too.
+RPC clients (Paseo, ACP) do not load the terminal-only features: `welcome`, `footer`, `update`, `todo`, `ask_user`, `/btw`, `/agent` and `/loop`. `/plan` works there with plain dialogs, without its keyboard shortcuts. Change settings there through the `config` skill, because `/pix` is terminal-only too.
 
 Use `/plan` to create, edit, execute, or delete saved plans in `<project>/.pi/plans/`.
 Use `Shift+Tab` or `Ctrl+Alt+P` to toggle plan mode.

@@ -14,8 +14,8 @@ See `DESIGN.md` for the full contract.
 ## What it does
 
 - Versioned, sparse `pix.json` (`$version: 1`) — defaults resolve in code.
-- Typed sections: `collapse`, `pretty`, `io`, `compaction`, `edit`, `optimizer`, `gate`, `fetch`, `search`, `voice`, `notify`, `toolbox`.
-- `/pix` has a Footer tab for `pretty.footer` visibility.
+- Typed sections: `collapse`, `pretty`, `io`, `compaction`, `edit`, `optimizer`, `gate`, `fetch`, `search`, `voice`, `notify`, `toolbox`, `extensions`.
+- `/pix` has a Footer sub-tab (under Settings) for `pretty.footer` visibility.
 - Startup imports legacy service config files and archives them only after a successful save.
 - Atomic writes behind a serialized in-process queue and a short-lived
   cross-process lock. A failed write leaves the old file intact.
@@ -61,8 +61,7 @@ connection bootstrap, background model-data refreshes, and update downloads.
 Set `compaction.triggerPercent` in `~/.pi/agent/pix.json`, or change **Compaction →
 Trigger (% ctx)** with `/pix`. It is the context-window usage percent (0–100) used
 to calculate the trigger; the default is `60` and `0` disables the self-trigger
-(pi decides when to compact). The `/pix` picker offers 0, 5, 10, 15, 20, 25, 30,
-40, 50, 60, 70, 80, 90.
+(pi decides when to compact). The `/pix` picker offers 0 to 100 in steps of 5.
 
 `compaction.minimumTokens` is the absolute floor for that calculation. The
 effective threshold is `max(contextWindow × triggerPercent, minimumTokens)`, so
@@ -273,6 +272,7 @@ Import as `@xynogen/pix-runtime/<name>`.
 | `./pi-settings` | read and update Pi `settings.json` |
 | `./privileged-files` | file operations for privileged targets |
 | `./sftp` | SFTP transfers |
+| `./shell-quote` | quote values for a shell command |
 | `./sysstat` | system statistics |
 | `./tab-bar` | tab and sub-tab bars |
 | `./tool-execution` | tool run lifecycle and failure results |
@@ -310,7 +310,8 @@ Nested leases collapse to a single state: two open blocks still report `blocked`
 until both release.
 
 Consumers that open a block today: `pix-ask` (`ask_user`, "Waiting for user
-answer"), `pix-gate` (approval prompts), and `pix-sudo` (root approval).
+answer"), `pix-gate` (approval prompts), `pix-sudo` (root approval), `pix-ssh`
+(approval and passwords), and `pix-env` (secret prompts).
 `pix-subagent` opens activity leases for running background agents.
 
 ```ts

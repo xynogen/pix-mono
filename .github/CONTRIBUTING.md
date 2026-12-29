@@ -136,7 +136,7 @@ Windows-only features or workarounds are low priority.
    ```bash
    bun run ci          # lint + format (biome)
    bun run typecheck   # tsc across all packages
-   bun test            # all tests
+   bun run test        # all tests (isolated)
    ```
 
 2. **Add tests** for new behavior or bug fixes. Untested PRs will be asked

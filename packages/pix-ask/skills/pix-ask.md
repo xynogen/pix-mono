@@ -5,7 +5,7 @@ disable-model-invocation: true
 ---
 # ask_user — one structured decision
 
-One call, up to 4 questions, each with 2-4 options. A free-text row is added automatically for single-select, so do not offer "Other".
+One call, up to 4 questions, each with 2-4 options. A free-text row is added automatically to every question, so do not offer "Other". RPC clients (Paseo, ACP) do not get this tool: ask in chat there.
 
 ## Input
 
@@ -20,7 +20,7 @@ One call, up to 4 questions, each with 2-4 options. A free-text row is added aut
 - `header` is a chip, max 16 characters. `question` ends with `?` and is specific.
 - `label` max 60 characters, 1-5 words. `description` says what the option means or costs.
 - `preview` (markdown) shows side-by-side; single-select only.
-- `multiSelect: true` gives checkboxes and suppresses the free-text row. Use it whenever the user picks a subset of items, with one option per item.
+- `multiSelect: true` gives checkboxes and adds a Confirm row. Use it whenever the user picks a subset of items, with one option per item.
 
 ## When to ask
 

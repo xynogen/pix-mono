@@ -42,4 +42,4 @@ return r.map((x) => (x.status === "fulfilled" ? x.value : `ERR ${x.reason}`)).jo
 | `oldText matches more than once` | The inner `edit` call needs a unique match or hash anchors. |
 | `Script aborted` | The user cancelled, or a call ran too long. Split the script. |
 
-Shell parameter expansion (`${KEY%/}`) works only in `bash`. Pass `$KEY` plainly in other tools.
+Shell parameter expansion (`${KEY%/}`) works only in `bash`. Pass plain `${KEY}` in other tools; a bare `$KEY` is not resolved there.

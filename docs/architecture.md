@@ -19,9 +19,10 @@ Pix is four layers. A package may import only from the layers below it, plus Pi 
 │     bundled:    pix-read write edit find grep ls bash powershell ask │
 │                 todo welcome footer models update commands nudge     │
 │                 diagnostics display prompts skills optimizer gate    │
-│                 subagent                                             │
+│                 notify subagent                                      │
 │     standalone: pix-9router voice web sudo ssh toolbox graph hunk    │
-│                 mcp aria2 proc astgrep env search themes             │
+│                 mcp aria2 proc astgrep env search themes python      │
+│                 codemode                                             │
 ├──────────────────────────────────────────────────────────────────────┤
 │ L1  pix-pretty          rendering: frames, diffs, highlight, icons,  │
 │     pix-data            model data: modelgrep + BenchLM caches       │
@@ -37,7 +38,7 @@ Dependency facts (check with `jq .dependencies packages/<p>/package.json`):
 
 - `pix-runtime` depends on no `pix-*` package. It is the floor.
 - `pix-pretty` and `pix-data` depend only on `pix-runtime`.
-- Almost every feature package depends on `pix-pretty` + `pix-runtime`. `pix-footer`, `pix-models`, `pix-subagent`, `pix-commands` and `pix-9router` also use `pix-data`.
+- Almost every feature package depends on `pix-pretty` + `pix-runtime`. `pix-9router`, `pix-astgrep`, `pix-commands`, `pix-diagnostics`, `pix-env`, `pix-footer`, `pix-gate`, `pix-mcp`, `pix-models`, `pix-optimizer`, `pix-subagent`, `pix-voice` and `pix-web` also use `pix-data`.
 - Two sanctioned sideways edges exist: `pix-skills` → `pix-gate/lib` (one safety policy for bash and skill directives). `pix-core` → every bundled member.
 - `pix-toolbox` uses `pix-pretty` and `pix-runtime` for UI and unified configuration. `pix-themes` has no code and no deps.
 - The per-package catalog (descriptions, bundled vs standalone) lives in [`README.md`](../README.md). Do not copy it here.
@@ -49,7 +50,7 @@ Pi does not walk npm dependencies. It activates only what an installed package d
 ```jsonc
 "pi": {
   "extensions": ["src/extension.ts"],   // default-exported (pi: ExtensionAPI) => void
-  "skills": ["./skills"],               // optional: pix-graph, pix-skills
+  "skills": ["./skills"],               // optional: most tool packages, pix-skills
   "themes": ["./themes"]                // optional: pix-themes
 }
 ```
@@ -61,28 +62,28 @@ Pi loads extension files through **jiti** with `moduleCache: false`. TypeScript 
 
 ### 2.3 How pix-core bundles members
 
-`pix-core` is a meta-package. `packages/pix-core/src/extension.ts` imports each member's factory through its public export and calls it in a fixed order:
+`pix-core` is a meta-package. `packages/pix-core/src/extension.ts` lists each member by its public export, imports it at load time, and calls its factory in a fixed order. A member that fails to load is skipped and reported. A member in `extensions.disabled` is not imported.
 
 ```ts
-import registerRuntime from "@xynogen/pix-runtime";
-import registerData from "@xynogen/pix-data";
-import registerPretty from "@xynogen/pix-pretty";
-import registerRead from "@xynogen/pix-read/extension";
-// …
-const MEMBERS = [registerRuntime, registerData, registerPretty, /* features */ ] satisfies readonly PixExtension[];
-export default function (pi: ExtensionAPI): void {
-	for (const register of MEMBERS) register(pi);
-}
+const MEMBERS: readonly (PixExtension | string)[] = [
+	deferNonCoreTools,
+	"@xynogen/pix-runtime",
+	"@xynogen/pix-data",
+	"@xynogen/pix-pretty",
+	"@xynogen/pix-welcome/extension",
+	// … features, then compaction, plan mode, loop
+];
 ```
 
 Order matters:
 
-- `pix-runtime` first. It owns `pix.json` init/reload/flush and `/pix`. Every config reader after it sees a live runtime.
-- `pix-data` second. It warms the model caches.
-- `pix-pretty` third. It seeds the icon mode before any `icon()` consumer paints.
-- Features after that. `pix-core` also owns two features of its own: `compaction.ts` and `plan-mode.ts` (`/plan`).
+- `deferNonCoreTools` first. It wraps `registerTool`, so non-core tools register deferred.
+- `pix-runtime` next. It owns `pix.json` init/reload/flush and `/pix`. Every config reader after it sees a live runtime.
+- `pix-data` next. It warms the model caches.
+- `pix-pretty` next. It seeds the icon mode before any `icon()` consumer paints.
+- Features after that. `pix-core` also owns its own features: deferred tools, `compaction.ts`, `plan-mode.ts` (`/plan`), `loop.ts`, and the Extensions panel.
 
-A new bundled package needs three edits: a dependency in `packages/pix-core/package.json`, an import, and an entry in `MEMBERS`.
+A new bundled package needs two edits: a dependency in `packages/pix-core/package.json` and an entry in `MEMBERS`.
 
 ### 2.4 Anatomy of a small feature package
 
@@ -92,6 +93,7 @@ A new bundled package needs three edits: a dependency in `packages/pix-core/pack
 packages/pix-ls/
   package.json     exports "." and "./extension", pi.extensions, files, deps, peerDeps
   README.md        user-facing docs for this package
+  skills/          usage skill for the tool
   LICENSE
   src/
     extension.ts   Pi entry: once() guard, host wiring, calls the registrar
@@ -107,9 +109,9 @@ packages/pix-ls/
   "name": "@xynogen/pix-ls",
   "type": "module",
   "exports": { ".": "./src/index.ts", "./extension": "./src/extension.ts" },
-  "files": ["src", "README.md", "LICENSE"],   // tests/ is never published
-  "pi": { "extensions": ["src/extension.ts"] },
-  "dependencies": { "@xynogen/pix-pretty": "^1.19.0", "@xynogen/pix-runtime": "^0.12.2" },
+  "files": ["src", "README.md", "LICENSE", "skills"],   // tests/ is never published
+  "pi": { "extensions": ["src/extension.ts"], "skills": ["./skills"] },
+  "dependencies": { "@xynogen/pix-pretty": "^4.0.0", "@xynogen/pix-runtime": "^0.27.0" },
   "peerDependencies": { "@earendil-works/pi-coding-agent": "*", "@earendil-works/pi-tui": "*" }
 }
 ```
@@ -119,33 +121,27 @@ packages/pix-ls/
 ```ts
 export default function pixLsExtension(pi: ExtensionAPI): void {
 	once(pi, "pix-ls", () => {
-		const cwd = process.cwd();
-		const home = homeDir();                               // pix-runtime/paths
-		registerLsTool(pi, createLsToolDefinition, {
-			cwd,
-			sp: (p) => shortPath(cwd, home, p),               // pix-pretty/utils
-			TextComponent: viewportTextConstructor(Text),
-			fffState,                                         // pix-pretty/fff
-			cursorStore: new CursorStore(),
-		});
+		const createLsTool = createLsToolDefinition ?? createLsToolFallback;
+		if (!createLsTool) return;
+		registerLsTool(pi, createLsTool, builtinToolContext()); // pix-pretty/context
 	});
 }
 ```
 
-The tool file (`ls.ts`) then builds on shared pieces only: `frameToolResult` (`pix-pretty/frame`), `renderToolError` (`pix-pretty/render-row`), `getErrorMessage` (`pix-runtime/errors`), batching (`pix-pretty/batch`), tree rendering (`pix-pretty/renderers`), and the collapse timer (`pix-runtime/collapse`). The package-local code is only what makes `ls` different from `read` or `grep`.
+The tool file (`ls.ts`) then builds on shared pieces: `toolCallRenderer`/`toolCardRenderer` (`pix-pretty/tool-card`), `ruleFrame` (`pix-pretty/frame`), `renderTitle` (`pix-pretty/render-row`), batching (`pix-pretty/batch`), and tree rendering (`pix-pretty/renderers`). The package-local code is only what makes `ls` different from `read` or `grep`.
 
 ### 2.5 How imports resolve
 
 - **In the repo:** Bun workspaces (`"workspaces": ["packages/*"]`) symlink every package into `node_modules/@xynogen/*`. `@xynogen/pix-pretty/utils` resolves through that package's `exports` map to its `src/*.ts` file. `tsconfig.base.json#paths` adds a few aliases for tsc.
 - **For users:** npm installs each package with its caret-ranged `@xynogen/*` deps. The same `exports` map applies, so repo imports and published imports are the same.
-- **In Pi during dev:** `bun run dev:link` symlinks workspace packages into Pi's extension `node_modules` and patches `settings.json` for packages with Pi resources. Restart Pi after you link or unlink.
+- **In Pi during dev:** `bun run dev:link` symlinks workspace packages into Pi's extension `node_modules` and patches `settings.json` for packages with Pi resources (except `pix-core` members). Restart Pi after you link or unlink.
 
 
 ---
 
 ## 3. Shared layers — what to use instead of writing your own
 
-The shared layers exist so that 40 small packages look and behave like one product. **Before you write a helper, search these layers.** If the same helper appears in two packages, it belongs in a shared layer.
+The shared layers exist so that 45 small packages look and behave like one product. **Before you write a helper, search these layers.** If the same helper appears in two packages, it belongs in a shared layer.
 
 ### 3.1 pix-runtime (L0) — host, config, OS
 
@@ -153,7 +149,7 @@ The shared layers exist so that 40 small packages look and behave like one produ
 |---|---|
 | `/once` | `once(pi, key, fn)`. The idempotency guard in every factory. |
 | `/config` | `pixRuntime()`, `config(section)`. Sync reads of `~/.pi/agent/pix.json`. |
-| `/sections` | Section handles: `collapseSection`, `prettySection`, `ioSection`, `compactionSection`, `optimizerSection`, `gateSection`. |
+| `/sections` | Section handles: `collapseSection`, `prettySection`, `ioSection`, `compactionSection`, `optimizerSection`, `gateSection`, `editSection`, and the service sections (`voiceSection`, `toolboxSection`, …). |
 | `/collapse` | `shouldCollapse`, `collapseDelayMs`, `tickCollapse`. The auto-collapse policy for tool cards. |
 | `/io` | `ioTimeoutMs()`, `ioTimeoutSignal(signal?)`. Every network call uses the user's `io.timeoutSec`. |
 | `/paths` | `homeDir`, `expandHome`, `agentDir`, `binDir`, `projectDir`, `tempDir`, `cacheDir`. |
@@ -164,21 +160,20 @@ The shared layers exist so that 40 small packages look and behave like one produ
 | `/atomic-write` | `writeFileAtomicSync`. Readers never see a partial file. |
 | `/safe-path` | Pre-flight check before a tool writes to a path the model chose. |
 | `/lfid` | Short IDs that are easy for a model to read (`agent-happy-walrus-42`), not UUIDs. |
-| `/audio` | Microphones, record, play. |
-| `/ast` | `languageForFile`, `parseWithGrammar`, `loadEngine`, `SgNode`. ast-grep parsing with consent-gated grammar install. `@ast-grep/napi` is an optional peer; the parsing package depends on it. |
+| `/ast` | `languageForFile`, `parseWithGrammar`, `loadEngine`, `SgNode`. ast-grep parsing with consent-gated grammar install. `pix-runtime` depends on `@ast-grep/napi` and loads it lazily. |
 | `/icon-catalog` | The catalog source. Consumers import it through `pix-pretty/icon-catalog`. |
 | `/testing` | `createIsolatedRuntime()`. A config runtime for tests that never touches the real agent dir. |
 
-Add a config section: define it with `defineSection({ key, defaults, parse })` in `packages/pix-runtime/src/sections/`, export it from `sections/index.ts`, and read it with `config(mySection)`. `parse` must never throw. Use the coercion helpers in `schema.ts` (`isPlainObject`, `boolOrDefault`, `positiveNumberOrDefault`, …).
+Add a config section: define it with `defineSection({ key, defaults, parse })` in `packages/pix-runtime/src/sections/`, export it from `sections/index.ts`, add it to `builtinSections` there, and read it with `config(mySection)`. `parse` must never throw. Use the coercion helpers in `schema.ts` (`isPlainObject`, `boolOrDefault`, `positiveNumberOrDefault`, …).
 
 ### 3.2 pix-pretty (L1) — rendering and display
 
 | Subpath | Use it for |
 |---|---|
 | `/render-row` | Call and collapsed rows: `renderCall`, `renderTitle`, `renderRow`, `renderCollapsed`, `renderToolError`, `renderDimPreview`, `dotJoin`, `padIcon`, `clickToggle`. |
-| `/frame` | Result chrome: `frameToolResult`, `frameToolSection`, `ruleFrame`, `sectionFrame`, `outputBodyRows`, `bodyLine`, `moreLines`, `reuseText`. |
+| `/frame` | Result chrome: `frameToolResult`, `ruleFrame`, `outputBodyRows`, `bodyLine`, `moreLines`, `reuseText`. |
 | `/result` | Tool results: `makeTextResult`, `makeActionResult`, `setResultDetails`, `getTextContent`. |
-| `/text` | Text helpers: `pluralize`, `humanSize` (IEC bytes), `normalizeLineEndings`, `trimToUndefined`, `appendNotices`, and the fade helpers. |
+| `/text` | Text helpers: `pluralize`, `humanSize` (IEC bytes), `normalizeLineEndings`, `appendNotices`, and the fade helpers. |
 | `/utils` | `fillToolBackground`, `viewportText`, `formatJson`, `terminalWidth`, `shortPath`, `linkedShortPath`, `lineNumber`. |
 | `/widget-format` | Live widgets: `SPINNER`, `formatMs`, `formatDuration`, `formatTokens`, `fmtTokenCount`, `formatContext`, `formatSpeed`, `describeActivity`, `getSessionContextUsage`. |
 | `/batch` | Shared batching for read/grep/find/ls: N targets, one result, one byte cap. |
@@ -191,7 +186,7 @@ Add a config section: define it with `defineSection({ key, defaults, parse })` i
 | `/progress` | Modal progress overlay. |
 | `/gate-overlay` | The permission/root approval dialog only. |
 | `/grammar-consent` | `grammarConsent(ctx)`. The one-time "install this grammar?" prompt for `pix-runtime/ast`. |
-| `/provider-picker` | Provider settings UI used by `/web` and `/voice`. |
+| `/provider-picker` | Settings picker UI used by the `/pix` Web, Voice, Notify and Extensions tabs. |
 | `/shell-tool` | Shared registrar + renderer for command-shell tools (bash, powershell). |
 | `/transient-error` | `showTransientMessage`, `showTransientError`. One-line runtime diagnostics. |
 | `/tool-status` | `reportToolStatus`, `warnBinaryMissing`. Binary download and missing-binary wording. |
@@ -202,7 +197,7 @@ Add a config section: define it with `defineSection({ key, defaults, parse })` i
 
 ### 3.3 pix-data (L1) — model metadata
 
-`@xynogen/pix-data` exports `lookupModelsDev`, `resolveModelsDev`, `lookupBenchmark`, `benchScoreColor`, `formatCost` (`$3/$15` per 1M tokens), and the `DataSource` cache class. The factory warms the caches on session start. Consumers read them synchronously. Price, context and benchmark text must come from here, so the footer, `/models` and subagent all show the same numbers.
+`@xynogen/pix-data` exports `lookupModelsDev`, `resolveModelsDev`, `lookupBenchmark`, `benchScoreColor`, `formatCost` (`$3/$15` per 1M tokens), and the `DataSource` cache class. The factory warms the caches when it loads. Consumers read them synchronously. Price, context and benchmark text must come from here, so the footer, `/model` and subagent all show the same numbers.
 
 ### 3.4 Pi itself
 

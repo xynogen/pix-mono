@@ -40,7 +40,7 @@ thinking?        string    off|minimal|low|medium|high|xhigh|max (default: mediu
 turns?           number    Omit for unlimited
 resume?          string    Agent ID to continue
 background?      boolean   Default true (non-blocking); false waits for an inline result
-remind?          boolean   Wake the idle parent when a background agent finishes (default false; Esc still stops it)
+remind?          boolean   Wake the idle parent when a background agent finishes (default false; Esc still stops it; ignored in RPC clients)
 ```
 
 **Background is the default.** Omit `background` (or set it to `true`) to return immediately and receive the result automatically on completion. Set `background: false` only when the parent must block until the result is available inline. The initial task prompt is shown in the tool card, then hidden after the shared `collapse.delaySec` threshold; set `collapse.tools.agent` to `false` to keep it visible. Expanding an elapsed card restores the prompt without restarting the timer.

@@ -1,6 +1,6 @@
 ---
 name: pix-edit
-description: How to use `edit` without retries — hash anchors from a fresh `read`, one non-overlapping batch per file, and the exact-text fallback. Use before multi-hunk edits, after an edit failed or applied only partly, or when a file may have changed.
+description: How to use `edit` without retries — hash anchors from a fresh `read`, one non-overlapping batch per file, and the exact-text fallback. Use before multi-hunk edits, after an edit failed, or when a file may have changed.
 disable-model-invocation: true
 ---
 # edit — hash-anchor edits
@@ -29,7 +29,7 @@ Exact text (fallback only after a hash edit fails): `{ "oldText": "...", "newTex
 |---|---|---|
 | "Edit without read" | 293 | `read` the region in this session before editing it. |
 | "target not found" / stale anchor | 77+ | The file changed. Use the "Current anchors" from the last edit result, or `read` again. Never guess a hash. |
-| "PARTIAL APPLY" | 100+ | Edits in one call must not overlap and must all target the original file. Split dependent changes into separate calls. |
+| "Overlapping replacement ranges" / "Overlapping exact-text edits" | 100+ | Edits in one call must not overlap and must all target the original file. A rejected call changes nothing. Split dependent changes into separate calls. |
 | schema: `edits.N` must be object / additional properties / `op` | 59 | Never mix hash and exact-text items in one call. Do not add fields such as `text` or `content`. |
 
 ## Pattern

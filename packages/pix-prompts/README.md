@@ -12,6 +12,8 @@ Injects structured context into the system prompt at the start of every agent tu
 
 The bundled `SOP.md` sets an STE100-inspired (not strict [ASD-STE100](https://asd-ste100.org)) reply style under §6: common words, short sentences, the active voice, and a next-action-first reply shape. Standard English technical terms stay untranslated.
 
+Outside the TUI, the SOP's display-directive section is replaced, because only the TUI renders directives. RPC hosts (Paseo, ACP) also get an admonition reply style, a note that `ask_user` and `todo` do not exist, and no `ls`/`find`/`grep` rows in the bash-check table.
+
 Injection is **idempotent and host-aware**. A file is skipped when either our own tag is already present (retry turns) or the Pi host has injected that same absolute path as `<project_instructions path="...">`. Pi natively owns `AGENTS.md` and `CLAUDE.md`; pix-prompts intentionally does not scan them, preventing duplicate injection when host and extension paths use different normalization.
 
 ## Install

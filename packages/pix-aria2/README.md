@@ -99,7 +99,7 @@ Quitting or fully restarting Pi stops the private daemon and discards handle map
 Run focused package checks from the repository root:
 
 ```bash
-bun test packages/pix-aria2
+bun test --isolate packages/pix-aria2
 bun run check
 bun run typecheck
 ```

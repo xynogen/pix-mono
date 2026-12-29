@@ -34,4 +34,4 @@ In history, 1,456 fetch and 1,175 search calls had almost no errors. Waste came 
 - Fetch without a reason to read the page; the snippet often answers.
 - Set `max_characters: 0` on large pages. Raise the budget step by step.
 - Use `web` for local files (`read`) or for a git repository you need to explore (clone it, with permission).
-- Retry a failed provider by hand. The runner already falls back to the next configured provider.
+- Retry a failed provider by hand. With the `auto` provider, the runner already tries the next configured provider. A provider that the user selected has no fallback: report the error.

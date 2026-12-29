@@ -48,7 +48,7 @@ pix-sudo and pix-ssh (set with `/afk` and `/yolo` from pix-gate):
 
 - **AFK** (and not YOLO) — injection is auto-denied. No secret is resolved
   while you are away.
-- **YOLO** — injection is auto-approved without the popup, with a warning
+- **YOLO** (or **nuclear**) — injection is auto-approved without the popup, with a warning
   notification naming the keys. Use only when you accept unattended secret
   resolution.
 - **Normal** — the approval popup is shown per tool call, including a leak
@@ -79,8 +79,9 @@ The model can also manage env files directly, with approval:
 | `info` | Lists key names and value types (`boolean`, `int`, `float`, `string`). No values. |
 | `read` | After an approval popup, loads the requested `names` into the process environment (`process.env`, inherited by child processes). Returns names only; values never enter the model context. Loaded keys are pre-approved, so later `${KEY}` uses skip the popup. |
 | `add` / `edit` | Writes one `name`/`value` to a `.env` or `.env.<suffix>` file at `path` after an approval popup. Other assignments are kept. |
+| `ask` | The user types the value for `name` in a password prompt (not masked in RPC clients), then it is added or edited in the file at `path`. The value does not reach the model. |
 
-`path` defaults to the configured files for `info` and `read`. It is required for `add` and `edit`. Every load and write needs an interactive UI.
+`path` defaults to the configured files for `info` and `read`. It is required for `add`, `edit`, and `ask`. Every load and write needs an interactive UI, except in nuclear mode, which skips the approval popup (`ask` still needs a UI).
 
 ## Configuration
 

@@ -19,7 +19,7 @@ thinking?       enum      medium (default) or high
 turns?          number    omit for unlimited
 resume?         string    agent ID to continue
 background?     bool      default true
-remind?         bool      default false — wake the idle parent on completion
+remind?         bool      default false — wake the idle parent on completion (ignored in RPC clients)
 ```
 
 The child does not inherit the parent's context. The prompt must carry the objective, the output format, the tools or sources to use, and the scope limits: which files it may touch and what it must not change. A vague brief is the usual cause of a wasted agent.
