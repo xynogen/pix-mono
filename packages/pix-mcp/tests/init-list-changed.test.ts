@@ -48,7 +48,8 @@ mock.module("../src/metadata-cache.ts", () => ({
 		cache = { version: 1, servers: { ...cache.servers, ...next.servers } };
 	},
 }));
-const { initializeMcp, updateMetadataCache, updateServerMetadata } = await import("../src/init.ts");
+const { initializeMcp } = await import("../src/init.ts");
+const { updateMetadataCache, updateServerMetadata } = await import("../src/server-status.ts");
 
 beforeEach(() => {
 	callback = undefined;

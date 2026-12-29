@@ -23,7 +23,7 @@ mock.module("../src/mcp-auth-flow.ts", () => ({
 	supportsOAuth: mocks.supportsOAuth,
 }));
 
-mock.module("../src/init.ts", () => ({
+mock.module("../src/server-status.ts", () => ({
 	updateServerMetadata: mocks.updateServerMetadata,
 	updateMetadataCache: mocks.updateMetadataCache,
 	getFailureAgeSeconds: mocks.getFailureAgeSeconds,

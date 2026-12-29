@@ -44,8 +44,10 @@ test("MCP approval surfaces show the delete diff and request disclosure", async 
 			loadMetadataCache: () => null,
 		}));
 		mock.module("../src/init.ts", () => ({
-			getFailureAgeSeconds: () => null,
 			lazyConnect: forbidden,
+		}));
+		mock.module("../src/server-status.ts", () => ({
+			getFailureAgeSeconds: () => null,
 			updateMetadataCache: forbidden,
 			updateStatusBar: forbidden,
 		}));

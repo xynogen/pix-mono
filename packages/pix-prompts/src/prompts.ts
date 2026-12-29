@@ -67,7 +67,7 @@ function safeRead(p: string, maxBytes?: number): string | null {
  * SOP for hosts other than the TUI. pix-display renders `::card` and friends only in the
  * TUI; an ACP client shows them as raw text. Mermaid stays, as many clients render it.
  */
-export function sopWithoutDirectives(sop: string, style = ""): string {
+function sopWithoutDirectives(sop: string, style = ""): string {
 	return sop.replace(
 		/^## 8\. Display Directives\n[\s\S]*?^(\*\*Diagrams\.\*\*[\s\S]*?)^Rules:\n[\s\S]*?(?=^---$)/m,
 		(_section, diagrams: string) =>

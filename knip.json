@@ -1,0 +1,30 @@
+{
+	"$schema": "https://unpkg.com/knip@6/schema.json",
+	"workspaces": {
+		".": {
+			"entry": ["scripts/*.ts", "scripts/eval/run.ts"]
+		},
+		"packages/pix-core": {
+			"ignoreDependencies": ["@xynogen/pix-.+"]
+		},
+		"packages/pix-diagnostics": {
+			"entry": ["tests/lsp/fake-server.fixture.ts"]
+		},
+		"packages/pix-display": {
+			"ignoreDependencies": ["inter-font"]
+		},
+		"packages/pix-graph": {
+			"entry": ["src/analyze-graph.ts"]
+		},
+		"packages/pix-grep": {
+			"ignoreDependencies": ["@ff-labs/fff-node"]
+		},
+		"packages/pix-mcp": {
+			"ignore": ["src/app-bridge.bundle.js"],
+			"ignoreDependencies": ["glimpseui"]
+		},
+		"packages/pix-runtime": {
+			"ignoreDependencies": ["@ast-grep/napi"]
+		}
+	}
+}

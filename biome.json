@@ -23,7 +23,8 @@
 				"noExplicitAny": "off",
 				"noFallthroughSwitchClause": "error",
 				"noDoubleEquals": "error",
-				"noVar": "error"
+				"noVar": "error",
+				"noImportCycles": "error"
 			},
 			"correctness": {
 				"noUnusedImports": "error",

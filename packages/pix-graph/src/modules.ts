@@ -45,7 +45,7 @@ const TEST_FILE =
 	/(?:^|\/)(?:tests?|__tests__|spec)\/|(?:^|\/)test_[^/]*$|[._-](?:test|spec)\.[^/]+$|Tests?\.[^/.]+$/;
 
 /** Module key: workspace package name, else the first path segment. */
-export function moduleOf(n: GraphNode): string | undefined {
+function moduleOf(n: GraphNode): string | undefined {
 	if (typeof n.package === "string") return n.package;
 	const file = n.source_file ?? "";
 	if (!file) return undefined;

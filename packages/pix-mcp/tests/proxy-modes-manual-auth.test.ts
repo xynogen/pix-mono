@@ -31,6 +31,8 @@ mock.module("../src/mcp-auth-flow.ts", () => ({
 
 mock.module("../src/init.ts", () => ({
 	lazyConnect: mocks.lazyConnect,
+}));
+mock.module("../src/server-status.ts", () => ({
 	updateServerMetadata: mocks.updateServerMetadata,
 	updateMetadataCache: mocks.updateMetadataCache,
 	getFailureAgeSeconds: mocks.getFailureAgeSeconds,

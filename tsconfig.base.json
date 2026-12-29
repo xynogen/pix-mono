@@ -28,6 +28,8 @@
 		"allowImportingTsExtensions": true,
 		"noEmit": true,
 		"noUncheckedIndexedAccess": true,
+		"noUnusedLocals": true,
+		"noUnusedParameters": true,
 		"types": ["bun"]
 	},
 	"include": ["packages/*/src/**/*.ts", "packages/*/tests/**/*.ts", "scripts/**/*.ts"],

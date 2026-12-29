@@ -18,15 +18,15 @@ export const LEVELS = ["off", "lite", "full", "ultra"] as const;
 
 export type Level = (typeof LEVELS)[number];
 
-export const STOP_ALIASES = new Set(["off", "stop", "quit", "0"]);
+const STOP_ALIASES = new Set(["off", "stop", "quit", "0"]);
 
-export const LEVEL_NUMBERS: Record<string, Level> = {
+const LEVEL_NUMBERS: Record<string, Level> = {
 	"1": "lite",
 	"2": "full",
 	"3": "ultra",
 };
 
-export const STATUS_LABELS: Record<Exclude<Level, "off">, string> = {
+const STATUS_LABELS: Record<Exclude<Level, "off">, string> = {
 	lite: "LITE",
 	full: "FULL",
 	ultra: "ULTRA",

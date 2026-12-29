@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it } from "bun:test";
 
 import { join } from "node:path";
 import { getCapabilities, setCapabilities, visibleWidth } from "@earendil-works/pi-tui";
-import type { FgTheme } from "../src/types.ts";
 import {
 	fillToolBackground,
 	formatJson,
@@ -52,8 +51,6 @@ const ANSI = /\x1b\[[0-9;]*m/g;
 function plain(text: string): string {
 	return text.replace(ANSI, "");
 }
-
-const _theme: FgTheme = { fg: (_key, text) => text };
 
 describe("viewportText", () => {
 	it("trims a pre-filled row to Pi's narrower fullscreen viewport", () => {

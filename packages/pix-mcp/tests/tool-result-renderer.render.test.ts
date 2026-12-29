@@ -91,6 +91,8 @@ test("registered MCP gateway and direct tools render their own shell", async () 
 		mock.module("../src/init.ts", () => ({
 			initializeMcp: async () => state,
 			lazyConnect: async () => true,
+		}));
+		mock.module("../src/server-status.ts", () => ({
 			getFailureAgeSeconds: () => null,
 			flushMetadataCache() {},
 			updateStatusBar() {},

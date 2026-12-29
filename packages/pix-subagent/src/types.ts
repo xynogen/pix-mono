@@ -8,7 +8,7 @@ import type { ThinkingLevel } from "@xynogen/pix-data/ai";
 import type { AgentSession } from "@xynogen/pix-runtime/host";
 import type { LifetimeUsage } from "./usage.ts";
 
-export type { LifetimeUsage, ThinkingLevel };
+export type { ThinkingLevel };
 
 import type { widgetActivityRow } from "@xynogen/pix-pretty/render-row";
 import type { ThemeLike } from "@xynogen/pix-pretty/types";

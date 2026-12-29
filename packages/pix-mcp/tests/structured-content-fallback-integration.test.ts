@@ -6,7 +6,7 @@ const mocks = {
 	getFailureAgeSeconds: mock((() => null) as any),
 };
 
-mock.module("../src/init.ts", () => ({
+mock.module("../src/server-status.ts", () => ({
 	getFailureAgeSeconds: mocks.getFailureAgeSeconds,
 	updateServerMetadata: mock(() => {}),
 	updateMetadataCache: mock(() => {}),

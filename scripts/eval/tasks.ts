@@ -7,7 +7,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-export interface CheckContext {
+interface CheckContext {
 	dir: string;
 	finalText: string;
 	/** Runs `bun test` in the fixture dir; true when every test passes. */

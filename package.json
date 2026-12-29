@@ -19,6 +19,8 @@
 		"dev:unlink": "bun scripts/dev-link.ts --unlink",
 		"publish:all": "bun scripts/publish-all.ts",
 		"publish:dry": "bun scripts/publish-all.ts --dry-run",
+		"unused": "knip",
+		"duplicates": "jscpd packages/*/src scripts",
 		"static-analysis": "bun scripts/static-analysis.ts",
 		"profile:render": "node --experimental-strip-types --no-warnings scripts/profile-render.ts"
 	},
@@ -30,6 +32,8 @@
 		"@types/bun": "latest",
 		"@types/node": "^22",
 		"@xynogen/pix-runtime": "^0.27.0",
+		"jscpd": "^5.5.0",
+		"knip": "^6.59.0",
 		"typebox": "^1.1.38",
 		"typescript": "^5.7.0"
 	},

@@ -5,7 +5,6 @@ import type { PiPrettyApi, ToolFactory } from "@xynogen/pix-pretty/types";
 import type { BashToolInput } from "@xynogen/pix-runtime/host";
 
 // Re-exported for existing importers; canonical home is pix-pretty/shell-tool.
-export { collapseProgressFrames } from "@xynogen/pix-pretty/shell-tool";
 
 export function summarizeBashCommand(command: string): string {
 	const lines = command

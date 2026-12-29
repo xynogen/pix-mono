@@ -77,7 +77,7 @@ function note(text: string): string[] {
  * Rows for one image: terminal image sequences when the terminal supports them, else
  * Pi's text fallback. Blank rows are kept as NBSP so Markdown reserves the image height.
  */
-export function renderImage(image: ImageDirective, width: number): string[] {
+function renderImage(image: ImageDirective, width: number): string[] {
 	const path = localFilePath(image.src);
 	if (!path) return note(`${image.alt || image.src}: only file:// or absolute paths`);
 	const mime = MIME[path.split(".").pop()?.toLowerCase() ?? ""];

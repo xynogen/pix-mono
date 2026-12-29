@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { callMcpTool } from "../src/call-tool.ts";
-import { updateStatusBar } from "../src/init.ts";
+import { updateStatusBar } from "../src/server-status.ts";
 import type { McpExtensionState } from "../src/state.ts";
 
 test("an RPC client gets no UI session, no browser, and is told so", async () => {

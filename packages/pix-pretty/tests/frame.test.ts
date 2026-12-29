@@ -42,8 +42,6 @@ function plain(text: string): string {
 	return text.replace(ANSI, "");
 }
 
-const _theme: FgTheme = { fg: (_key, text) => text };
-
 describe("frameToolResult", () => {
 	it("keeps body unchanged, adds a status-colored close, and forwards invalidation", () => {
 		const child = new MockTextComponent();

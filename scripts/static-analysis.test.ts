@@ -12,10 +12,12 @@ import {
 const repoRoot = join(import.meta.dir, "..");
 
 describe("pre-publish static analysis", () => {
-	test("runs formatting, linting, type checks, dependency hygiene, and high-severity audit", () => {
+	test("runs lint, type, unused-code, duplication, dependency and audit checks", () => {
 		expect(STATIC_ANALYSIS_COMMANDS.map(({ argv }) => argv)).toEqual([
 			["bun", "run", "ci"],
 			["bun", "run", "typecheck"],
+			["bun", "run", "unused"],
+			["bun", "run", "duplicates"],
 			["bun", "test", "scripts/deps.test.ts"],
 			["bun", "scripts/package-smoke.ts"],
 			["bun", "audit", "--audit-level=high"],

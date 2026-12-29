@@ -5,10 +5,11 @@ import type { ExtensionAPI, ExtensionContext } from "@xynogen/pix-runtime/host";
 import { takeUnsupportedConfigNotes } from "./config.ts";
 import { type AdapterSession, refreshDirectTools, syncDirectTools } from "./direct-tool-sync.ts";
 import { resolveCodemodeTools, takeSkippedDirectTools } from "./direct-tools.ts";
-import { flushMetadataCache, initializeMcp, updateStatusBar } from "./init.ts";
+import { initializeMcp } from "./init.ts";
 import { logger, routeSdkDiagnostics } from "./logger.ts";
 import { shutdownOAuth } from "./mcp-auth-flow.ts";
 import type { loadMetadataCache } from "./metadata-cache.ts";
+import { flushMetadataCache, updateStatusBar } from "./server-status.ts";
 import type { McpExtensionState } from "./state.ts";
 import type { DirectToolSpec, McpConfig } from "./types.ts";
 

@@ -1,0 +1,9 @@
+{
+	"format": ["typescript"],
+	"minTokens": 50,
+	"minLines": 5,
+	"threshold": 0.7,
+	"ignore": ["**/node_modules/**", "**/__snapshots__/**"],
+	"reporters": ["console"],
+	"silent": true
+}

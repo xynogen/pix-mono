@@ -57,7 +57,7 @@ export {
 	formatAgentCompletedLine,
 	formatAgentFinishedLine,
 } from "./tool-render.ts";
-export type { AgentActivity, AgentDetails, Theme } from "./types.ts";
+export type { AgentActivity, AgentDetails } from "./types.ts";
 
 /** Strip provider prefix + date suffix for a compact model label. e.g. "anthropic/claude-haiku-4-5-20251001" → "haiku-4-5" */
 export function shortModelLabel(model: { provider: string; id: string; name?: string }): string {

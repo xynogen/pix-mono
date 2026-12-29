@@ -30,7 +30,6 @@ export function addUsage(into: LifetimeUsage, delta: LifetimeUsage): void {
 // `from "./usage.ts"` imports keep resolving.
 export {
 	type ContextUsageLike,
-	getSessionContextPercent,
 	getSessionContextUsage,
 	type SessionLike,
 } from "@xynogen/pix-pretty/widget-format";

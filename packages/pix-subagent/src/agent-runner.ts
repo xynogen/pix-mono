@@ -146,7 +146,7 @@ export function normalizeMaxTurns(n: number | undefined): number | undefined {
 const GRACE_TURNS = 5;
 
 /** Info about a tool event in the subagent. */
-export interface ToolActivity {
+interface ToolActivity {
 	type: "start" | "end";
 	toolName: string;
 }

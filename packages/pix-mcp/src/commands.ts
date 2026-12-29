@@ -22,7 +22,7 @@ import {
 	writeSharedServerEntry,
 	writeStarterProjectConfig,
 } from "./config.ts";
-import { getFailureAgeSeconds, lazyConnect, updateStatusBar } from "./init.ts";
+import { lazyConnect } from "./init.ts";
 import { getAuthForUrl } from "./mcp-auth.ts";
 import { authenticate, removeAuth, supportsOAuth } from "./mcp-auth-flow.ts";
 import { loadMetadataCache } from "./metadata-cache.ts";
@@ -31,6 +31,7 @@ import {
 	markSharedConfigHintShown,
 	markSetupCompleted as persistSetupCompleted,
 } from "./onboarding-state.ts";
+import { getFailureAgeSeconds, updateStatusBar } from "./server-status.ts";
 import type { McpExtensionState } from "./state.ts";
 import type {
 	ImportKind,
@@ -154,7 +155,7 @@ function buildSharedConfigNoticeLines(
 	};
 }
 
-export async function openMcpSetup(
+async function openMcpSetup(
 	_state: McpExtensionState,
 	ctx: ExtensionContext,
 	configOverridePath?: string,

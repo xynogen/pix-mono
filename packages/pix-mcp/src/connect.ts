@@ -5,13 +5,13 @@
 
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import { attemptAutoAuth } from "./auto-auth.ts";
+import { logger } from "./logger.ts";
 import {
 	getFailureAgeSeconds,
 	updateMetadataCache,
 	updateServerMetadata,
 	updateStatusBar,
-} from "./init.ts";
-import { logger } from "./logger.ts";
+} from "./server-status.ts";
 import type { McpExtensionState } from "./state.ts";
 import type { ServerDefinition } from "./types.ts";
 

@@ -17,6 +17,8 @@ export interface StaticAnalysisCommand {
 export const STATIC_ANALYSIS_COMMANDS: readonly StaticAnalysisCommand[] = [
 	{ name: "Biome lint and format check", argv: ["bun", "run", "ci"] },
 	{ name: "TypeScript typecheck", argv: ["bun", "run", "typecheck"] },
+	{ name: "Unused files, exports and dependencies", argv: ["bun", "run", "unused"] },
+	{ name: "Duplicate code", argv: ["bun", "run", "duplicates"] },
 	{ name: "Dependency hygiene", argv: ["bun", "test", "scripts/deps.test.ts"] },
 	{ name: "Package tarball smoke test", argv: ["bun", "scripts/package-smoke.ts"] },
 	{ name: "High-severity dependency audit", argv: ["bun", "audit", "--audit-level=high"] },

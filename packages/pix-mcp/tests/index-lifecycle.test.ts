@@ -43,6 +43,8 @@ const mocks = {
 
 mock.module("../src/init.ts", () => ({
 	initializeMcp: mocks.initializeMcp,
+}));
+mock.module("../src/server-status.ts", () => ({
 	updateStatusBar: mocks.updateStatusBar,
 	flushMetadataCache: mocks.flushMetadataCache,
 }));

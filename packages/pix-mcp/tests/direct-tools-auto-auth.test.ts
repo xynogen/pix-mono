@@ -6,7 +6,7 @@ const mocks = {
 	supportsOAuth: mock(),
 };
 
-mock.module("../src/init.ts", () => ({
+mock.module("../src/server-status.ts", () => ({
 	updateServerMetadata: mock(),
 	updateMetadataCache: mock(),
 	updateStatusBar: mock(),

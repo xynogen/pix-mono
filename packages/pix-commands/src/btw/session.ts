@@ -14,7 +14,7 @@ import { agentDir as agentDirPath } from "@xynogen/pix-runtime/paths";
 
 type ThinkingLevel = ReturnType<ExtensionAPI["getThinkingLevel"]>;
 
-export const BTW_SYSTEM_PROMPT =
+const BTW_SYSTEM_PROMPT =
 	"You are Pix Coding Agent. You help users accomplish any task they request.";
 
 export interface BtwSnapshot {

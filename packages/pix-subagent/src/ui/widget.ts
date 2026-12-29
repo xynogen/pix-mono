@@ -25,7 +25,6 @@ import {
 	formatContext,
 	formatMs,
 	formatSpeed,
-	formatTokens,
 	formatToolUses,
 	formatTurns,
 	SPINNER,
@@ -33,32 +32,17 @@ import {
 import { collapseDelayMs } from "@xynogen/pix-runtime/collapse";
 import type { AgentManager } from "../agent-manager.ts";
 import { getConfig } from "../agent-types.ts";
-import type {
-	AgentActivity,
-	AgentDetails,
-	AgentInvocation,
-	SubagentType,
-	Theme,
-} from "../types.ts";
+import type { AgentActivity, AgentInvocation, SubagentType, Theme } from "../types.ts";
 import { type ContextUsageLike, getSessionContextUsage, type SessionLike } from "../usage.ts";
 
-export type { AgentActivity, AgentDetails, Theme };
-export {
-	describeActivity,
-	formatContext,
-	formatMs,
-	formatSpeed,
-	formatTokens,
-	formatToolUses,
-	formatTurns,
-	SPINNER,
-};
+export type { AgentActivity, Theme };
+export { describeActivity, formatSpeed };
 
 // ── constants ─────────────────────────────────────────────────────────────────
 
 const MAX_WIDGET_LINES = 12;
 
-export const ERROR_STATUSES = new Set(["error", "aborted", "stopped"]);
+const ERROR_STATUSES = new Set(["error", "aborted", "stopped"]);
 
 // Finished rows linger before dropping. Both windows scale off the shared
 // collapse delay (config `collapse.delaySec`, default 10s) so the one knob that

@@ -401,4 +401,4 @@ export class McpOAuthProvider implements OAuthClientProvider {
 	}
 }
 
-export { DEFAULT_OAUTH_CALLBACK_PATH, DEFAULT_OAUTH_CALLBACK_PORT };
+export { DEFAULT_OAUTH_CALLBACK_PATH };
