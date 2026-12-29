@@ -54,7 +54,7 @@
 		"@xynogen/pix-models": "^0.4.16",
 		"@xynogen/pix-update": "^0.3.0",
 		"@xynogen/pix-commands": "^0.8.0",
-		"@xynogen/pix-nudge": "^0.5.0",
+		"@xynogen/pix-nudge": "^0.5.1",
 		"@xynogen/pix-read": "^0.4.18",
 		"@xynogen/pix-write": "^0.2.21",
 		"@xynogen/pix-edit": "^0.2.22",
