@@ -174,7 +174,7 @@ function nineRouter(): FetchProvider {
 					...(key ? { Authorization: `Bearer ${key}` } : {}),
 				},
 				body: JSON.stringify({
-					model: fetchConfig.nineRouterModel,
+					model: request.model || fetchConfig.nineRouterModel,
 					url: request.url,
 					format: request.format,
 					max_characters: request.maxCharacters,

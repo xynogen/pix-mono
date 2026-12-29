@@ -382,7 +382,7 @@ const nineRouter: SearchProvider = {
 				...(key ? { Authorization: `Bearer ${key}` } : {}),
 			},
 			body: JSON.stringify({
-				model: searchConfig.nineRouterModel,
+				model: request.model || searchConfig.nineRouterModel,
 				query: request.query,
 				search_type: request.searchType,
 				max_results: request.maxResults,

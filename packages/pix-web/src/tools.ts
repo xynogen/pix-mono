@@ -3,7 +3,7 @@ import { defineTool } from "@xynogen/pix-runtime/host";
 import { truncateOutput } from "@xynogen/pix-runtime/output";
 import { Type } from "typebox";
 import { actionRenderers, runAction } from "./action.ts";
-import { configuredProvider, fetchConfig } from "./config.ts";
+import { configuredProvider, fetchConfig, modelField } from "./config.ts";
 import type { FetchFormat } from "./providers.ts";
 import { runFetch } from "./runner.ts";
 
@@ -27,12 +27,14 @@ export function fetchTool() {
 					default: 1000,
 				}),
 			),
+			model: modelField,
 		}),
 		async execute(_id, raw, signal, onUpdate) {
 			const params = raw as {
 				url: string;
 				format?: FetchFormat;
 				max_characters?: number;
+				model?: string;
 			};
 			const labels = { running: "Fetching", cancelled: "Fetch cancelled." };
 			return runAction({ signal, onUpdate }, labels, params.url, async () => {
@@ -47,8 +49,9 @@ export function fetchTool() {
 						format: params.format ?? "markdown",
 						maxCharacters,
 						signal,
+						model: params.model,
 					},
-					configuredProvider(fetchConfig),
+					configuredProvider(fetchConfig, params.model),
 				);
 				const page = result.data;
 				const header = [page.title ? `# ${page.title}` : "", `URL: ${page.url}`, ""]
@@ -67,7 +70,7 @@ export function fetchTool() {
 				const fallbackMeta = result.errors.length > 0 ? ` · ${result.errors.length} failed` : "";
 				return {
 					text,
-					meta: `${body.length} chars · ${result.provider}${cutMeta}${fallbackMeta}`,
+					meta: `${body.length} chars · ${result.provider}${params.model ? `/${params.model}` : ""}${cutMeta}${fallbackMeta}`,
 				};
 			});
 		},

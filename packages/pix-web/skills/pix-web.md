@@ -9,10 +9,10 @@ One tool, two actions:
 
 | Action | Fields | Returns |
 |---|---|---|
-| `search` | `query`, `search_type?` (`web`\|`news`), `max_results?` (1-10, default 5) | numbered title, URL, snippet |
-| `fetch` | `url`, `format?` (`markdown`\|`text`\|`html`), `max_characters?` (default 1000, `0` = up to 2000 lines / 50KB) | page as plain text, `[truncated]` when cut |
+| `search` | `query`, `search_type?` (`web`\|`news`), `max_results?` (1-10, default 5), `model?` | numbered title, URL, snippet |
+| `fetch` | `url`, `format?` (`markdown`\|`text`\|`html`), `max_characters?` (default 1000, `0` = up to 2000 lines / 50KB), `model?` | page as plain text, `[truncated]` when cut |
 
-Providers and models are user settings (`/pix web`). Never pick one per call.
+Providers and models are user settings (`/pix web`). Omit `model` by default. Pass it (9router only, one call) when the user asks for a model, or when the configured one falls short, for example a stale page or results with no snippets. Model names come from the 9router server, such as `exa` or `tinyfish`; say which one you used.
 
 ## Pattern
 

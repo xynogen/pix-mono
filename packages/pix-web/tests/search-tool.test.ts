@@ -20,6 +20,7 @@ describe("web tool schema", () => {
 				"query",
 				"search_type",
 				"max_results",
+				"model",
 				"url",
 				"format",
 				"max_characters",

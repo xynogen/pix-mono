@@ -2,7 +2,7 @@ import { StringEnum } from "@xynogen/pix-data/ai";
 import { defineTool } from "@xynogen/pix-runtime/host";
 import { Type } from "typebox";
 import { actionRenderers, runAction } from "./action.ts";
-import { configuredProvider } from "./config.ts";
+import { configuredProvider, modelField } from "./config.ts";
 import { searchConfig } from "./search-config.ts";
 import type { SearchType } from "./search-providers.ts";
 import { runSearch } from "./search-runner.ts";
@@ -24,12 +24,14 @@ export function searchTool() {
 			max_results: Type.Optional(
 				Type.Number({ description: "Max results (default 5, max 10)", default: 5 }),
 			),
+			model: modelField,
 		}),
 		async execute(_id, raw, signal, onUpdate) {
 			const params = raw as {
 				query: string;
 				search_type?: SearchType;
 				max_results?: number;
+				model?: string;
 			};
 			const labels = { running: "Searching", cancelled: "Search cancelled." };
 			return runAction({ signal, onUpdate }, labels, params.query, async () => {
@@ -40,8 +42,9 @@ export function searchTool() {
 						searchType: params.search_type ?? "web",
 						maxResults,
 						signal,
+						model: params.model,
 					},
-					configuredProvider(searchConfig),
+					configuredProvider(searchConfig, params.model),
 				);
 				const text = result.data
 					.map((item, index) => {
@@ -52,7 +55,7 @@ export function searchTool() {
 				const fallbackMeta = result.errors.length > 0 ? ` · ${result.errors.length} failed` : "";
 				return {
 					text: text || "No results.",
-					meta: `${result.data.length} ${result.data.length === 1 ? "result" : "results"} · ${result.provider}${fallbackMeta}`,
+					meta: `${result.data.length} ${result.data.length === 1 ? "result" : "results"} · ${result.provider}${params.model ? `/${params.model}` : ""}${fallbackMeta}`,
 				};
 			});
 		},

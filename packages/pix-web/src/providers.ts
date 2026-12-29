@@ -6,6 +6,8 @@ export interface FetchRequest {
 	url: string;
 	format: FetchFormat;
 	maxCharacters: number;
+	/** 9router only: overrides the configured model for this request. */
+	model?: string;
 	signal?: AbortSignal;
 }
 

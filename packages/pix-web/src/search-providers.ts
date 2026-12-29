@@ -6,6 +6,8 @@ export interface SearchRequest {
 	query: string;
 	searchType: SearchType;
 	maxResults: number;
+	/** 9router only: overrides the configured model for this request. */
+	model?: string;
 	signal?: AbortSignal;
 }
 

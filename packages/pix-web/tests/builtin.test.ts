@@ -77,6 +77,25 @@ describe("built-in fetch providers", () => {
 		expect(sentModel).toBe("selected-fetch");
 	});
 
+	test("a per-call model replaces the configured 9Router model", async () => {
+		fetchConfig.nineRouterModel = "selected-fetch";
+		let sentModel: unknown;
+		globalThis.fetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+			sentModel = JSON.parse(String(init?.body)).model;
+			return Response.json({ url: "https://example.com", content: "Example" });
+		}) as unknown as typeof fetch;
+		registerBuiltinProviders();
+
+		await getFetchProvider("9router")?.fetch({
+			url: "https://example.com",
+			format: "text",
+			maxCharacters: 1000,
+			model: "one-off",
+		});
+
+		expect(sentModel).toBe("one-off");
+	});
+
 	test("builds a Tavily request and normalizes its response", async () => {
 		process.env.TAVILY_API_KEY = "tavily-key";
 		let request: { url?: string; init?: RequestInit } = {};

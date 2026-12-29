@@ -19,7 +19,7 @@ Built-in providers:
 - 9Router through `NINEROUTER_URL` and `NINEROUTER_KEY`
 - `curl`, a basic HTTP provider
 
-The model fetches a page with three fields only:
+The model fetches a page with these fields:
 
 ```ts
 web({
@@ -27,11 +27,13 @@ web({
   url: string,
   format?: "markdown" | "text" | "html",
   max_characters?: number,
+  model?: string, // 9Router only, this call only
 });
 ```
 
-The user picks the provider, not the model. Use `/pix web` (the Web tab in `/pix`) to set the default
-fetch provider and the 9Router fetch model. When no API provider is configured,
+The user picks the provider and default model. Use `/pix web` (the Web tab in `/pix`) to set the default
+fetch provider and the 9Router fetch model. A call can pass `model` to use another 9Router model once;
+it then runs on 9Router without fallback, and fails if another provider is selected. When no API provider is configured,
 automatic selection uses Jina Reader, which works without a key. Select `curl` in `/pix web` to fetch directly. Other packages can register providers through
 `@xynogen/pix-web/providers`.
 
@@ -103,7 +105,7 @@ Built-in search providers:
 - GLM (z.ai Coding plan) through `ZAI_API_KEY`
 - 9Router through `NINEROUTER_URL` and `NINEROUTER_KEY`
 
-The model searches with three fields only:
+The model searches with these fields:
 
 ```ts
 web({
@@ -111,11 +113,12 @@ web({
   query: string,
   search_type?: "web" | "news",
   max_results?: number,
+  model?: string, // 9Router only, this call only
 });
 ```
 
-The user picks the provider, not the model. Use `/pix web` to set the default
-search provider and the 9Router search model. The 9Router provider handles its
+The user picks the provider and default model. Use `/pix web` to set the default
+search provider and the 9Router search model; `model` overrides it for one call, as for fetch. The 9Router provider handles its
 own fallback. When no API provider is configured, automatic selection uses
 SearXNG.
 
