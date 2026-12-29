@@ -168,15 +168,17 @@ describe("buildOrientation", () => {
 			[tool("read_skills", "x"), tool("ask_user", "x"), tool("lsp", "x")],
 			[],
 		);
-		expect(out).toMatch(/^Before you improvise, use: ask_user .*read_skills\(\) .*lsp .*\.$/m);
+		expect(out).toMatch(
+			/^Before you improvise, use:\n- ask_user .*\n- read_skills\(\) .*\n- lsp .*$/m,
+		);
 		expect(out).not.toContain("search/fetch");
 		expect(out).not.toContain("/toolbox");
 		expect(out).not.toContain("toolbox(");
 	});
 
 	test("web labels name only registered tools; wildcard labels are explicit families", () => {
-		expect(buildOrientation([tool("web", "x")], []).split("\n")[1]).toBe(
-			"Before you improvise, use: web (search, fetch pages).",
+		expect(buildOrientation([tool("web", "x")], []).split("\n\n")[1]).toBe(
+			"Before you improvise, use:\n- web (search, fetch pages)",
 		);
 		const out = buildOrientation([tool("context7-docs", "x"), tool("lsp", "x")], []);
 		expect(out).toContain("context7 tool family (library docs)");
@@ -203,7 +205,7 @@ describe("buildOrientation", () => {
 			["read", "grep", "tool_search"], // active set: 2 gated out
 		);
 		expect(out).toMatch(
-			/2 are deferred \(.*\)\. Before a bash workaround or manual multi-step work, search by task: tool_search\("<what you need to do>"\)\./,
+			/2 are deferred \(.*\)\. Before a bash workaround or manual\nmulti-step work, search by task: tool_search\("<what you need to do>"\)\./,
 		);
 	});
 
@@ -259,7 +261,7 @@ describe("buildOrientation", () => {
 		const out = buildOrientation([tool("read_skills", "pix-skills")], skills);
 		expect(out).toContain("3 skills");
 		expect(out).toContain("Skills: freecad.");
-		expect(out).toMatch(/^On-demand skills .*read_skills\(name="<skill>"\).*: commit, debug\.$/m);
+		expect(out).toMatch(/^On-demand skills .*read_skills\(name="<skill>"\).*:\ncommit, debug\.$/m);
 		// Without the loader the names are useless: keep them out.
 		expect(buildOrientation([tool("read", "builtin")], skills)).not.toContain("commit");
 	});

@@ -197,42 +197,46 @@ export function buildOrientation(
 	if (skillCount) inventory.push(`${skillCount} skill${skillCount === 1 ? "" : "s"}`);
 	const summary = inventory.length ? inventory.join(", ") : "your toolbelt";
 
-	// Lead with the gate: deferred tools are not callable until tool_search loads them.
-	// Without tool_search (or an unknown registry) there is no way to load them, so skip it.
+	// One section per blank line: the card shows this text as written, so it must scan.
 	const head = `Toolbelt: ${summary}.`;
 	const canLoad = tools?.some((t) => t.name === "tool_search") ?? false;
-	const lines = [
-		gated && canLoad
-			? `${head} ${gated} ${gated === 1 ? "is" : "are"} deferred (schemas kept out of context). Before a bash workaround or manual multi-step work, search by task: tool_search("<what you need to do>"). A deferred tool often does it already.`
-			: head,
-	];
+	const sections = [head];
+	// Lead with the gate: deferred tools are not callable until tool_search loads them.
+	// Without tool_search (or an unknown registry) there is no way to load them, so skip it.
 	// Names, not schemas: a count alone never tells the model that ast exists.
-	const names = canLoad ? deferredNames(tools, activeToolNames) : "";
-	if (names) lines.push(`Deferred: ${names}.`);
+	if (gated && canLoad) {
+		const names = deferredNames(tools, activeToolNames);
+		sections.push(
+			[
+				`${gated} ${gated === 1 ? "is" : "are"} deferred (schemas kept out of context). Before a bash workaround or manual`,
+				'multi-step work, search by task: tool_search("<what you need to do>").',
+				"A deferred tool often does it already.",
+				...(names ? ["", `Deferred: ${names}.`] : []),
+			].join("\n"),
+		);
+	}
 	const caps = capabilityLabels(tools);
-	lines.push(
+	sections.push(
 		caps.length
-			? `Before you improvise, use: ${caps.join(" · ")}.`
+			? ["Before you improvise, use:", ...caps.map((cap) => `- ${cap}`)].join("\n")
 			: "Before you improvise, check available tools and relevant skills; ask the user only if needed.",
 	);
-	if (skillNames.length) {
-		lines.push(`Skills: ${skillNames.join(", ")}.`);
-	}
+	if (skillNames.length) sections.push(`Skills: ${skillNames.join(", ")}.`);
 	if (onDemand.length) {
-		lines.push(
-			`On-demand skills (procedures for these tasks; read_skills(name="<skill>") shows when to use one, full=true loads it): ${onDemand.join(", ")}.`,
+		sections.push(
+			`On-demand skills (read_skills(name="<skill>") shows when to use one, full=true loads it):\n${onDemand.join(", ")}.`,
 		);
 	}
 	// Graph hint — only when a graph is built and the graph tool can query it.
 	const gHint = graphifyHint(process.cwd());
-	if (gHint && tools?.some((t) => t.name === "graph")) lines.push(gHint);
+	if (gHint && tools?.some((t) => t.name === "graph")) sections.push(gHint);
 	// Framing — this block is orientation context, not a task. Without it the
 	// model can mistake the first-turn orientation for the prompt and reply
 	// "Ready, waiting for task" instead of acting on the user's request.
-	lines.push(
+	sections.push(
 		"(Orientation only — not a task. Act on the user's request now; do not reply to this notice.)",
 	);
-	return lines.join("\n");
+	return sections.join("\n\n");
 }
 
 export default function registerCapabilityNudge(pi: ExtensionAPI): void {
