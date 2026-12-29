@@ -41,10 +41,37 @@ export function commandLines(command: string): string {
 	);
 }
 
+const HEREDOC = /<<-?[ \t]*(['"]?)(\w+)\1/;
+
+/** The script language a heredoc line feeds: from the interpreter or the target file name. */
+function heredocLanguage(line: string): string {
+	if (/\bpython3?\b|\.py\b/.test(line)) return "python";
+	if (/\b(node|bun|deno)\b|\.[cm]?[jt]s\b/.test(line)) return "ts";
+	return "";
+}
+
+/** The command in code blocks; a Python or JS heredoc body gets its own, so it is colored right. */
+export function commandBlocks(command: string): string {
+	const lines = command.split("\n");
+	const start = lines.findIndex((line) => HEREDOC.test(line));
+	const head = lines[start] ?? "";
+	const language = start < 0 ? "" : heredocLanguage(head);
+	const tag = HEREDOC.exec(head)?.[2];
+	const end = lines.findIndex((line, i) => i > start && line.trim() === tag);
+	if (!language || end < 0) return codeBlock(commandLines(command), "sh");
+	// Every line stays on the card, in order: only the fences are added.
+	const rest = lines.slice(end).join("\n");
+	return [
+		codeBlock(lines.slice(0, start + 1).join("\n"), "sh"),
+		codeBlock(lines.slice(start + 1, end).join("\n"), language),
+		rest.includes("\n") ? commandBlocks(rest) : codeBlock(rest, "sh"),
+	].join("\n\n");
+}
+
 /** Title and body in a colored block, then the command in its own block. */
 function cardMarkdown(config: OverlayConfig, body: string[]): string {
 	const text = promptMarkdown([config.title, ...body].join("\n"), config.accent);
-	return config.command ? `${text}\n\n${codeBlock(commandLines(config.command), "sh")}` : text;
+	return config.command ? `${text}\n\n${commandBlocks(config.command)}` : text;
 }
 
 export async function selectOverlay(

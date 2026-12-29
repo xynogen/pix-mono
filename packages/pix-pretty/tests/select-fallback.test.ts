@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { confirmOverlay } from "../src/confirm.ts";
 import { COMMAND_HINT, type SudoConfig, showOverlay } from "../src/gate-overlay.ts";
 import { dialogUI } from "../src/host-ui.ts";
-import { commandLines, selectOverlay } from "../src/select-fallback.ts";
+import { commandBlocks, commandLines, selectOverlay } from "../src/select-fallback.ts";
 
 /** RPC host: custom() resolves undefined without building the component. */
 function rpcUI(pick: (options: string[]) => string | undefined) {
@@ -208,4 +208,14 @@ test("breaks a command at separators, but never inside quotes or unclear syntax"
 		"ls # a; rm x",
 	])
 		expect(commandLines(same)).toBe(same);
+});
+
+test("colors a heredoc body in its own language and keeps every line", () => {
+	const command = "cat > /tmp/a.py <<'E'\nimport re\nE\npython3 /tmp/a.py";
+	const card = commandBlocks(command);
+	expect(card).toContain("```python\nimport re\n```");
+	expect(card.split("\n").filter((line) => line && !line.startsWith("```"))).toEqual(
+		command.split("\n"),
+	);
+	expect(commandBlocks("cat > notes <<E\nhi\nE")).toStartWith("```sh\ncat > notes");
 });
