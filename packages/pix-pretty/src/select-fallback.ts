@@ -28,10 +28,23 @@ export interface SelectUI {
 /** Body line for the TUI, where the tool card is visible. `select()` shows `config.command` instead. */
 export const COMMAND_HINT = "Review the command in the tool card below.";
 
+/** Syntax this scanner does not follow: such a command is shown as written. */
+const UNSPLITTABLE = /\n|<<|\$\(|\$'|`|;;|(^|[\s;&|(])#/;
+
+/** For display: a new line after each `;`, `&&` and `||` that is outside quotes. */
+export function commandLines(command: string): string {
+	if (UNSPLITTABLE.test(command)) return command;
+	// Escapes and quoted strings match first, so a separator inside them is never split.
+	return command.replace(
+		/(\\.|'[^']*'|"(?:\\.|[^"\\])*")|(;|&&|\|\|)[ \t]*(?=\S)/g,
+		(_match, literal: string | undefined, separator: string) => literal ?? `${separator}\n`,
+	);
+}
+
 /** Title and body in a colored block, then the command in its own block. */
 function cardMarkdown(config: OverlayConfig, body: string[]): string {
 	const text = promptMarkdown([config.title, ...body].join("\n"), config.accent);
-	return config.command ? `${text}\n\n${codeBlock(config.command, "sh")}` : text;
+	return config.command ? `${text}\n\n${codeBlock(commandLines(config.command), "sh")}` : text;
 }
 
 export async function selectOverlay(

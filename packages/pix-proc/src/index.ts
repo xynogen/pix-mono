@@ -19,6 +19,7 @@ import { createPoller } from "@xynogen/pix-pretty/live-widget";
 import { modalOverlayOptions } from "@xynogen/pix-pretty/modal-frame";
 import { widgetTitle } from "@xynogen/pix-pretty/render-row";
 import { makeActionResult } from "@xynogen/pix-pretty/result";
+import { REASON_PARAM } from "@xynogen/pix-pretty/shell-tool";
 import { truncateToWidth, visibleWidth } from "@xynogen/pix-pretty/tui";
 import { collapseDelayMs } from "@xynogen/pix-runtime/collapse";
 import { getErrorMessage } from "@xynogen/pix-runtime/errors";
@@ -200,6 +201,7 @@ function register(pi: ExtensionAPI): void {
 		],
 		parameters: Type.Object({
 			action: ActionSchema,
+			reason: Type.Optional(Type.String({ description: REASON_PARAM.description })),
 			command: Type.Optional(
 				Type.String({ description: "For start: the shell command to run (e.g. 'npm run dev')." }),
 			),

@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { confirmOverlay } from "../src/confirm.ts";
 import { COMMAND_HINT, type SudoConfig, showOverlay } from "../src/gate-overlay.ts";
 import { dialogUI } from "../src/host-ui.ts";
-import { selectOverlay } from "../src/select-fallback.ts";
+import { commandLines, selectOverlay } from "../src/select-fallback.ts";
 
 /** RPC host: custom() resolves undefined without building the component. */
 function rpcUI(pick: (options: string[]) => string | undefined) {
@@ -195,4 +195,17 @@ test("the accent picks the block color", async () => {
 		"> [!WARNING]",
 		"> [!NOTE]",
 	]);
+});
+
+test("breaks a command at separators, but never inside quotes or unclear syntax", () => {
+	expect(commandLines("a 2>&1 | b; c && d || e;")).toBe("a 2>&1 | b;\nc &&\nd ||\ne;");
+	for (const same of [
+		"grep 'x;y' f",
+		'echo "a && \\" ; b"',
+		"find . -exec rm {} \\; -print",
+		"echo $(a; b)",
+		"cat <<E\na; b\nE",
+		"ls # a; rm x",
+	])
+		expect(commandLines(same)).toBe(same);
 });
