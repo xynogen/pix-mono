@@ -34,6 +34,7 @@ Because the tag is the trigger, there is **no tag-push race** and no manual disp
    Approval covers the complete listed release. Do not ask again unless the target commit, tag, or package/version list changes after approval.
 2. **Gate** — `bun run check && bun run typecheck && bun run test`. Red → STOP.
 3. **Confirm bumps** — changed packages must have a version ahead of npm. `scripts/check-versions.ts` fails the publish on a changed package without a bump.
+   Then write the notes: `bun scripts/changelog.ts release-YYYYMMDD-HHMM` with the planned tag, and commit `CHANGELOG.md` before the push.
 4. **Dry-run** — `bun run publish:dry`. Note the exact `name@version` list. If it differs from the approved list, STOP and request new approval.
 5. **Push commits + wait for CI** — push to `main`, then `gh run watch <ci-run-id> --exit-status` for the branch CI on the pushed SHA. CI must be green *before* tagging. Red → STOP.
 6. **Tag + push** — create and push the release tag without another approval. This triggers the Publish workflow directly. The Publish job confirms CI is green on the tagged commit, then publishes.
