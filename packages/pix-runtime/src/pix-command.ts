@@ -100,6 +100,14 @@ const SETTINGS: SettingRow<unknown>[] = [
 	}),
 	row({
 		section: "Pretty",
+		label: "user bubble",
+		handle: prettySection,
+		values: ["true", "false"],
+		read: (v) => String(v.userBubble),
+		patch: (value) => ({ userBubble: value === "true" }),
+	}),
+	row({
+		section: "Pretty",
 		label: "max modal width",
 		handle: prettySection,
 		values: [

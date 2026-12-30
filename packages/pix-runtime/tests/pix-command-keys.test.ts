@@ -267,6 +267,7 @@ describe("/pix modal sizing", () => {
 		const d = await openOverlay();
 		d.feed(KEYS.down.legacy);
 		d.feed(KEYS.down.legacy);
+		d.feed(KEYS.down.legacy);
 		expect(d.cursorLine()).toContain("max modal width");
 		expect(d.maxRenderWidthValue()).toBe("65%");
 		d.feed(KEYS.right.legacy);
