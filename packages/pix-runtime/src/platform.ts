@@ -35,6 +35,10 @@ export interface HostProbe {
 
 function defaultGlibc(): string | undefined {
 	try {
+		// The report reverse-resolves every open socket, synchronously: with a slow
+		// resolver that freezes startup for minutes. Only the header is needed.
+		const node = process.report as { excludeNetwork?: boolean } | undefined;
+		if (node) node.excludeNetwork = true;
 		const report = process.report?.getReport() as { header?: { glibcVersionRuntime?: string } };
 		return report?.header?.glibcVersionRuntime;
 	} catch {
