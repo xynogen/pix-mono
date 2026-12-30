@@ -45,6 +45,31 @@ const cleanupByHost: WeakMap<object, () => void> = (() => {
 	return g[CLEANUP_KEY];
 })();
 
+/**
+ * Hide our agent tools when the host already has its own, so the model sees one way to start
+ * an agent. The check looks for the host's tool, not for RPC mode:
+ *
+ * - Terminal: no host tools. Ours stay on.
+ * - Paseo: injects `create_agent` and friends through its own extension. Ours are hidden, so
+ *   `tool_search` and codemode cannot bring them back. `/agent` stays, as only the user runs it.
+ * - Paseo with agent tools off: ours stay on.
+ * - Zed (`pi-acp`, RPC): does not pass editor tools to Pi. Ours stay on.
+ *
+ * Add another host only for a real collision: a bare `create_agent` match could hide ours by mistake.
+ */
+function hideIfHostHasAgents(
+	pi: ExtensionAPI,
+	tools: Parameters<ExtensionAPI["registerTool"]>[0][],
+) {
+	const paseo = pi
+		.getAllTools?.()
+		?.some(
+			(t) =>
+				t.name === "create_agent" && /paseo/i.test(`${t.namespace?.name} ${t.sourceInfo?.path}`),
+		);
+	if (paseo) for (const tool of tools) pi.registerTool({ ...tool, exposure: "hidden" });
+}
+
 export default function registerPixSubagent(pi: ExtensionAPI): void {
 	// ── Cleanup stale timers from a prior reload ───────────────────────────────
 	const prevCleanup = cleanupByHost.get(pi);
@@ -196,15 +221,16 @@ export default function registerPixSubagent(pi: ExtensionAPI): void {
 
 	// ── Register tools ─────────────────────────────────────────────────────────
 	// One action-based gateway keeps control/discovery schemas out of the baseline.
-	pi.registerTool(
+	const agentTools = [
 		createAgentTool(
 			pi as Parameters<typeof manager.spawn>[0],
 			manager,
 			agentActivity,
 			reloadCustomAgents,
 		),
-	);
-	pi.registerTool(createAgentControlTool(manager, agentActivity, reloadCustomAgents));
+		createAgentControlTool(manager, agentActivity, reloadCustomAgents),
+	];
+	for (const tool of agentTools) pi.registerTool(tool);
 	registerAgentCommand(pi, manager, agentActivity, reloadCustomAgents);
 
 	// ── Lifecycle ──────────────────────────────────────────────────────────────
@@ -218,6 +244,7 @@ export default function registerPixSubagent(pi: ExtensionAPI): void {
 		// once that turn ends the turn_start-captured ctx goes stale — setWidget/
 		// requestRender then no-op and the live agent row vanishes though it runs.
 		widget.setUICtx(ctx.ui as Parameters<typeof widget.setUICtx>[0]);
+		hideIfHostHasAgents(pi, agentTools);
 	});
 
 	pi.on("before_agent_start", (event) => {
