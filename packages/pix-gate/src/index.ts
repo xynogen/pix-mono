@@ -23,6 +23,7 @@ import { paint } from "@xynogen/pix-pretty/host-ui";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import { intentLine } from "@xynogen/pix-pretty/shell-tool";
 import { getUnattendedMode } from "@xynogen/pix-runtime";
+import { runBinary } from "@xynogen/pix-runtime/exec";
 import {
 	type GateGrant,
 	gateGrant,
@@ -40,6 +41,7 @@ import {
 	classify,
 	classifyBash,
 	classifyPath,
+	escalatePush,
 	isCircuitBreaker,
 	isSshCommand,
 	isSudoCommand,
@@ -232,8 +234,9 @@ function fileTargets(tool: string, input: Record<string, unknown>): string[] {
  * from a path with a dedicated tool; info paths only notify.
  */
 function collectConcerns(
-	{ pi, rules, pathRules }: Gate,
+	{ pi, pathRules }: Gate,
 	{ toolName, command, bash, ctx }: ShellCall,
+	rule: Rule | undefined,
 ): { blocked: string } | { concerns: Concern[]; sshInfoSteer: string } {
 	const concerns: Concern[] = [];
 
@@ -267,7 +270,7 @@ function collectConcerns(
 	}
 
 	// Command concern.
-	const cmdHit = bash ? bash.rule : classify(command, rules);
+	const cmdHit = rule;
 	if (cmdHit) concerns.push(commandConcern(cmdHit));
 
 	return { concerns, sshInfoSteer };
@@ -379,6 +382,13 @@ async function decideConcerns(
 	return ALLOW;
 }
 
+/** The checked-out branch; undefined when git cannot tell. */
+async function currentBranch(cwd: string, dir?: string): Promise<string | undefined> {
+	const args = [...(dir ? ["-C", dir] : []), "branch", "--show-current"];
+	const result = await runBinary("git", args, { cwd, timeoutMs: 2_000 }).catch(() => undefined);
+	return result?.code === 0 ? result.stdout.trim() : undefined;
+}
+
 /** One shell command: path redirects, then auth redirects, then the concerns. */
 async function checkCommand(
 	gate: Gate,
@@ -395,7 +405,12 @@ async function checkCommand(
 
 	const call: ShellCall = { toolName, command, bash, ctx, intent };
 
-	const found = collectConcerns(gate, call);
+	const rule = await escalatePush(
+		bash ? bash.rule : classify(command, gate.rules),
+		bash?.units ?? [command],
+		(dir) => currentBranch(ctx.cwd, dir),
+	);
+	const found = collectConcerns(gate, call, rule);
 	if ("blocked" in found) return block(found.blocked);
 
 	// Runs before the empty-concerns exit: plain `ssh host` matches no rule.

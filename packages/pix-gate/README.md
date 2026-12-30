@@ -23,8 +23,8 @@ Intercepts every tool call and classifies it against severity rules before it ru
 | Tier | Examples | Behavior |
 |---|---|---|
 | `critical` | recursive delete of `/`, `$HOME` or a system directory, `dd` to disk | hard-block (non-interactive) / 15s auto-deny dialog (TUI) |
-| `dangerous` | destructive git (including force-push), recursive delete, `chmod 777`, `curl … \| sh` | 30s auto-deny confirmation |
-| `risky` | `git push` | 60s allow-first dialog; silently passes non-interactive |
+| `dangerous` | `git push` to `main`, destructive git (including force-push), recursive delete, `chmod 777`, `curl … \| sh` | 30s auto-deny confirmation |
+| `risky` | `git push` to other branches | 60s allow-first dialog; silently passes non-interactive |
 
 The timed auto-deny applies to the terminal dialog. In RPC clients (Paseo, ACP) a prompt has no timeout; use `/afk` for unattended runs.
 
