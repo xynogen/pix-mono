@@ -1,0 +1,34 @@
+# Fast feedback for the testing branch: static checks only. Tests, coverage and Windows run in
+# ci.yml on main.
+# Keep the name different from "CI": publish.yml accepts any green "CI" run on the release commit,
+# so a light run under that name would let a release skip the tests.
+name: Dev checks
+
+on:
+  push:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # shellcheck ships with the ubuntu-latest runner image.
+      - name: Shell scripts
+        run: shellcheck scripts/*.sh
+
+      - name: Static analysis
+        run: bun run static-analysis
