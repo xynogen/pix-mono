@@ -256,7 +256,9 @@ describe("python_run", () => {
 			captureRows(component, { width: 80, surface: "component" }); // starts the async render
 			await ready;
 			const rows = captureRows(component, { width: 80, surface: "component" });
-			expect(rows[0]).toMatch(/<toolTitle[^>]*>python<\/toolTitle[^>]*>$/);
+			expect(rows[0]).toMatch(
+				/<toolTitle[^>]*>python<\/toolTitle[^>]*><muted> · <\/muted><accent>[^<]+<\/accent>$/,
+			);
 			// Viewer shape in the body column, under the title: rule, numbered rows of the exact script, rule.
 			const plain = rows.slice(1).map((r) => r.replace(/<\/?[\w.+]+>/g, "").trimEnd());
 			expect(plain).toEqual([

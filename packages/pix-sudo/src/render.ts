@@ -11,6 +11,7 @@ import { getTextContent } from "@xynogen/pix-pretty/result";
 import {
 	fileChangeText,
 	gatedCommandMeta,
+	intentSuffix,
 	renderGatedCommandResult,
 } from "@xynogen/pix-pretty/shell-tool";
 import type { RenderContextLike, ThemeLike, ToolResultLike } from "@xynogen/pix-pretty/types";
@@ -51,8 +52,9 @@ export function renderSudoCall(
 					.filter(Boolean)
 					.join("\n")
 			: args.command || "(empty command)";
+	const why = intentSuffix(theme, args.reason);
 	return commandPreview(
-		renderTitle(theme, "sudo", renderCtx),
+		renderTitle(theme, "sudo", renderCtx) + why,
 		operation,
 		args.action && args.action !== "command" ? undefined : "bash",
 		theme,

@@ -18,6 +18,7 @@ export interface ProcResultDetails {
 
 export interface ProcParams {
 	action: string;
+	reason?: string;
 	command?: string;
 	handle?: string;
 	cwd?: string;

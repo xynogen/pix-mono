@@ -44,8 +44,7 @@ import { formatDuration } from "./widget-format.ts";
 /** Same name as on `ssh_run` and `sudo_run`. The permission gate shows it too. */
 export const REASON_PARAM = {
 	type: "string",
-	description:
-		"Short plain-English intent, shown to the user. Give it when the command is long or not obvious.",
+	description: "Short plain-English intent, shown to the user.",
 } as const;
 
 /** The reason as one short line, or "". It is model text, so never trust its length or shape. */
@@ -54,10 +53,20 @@ export function intentLine(reason: unknown): string {
 	return line.length > 120 ? `${line.slice(0, 119)}…` : line;
 }
 
+/** ` · intent` for a card title, or "". Every card that shows a command or code ends with it. */
+export function intentSuffix(theme: Pick<ThemeLike, "fg">, reason: unknown): string {
+	const intent = keepSgr(intentLine(reason));
+	return intent ? `${theme.fg("muted", " · ")}${theme.fg("accent", intent)}` : "";
+}
+
 function withReason<T>(parameters: T): T {
-	const schema = parameters as { properties?: object } | undefined;
+	const schema = parameters as { properties?: object; required?: string[] } | undefined;
 	if (!schema?.properties) return parameters;
-	return { ...schema, properties: { ...schema.properties, reason: REASON_PARAM } } as T;
+	return {
+		...schema,
+		properties: { ...schema.properties, reason: REASON_PARAM },
+		required: [...(schema.required ?? []), "reason"],
+	} as T;
 }
 
 export interface ShellToolOptions {
@@ -159,8 +168,7 @@ export function registerShellTool(
 			if (hideCollapsedToolCall(collapseState, renderCtx.expanded, (value) => text.setText(value)))
 				return text;
 			const timeout = args.timeout ? ` ${theme.fg("muted", `(${args.timeout}s timeout)`)}` : "";
-			const intent = keepSgr(intentLine((args as { reason?: unknown }).reason));
-			const why = intent ? `${theme.fg("muted", " · ")}${theme.fg("accent", intent)}` : "";
+			const why = intentSuffix(theme, (args as { reason?: unknown }).reason);
 			return commandPreview(
 				label + why + timeout,
 				displayCmdRaw,

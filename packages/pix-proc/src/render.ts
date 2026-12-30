@@ -8,8 +8,8 @@ import {
 	renderRow,
 	renderTitle,
 } from "@xynogen/pix-pretty/render-row";
-import { keepSgr, plainLine } from "@xynogen/pix-pretty/sanitize";
-import { intentLine } from "@xynogen/pix-pretty/shell-tool";
+import { plainLine } from "@xynogen/pix-pretty/sanitize";
+import { intentSuffix } from "@xynogen/pix-pretty/shell-tool";
 import { pluralize } from "@xynogen/pix-pretty/text";
 import { Text, type Theme } from "@xynogen/pix-pretty/tui";
 import type { RenderContextLike, ToolResultLike } from "@xynogen/pix-pretty/types";
@@ -36,10 +36,8 @@ export function renderProcCall(
 			0,
 			0,
 		);
-	const intent = keepSgr(intentLine(args.reason));
-	const why = intent ? `${theme.fg("muted", " · ")}${theme.fg("accent", intent)}` : "";
 	return commandPreview(
-		renderTitle(theme, "proc", context, args.action) + why,
+		renderTitle(theme, "proc", context, args.action) + intentSuffix(theme, args.reason),
 		target,
 		"bash",
 		theme,

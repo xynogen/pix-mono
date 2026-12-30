@@ -240,6 +240,9 @@ function register(pi: ExtensionAPI): void {
 			signal?.throwIfAborted();
 			const p = params as ProcParams;
 			ui ??= ctx.ui;
+			// The schema is flat, so only the actions that send a command can require this.
+			if ((p.action === "start" || p.action === "send") && !p.reason?.trim())
+				return makeActionResult(fail(p.action, `${p.action} needs a \`reason\`: say why.`));
 			try {
 				return makeActionResult(await runAction(mgr, p, ctx.cwd, () => poller.start()));
 			} catch (err) {

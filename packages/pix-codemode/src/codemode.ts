@@ -15,6 +15,7 @@ import {
 	renderCollapsed,
 	renderTitle,
 } from "@xynogen/pix-pretty/render-row";
+import { intentSuffix } from "@xynogen/pix-pretty/shell-tool";
 import {
 	type FadeTheme,
 	fadePaint,
@@ -116,6 +117,17 @@ function highlightJson(text: string, theme: ThemeLike): string {
 	);
 }
 
+/**
+ * The script's intent: its first `//` line, after an optional `// @options:` line. A comment, not
+ * a parameter, because grammar-sampled models send the script as raw text with no other fields.
+ */
+export function scriptIntent(code: unknown): string {
+	if (typeof code !== "string") return "";
+	const lines = code.trimStart().split("\n");
+	const line = lines[0]?.startsWith("// @options:") ? lines[1] : lines[0];
+	return /^\s*\/\/(?!\s*@)(.*)$/.exec(line ?? "")?.[1]?.trim() ?? "";
+}
+
 export function renderCall(args: { code?: string }, theme: ThemeLike, ctx: Context) {
 	const text = new PreviewText();
 	if (hideCollapsedToolCall(ctx.state, ctx.expanded, (value) => text.setText(value))) return text;
@@ -123,7 +135,7 @@ export function renderCall(args: { code?: string }, theme: ThemeLike, ctx: Conte
 	const total = ctx.state.codemodeTotal;
 	return commandPreview(
 		dotJoin([
-			renderTitle(theme, "codemode", ctx),
+			renderTitle(theme, "codemode", ctx) + intentSuffix(theme, scriptIntent(code)),
 			typeof total === "string" && total ? theme.fg("muted", total) : "",
 		]),
 		code,

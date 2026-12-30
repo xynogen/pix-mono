@@ -5,12 +5,26 @@ import {
 	type ExtensionAPI,
 } from "@xynogen/pix-runtime/host";
 import { once } from "@xynogen/pix-runtime/once";
-import { renderCall, renderResult } from "./codemode.ts";
+import { renderCall, renderResult, scriptIntent } from "./codemode.ts";
 import { renderToolSearchCall, renderToolSearchResult } from "./tool-search.ts";
+
+const INTENT_RULE =
+	"codemode: start the script with a `// <short plain-English intent>` comment (after `// @options:` if used). It is shown to the user.";
 
 export default function pixCodemodeExtension(pi: ExtensionAPI): void {
 	once(pi, "pix-codemode", () => {
 		const nested = new Map<string, Map<string, AgentToolResult<unknown>>>();
+
+		// Every tool that runs code states why. Say it up front, and reject a script without it.
+		pi.on("before_agent_start", (event) => {
+			const sections = event.systemPromptOptions?.sections;
+			if (sections && pi.getActiveTools().includes("codemode"))
+				sections.codemode_intent = INTENT_RULE;
+		});
+		pi.on("tool_call", (event) => {
+			if (event.toolName !== "codemode" || scriptIntent(event.input.code)) return;
+			return { block: true, reason: INTENT_RULE };
+		});
 
 		pi.on("tool_execution_start", (event) => {
 			if (event.toolName === "codemode") nested.set(event.toolCallId, new Map());
