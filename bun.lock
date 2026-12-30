@@ -126,11 +126,11 @@
         "@xynogen/pix-find": "^0.3.16",
         "@xynogen/pix-footer": "^0.3.0",
         "@xynogen/pix-gate": "^0.7.0",
-        "@xynogen/pix-grep": "^0.3.17",
+        "@xynogen/pix-grep": "^0.3.18",
         "@xynogen/pix-ls": "^0.3.17",
         "@xynogen/pix-models": "^0.4.16",
         "@xynogen/pix-notify": "^0.1.7",
-        "@xynogen/pix-nudge": "^0.5.0",
+        "@xynogen/pix-nudge": "^0.5.1",
         "@xynogen/pix-optimizer": "^1.4.1",
         "@xynogen/pix-powershell": "^0.1.13",
         "@xynogen/pix-pretty": "^4.1.0",
@@ -281,7 +281,7 @@
     },
     "packages/pix-grep": {
       "name": "@xynogen/pix-grep",
-      "version": "0.3.17",
+      "version": "0.3.18",
       "dependencies": {
         "@xynogen/pix-pretty": "^4.0.0",
         "@xynogen/pix-runtime": "^0.27.0",
@@ -321,7 +321,7 @@
     },
     "packages/pix-mcp": {
       "name": "@xynogen/pix-mcp",
-      "version": "0.9.0",
+      "version": "0.9.1",
       "bin": {
         "pix-mcp": "cli.ts",
       },
@@ -376,7 +376,7 @@
     },
     "packages/pix-nudge": {
       "name": "@xynogen/pix-nudge",
-      "version": "0.5.0",
+      "version": "0.5.1",
       "dependencies": {
         "@xynogen/pix-pretty": "^4.0.0",
         "@xynogen/pix-runtime": "^0.27.0",
@@ -617,7 +617,7 @@
     },
     "packages/pix-web": {
       "name": "@xynogen/pix-web",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "dependencies": {
         "@xynogen/pix-data": "^0.6.1",
         "@xynogen/pix-pretty": "^4.0.0",

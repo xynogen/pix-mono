@@ -59,7 +59,7 @@
 		"@xynogen/pix-write": "^0.2.21",
 		"@xynogen/pix-edit": "^0.2.22",
 		"@xynogen/pix-find": "^0.3.16",
-		"@xynogen/pix-grep": "^0.3.17",
+		"@xynogen/pix-grep": "^0.3.18",
 		"@xynogen/pix-ls": "^0.3.17",
 		"@xynogen/pix-bash": "^0.2.21",
 		"@xynogen/pix-powershell": "^0.1.13",
