@@ -292,6 +292,8 @@ describe("registerCapabilityNudge", () => {
 					tool("tool_search", "builtin"),
 					tool("context7-docs", "mcp:context7"),
 					tool("notion-search", "MCP server notion"),
+					// Hidden tools must not count: the summary below stays the same.
+					Object.assign(tool("agent_control", "builtin"), { exposure: "hidden" }),
 				];
 			},
 			getActiveTools() {

@@ -253,7 +253,8 @@ export default function registerCapabilityNudge(pi: ExtensionAPI): void {
 		if (turnCount === 1) {
 			let tools: ToolInfo[] | undefined;
 			try {
-				tools = pi.getAllTools();
+				// Hidden tools are unreachable (a host replaced them), so never advertise them.
+				tools = pi.getAllTools().filter((t) => t.exposure !== "hidden");
 			} catch {
 				tools = undefined;
 			}
