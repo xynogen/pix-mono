@@ -122,6 +122,15 @@ export const DEFAULT_RULES: Rule[] = [
 		reason: "destructive git operation",
 	},
 	{
+		// After the destructive rule, so a force push keeps that reason. Only git options may
+		// sit between `git` and `push`: `git stash push` and `-m "push"` are not pushes.
+		pattern: new RegExp(
+			String.raw`\bgit(?:\s+(?:-[Cc]\s+\S+|-\S+))*\s+push\b(?!${SEG}\s(?:--dry-run|-n)\b)`,
+		),
+		severity: "risky",
+		reason: "git push",
+	},
+	{
 		pattern: new RegExp(
 			String.raw`\b(?:(?:npm|pnpm|yarn|bun)\s+(?:publish|unpublish|deprecate)|cargo\s+(?:publish|yank)|twine\s+upload|gem\s+push)\b(?!${SEG}--dry-run)`,
 			"i",
