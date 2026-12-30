@@ -34,24 +34,26 @@ export default function pixGrepExtension(pi: ExtensionAPI): void {
 			/* fff-node not installed — grep falls back to SDK ripgrep */
 		}
 
-		pi.on("session_start", async (_event: unknown, ctx: ExtensionContext) => {
+		pi.on("session_start", (_event: unknown, ctx: ExtensionContext) => {
 			// Load-time init above is the only attempt; fffDestroy() keeps module and dbDir.
 			// FFF refuses home/root; find lists one level there and grep uses ripgrep.
 			if (!fffState.module || isHomeOrFsRoot(ctx.cwd)) return;
 
-			try {
-				await fffEnsureFinder(ctx.cwd);
-				if (fffState.partialIndex && ctx.ui) {
-					showTransientMessage(
-						ctx.ui,
-						"FFF: scan timed out — using partial index. Run /fff-rescan when ready.",
-						"warning",
-					);
-				}
-			} catch (error: unknown) {
-				if (ctx.ui)
-					showTransientMessage(ctx.ui, `FFF init failed: ${getErrorMessage(error)}`, "error");
-			}
+			// Not awaited: a big tree scans for seconds. grep/find use their fallback meanwhile.
+			const ui = ctx.ui;
+			void fffEnsureFinder(ctx.cwd)
+				.then(() => {
+					if (fffState.partialIndex && ui) {
+						showTransientMessage(
+							ui,
+							"FFF: scan timed out — using partial index. Run /fff-rescan when ready.",
+							"warning",
+						);
+					}
+				})
+				.catch((error: unknown) => {
+					if (ui) showTransientMessage(ui, `FFF init failed: ${getErrorMessage(error)}`, "error");
+				});
 		});
 
 		pi.on("session_shutdown", async () => {

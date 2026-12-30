@@ -31,6 +31,10 @@ export function getPiPrettyFffDir(): string {
 	return join(cacheDir(), "fff");
 }
 
+/** A finder still scanning. Kept out of `fffState` so grep/find never read a half-built index. */
+let scanning: FffBackedFinder | null = null;
+
+/** Resolves null when unavailable, or when `fffDestroy` ran during the scan. */
 export async function fffEnsureFinder(cwd: string): Promise<FffBackedFinder | null> {
 	if (fffState.finder && !fffState.finder.isDestroyed) return fffState.finder;
 	if (!fffState.module || !fffState.dbDir) return null;
@@ -44,17 +48,24 @@ export async function fffEnsureFinder(cwd: string): Promise<FffBackedFinder | nu
 
 	if (!result.ok) throw new Error(`FFF init failed: ${result.error}`);
 
-	fffState.finder = result.value;
-	const scan = await fffState.finder.waitForScan(FFF_SCAN_TIMEOUT);
+	const finder = result.value;
+	// A newer call replaces an unfinished scan; do not leak its native handle.
+	if (scanning && !scanning.isDestroyed) scanning.destroy();
+	scanning = finder;
+	const scan = await finder.waitForScan(FFF_SCAN_TIMEOUT);
+	if (scanning !== finder) return null;
+	scanning = null;
+	fffState.finder = finder;
 	fffState.partialIndex = scan.ok && !scan.value;
 
-	return fffState.finder;
+	return finder;
 }
 
 export function fffDestroy(): void {
-	if (fffState.finder && !fffState.finder.isDestroyed) {
-		fffState.finder.destroy();
-		fffState.finder = null;
+	for (const finder of [scanning, fffState.finder]) {
+		if (finder && !finder.isDestroyed) finder.destroy();
 	}
+	scanning = null;
+	fffState.finder = null;
 	fffState.partialIndex = false;
 }

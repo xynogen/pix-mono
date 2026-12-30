@@ -361,6 +361,8 @@ export async function stopCallbackServer(): Promise<void> {
 			server!.close(() => {
 				resolve();
 			});
+			// close() waits for open sockets; an idle browser tab would stall session start.
+			server!.closeAllConnections();
 		});
 		server = undefined;
 	}

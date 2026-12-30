@@ -1,3 +1,4 @@
+import { abortable } from "@xynogen/pix-runtime/abort";
 import { ioTimeoutSignal } from "@xynogen/pix-runtime/io";
 import { dnsLookup, isIP } from "@xynogen/pix-runtime/net";
 
@@ -57,7 +58,7 @@ function blockedIp(address: string): boolean {
 // ponytail: checks the address, then fetch() resolves again, so a DNS-rebinding
 // host can still swap to an internal IP between the two. Pin the checked IP with
 // a custom-lookup dispatcher if this guards anything more sensitive than reads.
-async function assertPublicUrl(url: string): Promise<void> {
+async function assertPublicUrl(url: string, signal: AbortSignal): Promise<void> {
 	const parsed = new URL(url);
 	if (parsed.protocol !== "http:" && parsed.protocol !== "https:")
 		throw new Error("Fetch URL must use HTTP or HTTPS");
@@ -76,8 +77,10 @@ async function assertPublicUrl(url: string): Promise<void> {
 	if (isIP(host)) return;
 	let addresses: { address: string; family: number }[];
 	try {
-		addresses = await dnsLookup(host, { all: true, verbatim: true });
+		// dns.lookup takes no signal, so stop waiting on it instead.
+		addresses = await abortable(dnsLookup(host, { all: true, verbatim: true }), signal);
 	} catch (err) {
+		signal.throwIfAborted();
 		// Fail closed: an unverified host must not be fetched. fetch() would hit
 		// the same resolver, so this only blocks what could not be checked.
 		const code = (err as NodeJS.ErrnoException).code ?? "lookup failed";
@@ -96,7 +99,7 @@ export async function fetchPublic(
 	// One deadline for the whole redirect chain, from the io.timeoutSec setting.
 	const signal = ioTimeoutSignal(init.signal ?? undefined);
 	for (let hop = 0; ; hop++) {
-		await assertPublicUrl(current);
+		await assertPublicUrl(current, signal);
 		const response = await fetch(current, { ...init, signal, redirect: "manual" });
 		const location =
 			response.status >= 300 && response.status < 400 ? response.headers.get("location") : null;

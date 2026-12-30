@@ -228,8 +228,16 @@ async function expectedChecksum(
 	throw new Error(`${asset} is not listed in the release checksums`);
 }
 
+/** A stuck extractor (dead mount, prompt) must not freeze Pi: spawnSync blocks the event loop. */
+const EXTRACT_TIMEOUT_MS = 120_000;
+
 function run(cmd: string, args: string[]): string | null {
-	const r = spawnSync(cmd, args, { stdio: "pipe", windowsHide: true });
+	const r = spawnSync(cmd, args, {
+		stdio: "pipe",
+		windowsHide: true,
+		timeout: EXTRACT_TIMEOUT_MS,
+		killSignal: "SIGKILL",
+	});
 	if (!r.error && r.status === 0) return null;
 	const msg = r.error?.message || r.stderr?.toString().trim() || `exit ${r.status}`;
 	return `${cmd}: ${msg}`;
