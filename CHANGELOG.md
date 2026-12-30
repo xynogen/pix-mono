@@ -4,9 +4,9 @@
 
 Every Pix release, newest first. Read the red **Breaking changes** box before you update.
 
-## 29 Dec 2026 · 17:34
+## 30 Dec 2026 · 13:49
 
-<sub><a href="https://github.com/xynogen/pix-mono/releases/tag/release-20261229-1734">release-20261229-1734</a> · 2 features · 5 fixes</sub>
+<sub><a href="https://github.com/xynogen/pix-mono/releases/tag/release-20261230-1349">release-20261230-1349</a> · 2 features · 9 fixes</sub>
 
 ### Features
 
@@ -19,11 +19,15 @@ Every Pix release, newest first. Read the red **Breaking changes** box before yo
 
 | Package | Change | Commit |
 | :-- | :-- | :-- |
-| **nudge** | Lay out the orientation notice in sections | [`b01685e8`](https://github.com/xynogen/pix-mono/commit/b01685e8) |
+| **nudge** | Leave hidden tools out of the orientation notice | [`de5faec8`](https://github.com/xynogen/pix-mono/commit/de5faec8) |
+|  | Lay out the orientation notice in sections | [`b01685e8`](https://github.com/xynogen/pix-mono/commit/b01685e8) |
 |  | Flag Python written into bash by heredoc | [`5cfbea9f`](https://github.com/xynogen/pix-mono/commit/5cfbea9f) |
 | **pretty** | Color heredoc scripts in the terminal card and tidy them on approval cards | [`7f708114`](https://github.com/xynogen/pix-mono/commit/7f708114) |
 |  | Color heredoc scripts in their own language on approval cards | [`1426b266`](https://github.com/xynogen/pix-mono/commit/1426b266) |
-| **general** | Stop aria2c and language servers that start during shutdown | [`e0341033`](https://github.com/xynogen/pix-mono/commit/e0341033) |
+| **runtime** | Skip network info in the glibc report to avoid slow startup | [`a5ecbc65`](https://github.com/xynogen/pix-mono/commit/a5ecbc65) |
+| **subagent** | Hide our agent tools when Paseo provides its own | [`6c66f3c3`](https://github.com/xynogen/pix-mono/commit/6c66f3c3) |
+| **general** | Keep slow IO from stalling Pi | [`eb8a58b8`](https://github.com/xynogen/pix-mono/commit/eb8a58b8) |
+|  | Stop aria2c and language servers that start during shutdown | [`e0341033`](https://github.com/xynogen/pix-mono/commit/e0341033) |
 
 <br>
 
