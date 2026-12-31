@@ -226,6 +226,17 @@ export function resolveString(text: string, reg: Map<string, string>, shell: boo
 	});
 }
 
+// Characters that no shell (POSIX, PowerShell, cmd) treats as syntax, quoted or not.
+const SHELL_SAFE_VALUE = /^[\w./:=+-]*$/;
+
+/**
+ * Referenced keys whose value would change the meaning of a command line if
+ * substituted raw. The caller's quoting is unknown, so no escaping is correct.
+ */
+export function unsafeShellRefs(command: string, reg: Map<string, string>): string[] {
+	return refsIn(command, reg).filter((k) => !SHELL_SAFE_VALUE.test(reg.get(k) as string));
+}
+
 /** Deep-walk helper: run `scan` over every string field (arrays/objects too). */
 function walkStrings(input: unknown, scan: (s: string) => Iterable<string>): string[] {
 	const keys = new Set<string>();
