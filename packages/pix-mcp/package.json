@@ -49,11 +49,11 @@
 		"access": "public"
 	},
 	"dependencies": {
-		"@modelcontextprotocol/client": "^2.3.1",
+		"@modelcontextprotocol/client": "^2.6.0",
 		"@xynogen/pix-pretty": "^4.0.0",
 		"@xynogen/pix-runtime": "^0.27.0",
 		"open": "^10.2.0",
-		"recheck": "^4.5.0",
+		"recheck": "^4.6.2",
 		"zod": "^3.25.0 || ^4.0.0",
 		"@xynogen/pix-data": "^0.6.1"
 	},
@@ -70,6 +70,6 @@
 		}
 	},
 	"devDependencies": {
-		"@modelcontextprotocol/server": "^2.0.0"
+		"@modelcontextprotocol/server": "^2.6.0"
 	}
 }

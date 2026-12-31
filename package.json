@@ -30,12 +30,12 @@
 		"@earendil-works/pi-coding-agent": "1.12.0",
 		"@earendil-works/pi-tui": "1.12.0",
 		"@types/bun": "latest",
-		"@types/node": "^22",
+		"@types/node": "^22.20.8",
 		"@xynogen/pix-runtime": "^0.27.0",
 		"jscpd": "^5.5.0",
 		"knip": "^6.59.0",
-		"typebox": "^1.1.38",
-		"typescript": "^5.7.0"
+		"typebox": "^1.4.13",
+		"typescript": "^5.9.3"
 	},
 	"engines": {
 		"bun": ">=1.1.0"
@@ -46,9 +46,9 @@
 		"brace-expansion": "5.0.12",
 		"undici": "8.12.4",
 		"@modelcontextprotocol/sdk": "1.32.1",
-		"@modelcontextprotocol/server": "2.3.1",
+		"@modelcontextprotocol/server": "2.6.0",
 		"proxy-addr": "2.0.8",
 		"cross-spawn": "7.1.2",
-		"ws": "8.23.1"
+		"ws": "8.23.2"
 	}
 }

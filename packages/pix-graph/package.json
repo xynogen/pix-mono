@@ -59,6 +59,6 @@
 	"dependencies": {
 		"@xynogen/pix-pretty": "^4.0.0",
 		"@xynogen/pix-runtime": "^0.27.0",
-		"typescript": "^5.7.0"
+		"typescript": "^5.9.3"
 	}
 }
