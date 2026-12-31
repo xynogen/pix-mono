@@ -29,6 +29,9 @@ mock.module("../src/config.ts", () => ({
 		settings: { sampling: false, elicitation: false },
 	}),
 }));
+mock.module("../src/project-approval.ts", () => ({
+	resolveProjectAccess: async () => ({ pi: true, shared: true }),
+}));
 mock.module("../src/lifecycle.ts", () => ({
 	McpLifecycleManager: mock(() => ({
 		setGlobalIdleTimeout() {},

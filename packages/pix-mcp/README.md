@@ -61,8 +61,13 @@ Pix MCP reads these server fields from Pi's `mcp.json` format:
 In `/pix mcp`, the direct-tools toggle writes `toolExposure` for a server that uses `exposure`, and
 `directTools` for other servers.
 
-Project files (`.mcp.json`, `.pi/mcp.json`) can start local commands through `command` and
-`"!command"` values. Review a project's MCP config before you open it in Pi.
+Project files can start local commands through `command` and `"!command"` values, so they
+load only with consent:
+
+- `.pi/mcp.json` loads only in a project that Pi trusts.
+- `.mcp.json` (and `.vscode/mcp.json` when you import `vscode`) also needs your approval.
+  Pix asks once per project and again when a file changes. Without a UI, or in AFK mode,
+  an unapproved file is skipped.
 
 ## Token-efficient defaults
 

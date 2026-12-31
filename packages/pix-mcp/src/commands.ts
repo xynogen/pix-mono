@@ -332,7 +332,8 @@ export async function openMcpPanel(
 	const configPath = (pi.getFlag("mcp-config") as string | undefined) ?? configOverridePath;
 	// Live config skips `enabled: false` servers. Add them back so the panel can show and edit them.
 	const disabled = Object.entries(
-		loadMcpConfig(configPath, ctx.cwd, { includeDisabled: true }).mcpServers,
+		loadMcpConfig(configPath, ctx.cwd, { includeDisabled: true, project: state.projectAccess })
+			.mcpServers,
 	).filter(([name, definition]) => definition.enabled === false && !state.config.mcpServers[name]);
 	const config: McpConfig = {
 		...state.config,

@@ -14,6 +14,10 @@ mock.module("../src/config.ts", () => ({
 	loadMcpConfig: mocks.loadMcpConfig,
 }));
 
+mock.module("../src/project-approval.ts", () => ({
+	resolveProjectAccess: async () => ({ pi: true, shared: true }),
+}));
+
 mock.module("../src/server-manager.ts", () => ({
 	McpServerManager: mock(() => {
 		const manager = {
