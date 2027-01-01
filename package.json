@@ -49,6 +49,6 @@
 		"@modelcontextprotocol/server": "2.6.0",
 		"proxy-addr": "2.0.8",
 		"cross-spawn": "7.1.2",
-		"ws": "8.23.2"
+		"ws": "8.23.4"
 	}
 }
