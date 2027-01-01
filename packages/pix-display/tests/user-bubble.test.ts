@@ -9,16 +9,18 @@ const body = (width: number) => ["x".repeat(width)];
 
 describe("bubble", () => {
 	test.each([
-		["a short message fits its text", "hello", 9],
+		["a short message fits its text", "hello", 12],
 		["a long message stops at 70%", "a".repeat(200), 70],
-		["the longest line sets the width", "hi\nlonger line", 15],
+		["the longest line sets the width", "hi\nlonger line", 18],
 	])("%s", (_name, text, outer) => {
 		const rows = bubble(body, text, 100, (s) => s).map(plain);
-		const gap = " ".repeat(100 - outer);
+		const gap = " ".repeat(100 - outer - 2);
 		expect(rows).toEqual([
+			"",
 			`${gap}╭${"─".repeat(outer - 2)}┐`,
-			`${gap}│ ${"x".repeat(outer - 4)} │`,
+			`${gap}│ ${"x".repeat(outer - 7)}    │`,
 			`${gap}╰${"─".repeat(outer - 2)}╯`,
+			"",
 		]);
 	});
 });

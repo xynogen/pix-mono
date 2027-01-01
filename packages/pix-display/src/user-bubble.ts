@@ -18,8 +18,13 @@ import { prettySection } from "@xynogen/pix-runtime/sections";
 const MAX_SHARE = 0.7;
 /** Narrower than this, a bubble wraps too much to read, so Pi's own layout stays. */
 const MIN_COLUMNS = 40;
-/** `│ ` and ` │`. */
-const FRAME_COLUMNS = 4;
+/** Columns between the border and the text. `frameLines` itself gives the one on the left. */
+const PADDING_LEFT = 1;
+const PADDING_RIGHT = 4;
+/** Both borders and both paddings. */
+const FRAME_COLUMNS = 2 + PADDING_LEFT + PADDING_RIGHT;
+/** Space between the frame and the right edge of the terminal. */
+const MARGIN_RIGHT = 2;
 
 let activeTheme: ExtensionContext["ui"]["theme"] | undefined;
 /** One body per message: Markdown caches its rows, so a frame does not parse the text again. */
@@ -27,7 +32,7 @@ const bodies = new WeakMap<object, Markdown>();
 
 /**
  * A rounded frame around `body` rows, pushed to the right edge of `width`. `body` renders at a
- * given width; the frame is as wide as the longest line of `text`, up to `MAX_SHARE`.
+ * given width; the frame fits the longest line of `text`, up to `MAX_SHARE`.
  */
 export function bubble(
 	body: (width: number) => readonly string[],
@@ -38,14 +43,15 @@ export function bubble(
 	// ponytail: measured on the raw text, so Markdown markup can leave a few spare columns.
 	const longest = Math.max(...text.split("\n").map((line) => visibleWidth(line)));
 	const outer = Math.min(longest + FRAME_COLUMNS, Math.floor(width * MAX_SHARE));
-	const gap = " ".repeat(width - outer);
+	const gap = " ".repeat(width - outer - MARGIN_RIGHT);
+	// `frameLines` pads the rest: it fills each row up to the right border.
 	const lines = [...body(outer - FRAME_COLUMNS)];
 	const rows = frameLines({ width: outer, color, lines, wrap: false }).map((row) => gap + row);
 	// Square top-right corner: the tail of a chat bubble, pointing at its author.
 	// The OSC 133 marks are Pi's shell-integration zone around a message.
-	rows[0] = `\x1b]133;A\x07${rows[0]?.replace("╮", "┐")}`;
-	rows[rows.length - 1] += "\x1b]133;B\x07\x1b]133;C\x07";
-	return rows;
+	rows[0] = rows[0]?.replace("╮", "┐") ?? "";
+	// One blank row above and below, as Pi's own block has.
+	return ["\x1b]133;A\x07", ...rows, "\x1b]133;B\x07\x1b]133;C\x07"];
 }
 
 export function patchUserMessage(pi: ExtensionAPI): void {
