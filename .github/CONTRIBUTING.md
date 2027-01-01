@@ -3,6 +3,10 @@
 Thanks for your interest! Before opening a PR, please read this page — it
 will save both of us time.
 
+> **Third-party product or vendor proposals go by email, not the issue
+> tracker:** [fikri@xynogen.xyz](mailto:fikri@xynogen.xyz). See
+> [Third-party product placement](#third-party-product-placement).
+
 ## This is an opinionated project
 
 Pix was built for the maintainer's personal workflow and happens to be
@@ -74,11 +78,11 @@ they are compatible with the project. Because `.mcp.json` and the config file
 already let any user wire up any server, SDK, or endpoint themselves, a change
 that adds a *named* product to the project's own docs or defaults gives that
 vendor distribution and placement while adding no capability Pix lacks. A good
-product with a real, mutual benefit is a conversation worth having — start it
-in an issue.
+product with a real, mutual benefit is a conversation worth having — email
+[fikri@xynogen.xyz](mailto:fikri@xynogen.xyz), not the issue tracker.
 
 **Do not submit a PR containing any of the changes below without prior written
-approval from the maintainer in a public issue.** Prior discussion or approval
+approval from the maintainer by email.** Prior discussion or approval
 permits review only; it does not create an expectation that the change will be
 merged. PRs submitted without approval may be closed without review.
 
