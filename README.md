@@ -16,7 +16,7 @@
 
 <p align="center">
   <a href="#what-to-install">What to install</a> ·
-  <a href="#paseo-and-acp-clients">Paseo &amp; ACP</a> ·
+  <a href="#acp-clients">ACP clients</a> ·
   <a href="#configuration">Configuration</a> ·
   <a href="#packages">Packages</a> ·
   <a href="#install">Install</a> ·
@@ -42,14 +42,15 @@ Or use the [one-shot installer](#install). It installs Pi, a theme, and the dist
 >
 > **🐧 Linux/macOS** tested. Windows has its own installer and per-OS code paths, but CI runs only the tests on Windows.
 
-## Paseo and ACP clients
+## ACP clients
 
 Pix works outside the terminal too. It detects Pi's RPC mode and adapts:
 
-- **[Paseo](https://paseo.sh)**: permission and password prompts use Paseo's own dialogs. When Paseo provides agent tools, Pix hides its `agent` tools, so there is one way to start an agent.
-- **ACP clients** such as [Zed](https://zed.dev), through [`pi-acp`](https://github.com/svkozak/pi-acp): prompts use the client's dialogs. A client with no text input cannot take a password, so run `sudo` and password `ssh` calls in a terminal.
-
-In both, a password is not masked, and the client can log it. Terminal-only features (footer, welcome screen, `ask_user`, `todo`, `/pix`) do not load; see [`pix-core`](packages/pix-core/README.md).
+- Permission and password prompts use the client's own dialogs.
+- A client with no text input cannot take a password, so run `sudo` and password `ssh` calls in a terminal.
+- A password is not masked, and the client can log it.
+- When the client provides its own agent tools, Pix can hide its `agent` tools, so there is one way to start an agent.
+- Terminal-only features (footer, welcome screen, `ask_user`, `todo`, `/pix`) do not load; see [`pix-core`](packages/pix-core/README.md).
 
 ## Configuration
 
