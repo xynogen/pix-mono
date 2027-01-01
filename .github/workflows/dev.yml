@@ -18,6 +18,8 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
+          # The version check compares with the last release tag.
+          fetch-depth: 0
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
@@ -32,3 +34,7 @@ jobs:
 
       - name: Static analysis
         run: bun run static-analysis
+
+      # Warning only: bumps happen at release time, and publish.yml blocks an unbumped package.
+      - name: Version bumps
+        run: bun scripts/check-versions.ts || echo "::warning title=Versions::A changed package needs a version bump. See this step's log."
