@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { notifyRpc } from "../src/host-ui.ts";
+import { noticeIcon, notifyRpc } from "../src/host-ui.ts";
 
 test("notifyRpc keeps the given severity and stays silent in the terminal", () => {
 	const seen: string[] = [];
@@ -8,4 +8,9 @@ test("notifyRpc keeps the given severity and stays silent in the terminal", () =
 	notifyRpc({ mode: "rpc", ui }, "saved");
 	notifyRpc({ mode: "rpc", ui }, "boom", "error");
 	expect(seen).toEqual(["info:saved", "error:boom"]);
+});
+
+test("noticeIcon leaves the icon to the RPC client", () => {
+	expect(noticeIcon({ mode: "tui" }, "!")).toBe("! ");
+	expect(noticeIcon({ mode: "rpc" }, "!")).toBe("");
 });

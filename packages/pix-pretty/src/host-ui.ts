@@ -73,6 +73,11 @@ export function paint<C extends string>(
 	return isRpcClient(ctx) ? text : ctx.ui.theme.fg(color, text);
 }
 
+/** The icon that starts a notice. RPC clients draw their own, so ours would be a second one. */
+export function noticeIcon(ctx: Host, glyph: string): string {
+	return isRpcClient(ctx) ? "" : `${glyph} `;
+}
+
 /** One notification line for an RPC client, which drops custom entries. */
 export function notifyRpc(
 	ctx:

@@ -36,6 +36,7 @@ import {
 	type OverlayUI,
 	showOverlay,
 } from "@xynogen/pix-pretty/gate-overlay";
+import { noticeIcon } from "@xynogen/pix-pretty/host-ui";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import {
 	fileChangeText,
@@ -617,7 +618,7 @@ async function execute(
 	params: SshParams,
 	sig: AbortSignal | undefined,
 	onUpdate: AgentToolUpdateCallback<SshResultDetails> | undefined,
-	ctx: { hasUI: boolean; ui: Call["ui"] },
+	ctx: { mode?: string; hasUI: boolean; ui: Call["ui"] },
 	events: EventBus,
 	sessionHosts: Set<string>,
 ) {
@@ -705,7 +706,7 @@ async function execute(
 		ctx.ui.notify(`ssh_run: reused session approval for ${host}`, "info");
 	else if (approval.transferDecision === "allow")
 		ctx.ui.notify(
-			`⚠ ssh_run file transfer auto-approved — ${mode.toUpperCase()} warning policy`,
+			`${noticeIcon(ctx, "⚠")}ssh_run file transfer auto-approved — ${mode.toUpperCase()} warning policy`,
 			"warning",
 		);
 

@@ -19,7 +19,7 @@
  *                                    (never for chained commands or the circuit breaker)
  */
 
-import { paint } from "@xynogen/pix-pretty/host-ui";
+import { noticeIcon, paint } from "@xynogen/pix-pretty/host-ui";
 import { icon } from "@xynogen/pix-pretty/icon-catalog";
 import { intentLine } from "@xynogen/pix-pretty/shell-tool";
 import { getUnattendedMode } from "@xynogen/pix-runtime";
@@ -188,7 +188,7 @@ async function decidePath(
 	const parent = parentOf(ctx);
 	const events = parent?.events ?? pi.events;
 	if (hit.severity === "info") {
-		ctx.ui.notify(`${PATH_SEVERITY_ICON.info} ${hit.reason}: ${path}`, "info");
+		ctx.ui.notify(`${noticeIcon(ctx, PATH_SEVERITY_ICON.info)}${hit.reason}: ${path}`, "info");
 		return { approved: true, reason: hit.reason };
 	}
 
@@ -263,7 +263,7 @@ function collectConcerns(
 		const redirect = toolRedirect(pi, hit, p);
 		if (redirect) return { blocked: redirect };
 		if (hit.severity === "info") {
-			ctx.ui.notify(`${PATH_SEVERITY_ICON.info} ${hit.reason}: ${p}`, "info");
+			ctx.ui.notify(`${noticeIcon(ctx, PATH_SEVERITY_ICON.info)}${hit.reason}: ${p}`, "info");
 			continue;
 		}
 		concerns.push(pathConcern(hit, p, `${toolName} ${opFor(p)}`));
@@ -321,7 +321,7 @@ function notifyApproved(ctx: ExtensionContext, highest: Concern): void {
 				? "warning"
 				: "accent";
 	ctx.ui.notify(
-		`${highest.icon} ` +
+		noticeIcon(ctx, highest.icon) +
 			paint(ctx, severityColor, `Approved ${highest.label.toLowerCase()} command`),
 		"info",
 	);
@@ -342,7 +342,7 @@ async function decideConcerns(
 	// They fall through to the interactive dialog (or the no-UI block below).
 	if (breaker && unattendedGateDecision(events, highest.tier) === "allow") {
 		ctx.ui.notify(
-			`${icon("status.blocked")} ${paint(ctx, "error", "CIRCUIT BREAKER")} — refused even under YOLO; confirm manually`,
+			`${noticeIcon(ctx, icon("status.blocked"))}${paint(ctx, "error", "CIRCUIT BREAKER")} — refused even under YOLO; confirm manually`,
 			"error",
 		);
 	}
@@ -374,7 +374,10 @@ async function decideConcerns(
 	);
 
 	if (!decision.approved) {
-		ctx.ui.notify(`${highest.icon} ${decision.reason}: ${highest.detail}`, "warning");
+		ctx.ui.notify(
+			`${noticeIcon(ctx, highest.icon)}${decision.reason}: ${highest.detail}`,
+			"warning",
+		);
 		return block(`[${highest.label}] ${decision.reason}${sshInfoSteer}`);
 	}
 
