@@ -144,6 +144,8 @@ function killTree(
 	if (host.os === "win32") {
 		if (child.exitCode !== null || child.signalCode !== null) return;
 		const root = env.SystemRoot ?? env.SYSTEMROOT ?? "C:\\Windows";
+		// Kills a child process tree on Windows; fixed system path, no shell.
+		// nosemgrep: javascript.lang.security.detect-child-process
 		spawnSync(join(root, "System32", "taskkill.exe"), ["/pid", String(child.pid), "/T", "/F"], {
 			stdio: "ignore",
 			windowsHide: true,
@@ -209,6 +211,8 @@ export function spawnPath(
 ): ChildProcess {
 	const { host: hostOpt, ...spawnOpts } = options;
 	const line = commandLine(path, args, hostOpt ?? currentPlatform(), spawnOpts.env ?? process.env);
+	// Runs an already-resolved binary path; no shell.
+	// nosemgrep: javascript.lang.security.detect-child-process
 	return spawn(line.command, line.args, {
 		windowsHide: true,
 		...spawnOpts,
@@ -218,6 +222,8 @@ export function spawnPath(
 
 /** Start a shell command line (`/bin/sh -c` on POSIX, `cmd.exe /d /s /c` on Windows). */
 export function spawnShell(command: string, options: SpawnOptions = {}): ChildProcess {
+	// Deliberate shell command line API of the runtime.
+	// nosemgrep: javascript.lang.security.detect-child-process, javascript.lang.security.audit.spawn-shell-true
 	return spawn(command, { ...options, shell: true });
 }
 
@@ -332,6 +338,8 @@ export async function runBinary(
 	const line = opts.verbatim
 		? { command: tool.path, args: [...args], windowsVerbatimArguments: true }
 		: commandLine(tool.path, args, host, env);
+	// Runs a resolved catalog binary for captured output; no shell.
+	// nosemgrep: javascript.lang.security.detect-child-process
 	const child = spawn(line.command, line.args, {
 		cwd: opts.cwd,
 		env,
@@ -372,6 +380,8 @@ export function runBinarySync(
 		windowsHide: true,
 		windowsVerbatimArguments: line.windowsVerbatimArguments,
 	};
+	// Runs a resolved catalog binary synchronously; no shell.
+	// nosemgrep: javascript.lang.security.detect-child-process
 	const r = spawnSync(line.command, line.args, sync);
 	// Over maxBuffer, spawnSync kills the child and sets ENOBUFS. That throws below,
 	// so a sync result is never truncated.

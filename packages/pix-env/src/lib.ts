@@ -84,6 +84,11 @@ export function loadPath(path: string, cwd: string): Map<string, string> {
 	return new Map(Object.entries(parseEnv(readFileSync(actual, "utf-8"))));
 }
 
+/** Reject names that are not valid env identifiers (same rule as writes). */
+export function assertEnvName(name: string): void {
+	if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) throw new Error("invalid env variable name");
+}
+
 /** Preserve unrelated lines/comments and change exactly one assignment. */
 export function editEnvText(
 	text: string,
@@ -91,8 +96,7 @@ export function editEnvText(
 	value: string,
 	action: "add" | "edit",
 ): string {
-	if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) || /[\r\n]/.test(name))
-		throw new Error("invalid env variable name");
+	assertEnvName(name);
 	// ponytail: single-line values only; use a full dotenv parser before supporting multiline files.
 	if (/[\0\r\n]/.test(value)) throw new Error("env value must be a single line without null bytes");
 	const lines = text.split("\n");

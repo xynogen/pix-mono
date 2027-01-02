@@ -289,8 +289,7 @@ async function startSessionServer(
 				}
 			: undefined;
 
-	let handle: UiServerHandle | null = null;
-	handle = await startUiServer({
+	const handle = await startUiServer({
 		serverName: request.serverName,
 		toolName: request.toolName,
 		toolArgs: session.mode === "stream-first" ? {} : request.toolArgs,

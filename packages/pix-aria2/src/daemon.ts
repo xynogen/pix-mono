@@ -112,6 +112,8 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
 
 /** Poll-connect until the daemon accepts the WebSocket or the deadline passes. */
 async function connectWithRetry(
+	// A type, not a connection.
+	// nosemgrep: javascript.lang.security.detect-insecure-websocket
 	url: `ws://${string}:${number}/jsonrpc`,
 	secret: string,
 	timeoutMs: number,
@@ -120,10 +122,10 @@ async function connectWithRetry(
 	let lastErr: unknown;
 	while (Date.now() < deadline) {
 		try {
-			// ws:// (not wss) is deliberate: the daemon is a private process we spawned this
+			// Plain WebSocket (no TLS) is deliberate: the daemon is a private process we spawned this
 			// session, bound to 127.0.0.1 with a random per-session secret. Nothing leaves the
 			// loopback interface, so TLS would only add cert management for zero threat surface.
-			// nosemgrep: javascript.lang.security.detect-insecure-websocket.detect-insecure-websocket
+			// nosemgrep: javascript.lang.security.detect-insecure-websocket
 			return await open(createWebSocket(url), { secret, openTimeout: 1000 });
 		} catch (err) {
 			lastErr = err;

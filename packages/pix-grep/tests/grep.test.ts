@@ -78,6 +78,12 @@ describe("grepHighlight", () => {
 	it("falls back to the literal source on an invalid regex", () => {
 		expect(grepHighlight({ _type: "grepResult", text: "", pattern: "(", matchCount: 0 })).toBe("(");
 	});
+
+	it("returns the literal source for a pattern with a quantified group", () => {
+		expect(grepHighlight({ _type: "grepResult", text: "", pattern: "(a+)+$", matchCount: 0 })).toBe(
+			"(a+)+$",
+		);
+	});
 });
 
 describe("case handling matches the ripgrep fallback", () => {

@@ -142,6 +142,17 @@ describe("Logger", () => {
 		});
 	});
 
+	describe("console format safety", () => {
+		it("passes the message as a %s argument so % is literal", () => {
+			logger.warn("100%s done");
+			expect(console.warn).toHaveBeenCalledWith("%s", "[MCP-UI:WARN] 100%s done");
+
+			const error = new Error("boom");
+			logger.error("failed %s", error);
+			expect(console.error).toHaveBeenCalledWith("%s", "[MCP-UI:ERROR] failed %s", error);
+		});
+	});
+
 	describe("error logging", () => {
 		it("includes error object", () => {
 			const entries: LogEntry[] = [];

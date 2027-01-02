@@ -98,13 +98,13 @@ class Logger {
 				: `${prefix} ${message}`;
 
 			if (level === "error") {
-				console.error(fullMessage, error ?? "");
+				console.error("%s", fullMessage, error ?? "");
 			} else if (level === "warn") {
-				console.warn(fullMessage);
+				console.warn("%s", fullMessage);
 			} else if (level === "debug") {
-				console.debug(fullMessage);
+				console.debug("%s", fullMessage);
 			} else {
-				console.log(fullMessage);
+				console.log("%s", fullMessage);
 			}
 		}
 

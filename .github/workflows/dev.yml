@@ -35,6 +35,9 @@ jobs:
       - name: Static analysis
         run: bun run static-analysis
 
+      - name: SAST (Opengrep)
+        run: bash scripts/sast.sh
+
       # Warning only: bumps happen at release time, and publish.yml blocks an unbumped package.
       - name: Version bumps
         run: bun scripts/check-versions.ts || echo "::warning title=Versions::A changed package needs a version bump. See this step's log."

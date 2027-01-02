@@ -43,7 +43,7 @@ type EnvReadTool = {
 	execute: (
 		id: string,
 		params: {
-			action: "info" | "read" | "add" | "edit";
+			action: "info" | "read" | "add" | "edit" | "ask";
 			path?: string;
 			names?: string[];
 			name?: string;
@@ -203,6 +203,33 @@ describe("read_env tool", () => {
 		expect(result.isError).toBe(true);
 		expect(result.content[0]?.text).toBe("read_env failed: path is required for add/edit");
 		expect(readFileSync(join(cwd, ".env"), "utf-8")).toBe(before);
+	});
+
+	test.each([
+		"add",
+		"edit",
+		"ask",
+	] as const)("%s rejects an invalid name before the overlay", async (action) => {
+		let overlayCalled = false;
+		const result = await captureEnvRead().execute(
+			"1",
+			{ action, path: ".env", name: "BAD-NAME", value: 1 },
+			undefined,
+			undefined,
+			{
+				cwd,
+				hasUI: true,
+				ui: {
+					custom: async () => {
+						overlayCalled = true;
+						return { action: "cancelled" };
+					},
+				},
+			},
+		);
+		expect(result.isError).toBe(true);
+		expect(result.content[0]?.text).toBe("read_env failed: invalid env variable name");
+		expect(overlayCalled).toBe(false);
 	});
 
 	test.each([

@@ -176,6 +176,8 @@ export function toolVersion(
 		};
 		let child: ReturnType<typeof spawn>;
 		try {
+			// Runs a resolved catalog binary to read its version; no shell.
+			// nosemgrep: javascript.lang.security.detect-child-process
 			child = spawn(path, [...args], { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
 		} catch {
 			resolve(undefined);

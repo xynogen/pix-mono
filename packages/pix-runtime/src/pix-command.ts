@@ -258,10 +258,10 @@ function binariesEnv(runtime: PixRuntime): NodeJS.ProcessEnv {
  * `target` with some properties replaced. Other reads go to `target` itself, so
  * prototype methods keep working and are bound to the real instance (`this`).
  */
-function forward<T extends object>(target: T, overrides: Record<string, () => unknown>): T {
+export function forward<T extends object>(target: T, overrides: Record<string, () => unknown>): T {
 	return new Proxy(target, {
 		get(obj, key) {
-			if (typeof key === "string" && key in overrides) return overrides[key]?.();
+			if (typeof key === "string" && Object.hasOwn(overrides, key)) return overrides[key]?.();
 			const value = Reflect.get(obj, key, obj);
 			return typeof value === "function" ? value.bind(obj) : value;
 		},

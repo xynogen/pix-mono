@@ -232,6 +232,8 @@ async function expectedChecksum(
 const EXTRACT_TIMEOUT_MS = 120_000;
 
 function run(cmd: string, args: string[]): string | null {
+	// System extractor only: fixed command names, no shell, no user-controlled command.
+	// nosemgrep: javascript.lang.security.detect-child-process
 	const r = spawnSync(cmd, args, {
 		stdio: "pipe",
 		windowsHide: true,
