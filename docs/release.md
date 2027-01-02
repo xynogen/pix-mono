@@ -37,6 +37,6 @@ Because the tag is the trigger, there is **no tag-push race** and no manual disp
    Then write the notes: `bun scripts/changelog.ts release-YYYYMMDD-HHMM` with the planned tag, and commit `CHANGELOG.md` before the push.
 4. **Dry-run** — `bun run publish:dry`. Note the exact `name@version` list. If it differs from the approved list, STOP and request new approval.
 5. **PR + merge** — push to `dev`, open a PR into `main`, and wait with `gh pr checks <pr> --watch`. Red → STOP. Green → `gh pr merge <pr> --merge`.
-6. **Tag + push** — create and push the release tag without another approval. This triggers the Publish workflow directly. The Publish job confirms Main is green on the tagged commit, then publishes.
+6. **Tag + push** — create and push the release tag without another approval. This triggers the Publish workflow directly. The Publish job confirms Main is green on the tagged code, then publishes.
 7. **Verify GitHub Actions** — find the Publish run (`gh run list --workflow Publish --limit 1`) and `gh run watch <run-id> --exit-status`. Confirm its log reports every expected `name@version` as published and ends with `0 failed`. Report the Publish workflow URL and exact published versions. Red → STOP and report the failing step/log. Never claim the release succeeded from the tag push alone. If the tag push fails to trigger Publish, the fallback is `gh workflow run Publish --ref main`.
 
