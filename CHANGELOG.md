@@ -4,6 +4,37 @@
 
 Every Pix release, newest first. Read the red **Breaking changes** box before you update.
 
+## 2 Jan 2027 · 16:33
+
+<sub><a href="https://github.com/xynogen/pix-mono/releases/tag/release-20270102-1633">release-20270102-1633</a> · 7 features · 4 fixes</sub>
+
+### Features
+
+| Package | Change | Commit |
+| :-- | :-- | :-- |
+| **display** | Show user messages as a right-aligned bubble, switchable in /pix | [`2ecc5d95`](https://github.com/xynogen/pix-mono/commit/2ecc5d95) |
+| **gate** | Require approval-first for a push to main | [`30c45f4e`](https://github.com/xynogen/pix-mono/commit/30c45f4e) |
+|  | Ask before git push | [`9d7aee92`](https://github.com/xynogen/pix-mono/commit/9d7aee92) |
+| **nudge** | Tell the model what machine it runs on | [`67209fcc`](https://github.com/xynogen/pix-mono/commit/67209fcc) |
+| **prompts** | Add a reliable-code rule and merge overlapping rules | [`97fc9b56`](https://github.com/xynogen/pix-mono/commit/97fc9b56) |
+|  | Make order and consistency the main rule | [`268a2d2d`](https://github.com/xynogen/pix-mono/commit/268a2d2d) |
+| **general** | Require and show an intent on every tool that runs a command or code | [`1aab2a18`](https://github.com/xynogen/pix-mono/commit/1aab2a18) |
+
+### Fixes
+
+| Package | Change | Commit |
+| :-- | :-- | :-- |
+| **env** | Block shell metacharacters in raw secret substitution | [`8216f447`](https://github.com/xynogen/pix-mono/commit/8216f447) |
+| **gate** | Drop our notice icon in RPC clients, which draw their own | [`28174263`](https://github.com/xynogen/pix-mono/commit/28174263) |
+| **mcp** | Load project MCP config only with trust or approval | [`05d215bb`](https://github.com/xynogen/pix-mono/commit/05d215bb) |
+| **runtime** | Never rewrite a config written by a newer Pix | [`e48bdbd9`](https://github.com/xynogen/pix-mono/commit/e48bdbd9) |
+
+<br>
+
+---
+
+<br>
+
 ## 30 Dec 2026 · 13:49
 
 <sub><a href="https://github.com/xynogen/pix-mono/releases/tag/release-20261230-1349">release-20261230-1349</a> · 2 features · 9 fixes</sub>
