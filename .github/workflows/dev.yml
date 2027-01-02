@@ -1,8 +1,8 @@
 # Fast feedback for the testing branch: static checks only. Tests, coverage and Windows run in
-# ci.yml on main.
-# Keep the name different from "CI": publish.yml accepts any green "CI" run on the release commit,
+# main.yml.
+# Keep the name different from "Main": publish.yml accepts any green "Main" run on the release commit,
 # so a light run under that name would let a release skip the tests.
-name: Dev checks
+name: Dev
 
 on:
   push:
@@ -12,16 +12,19 @@ permissions:
   contents: read
 
 jobs:
-  static:
+  linux:
+    name: Linux
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Check out code
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
           # The version check compares with the last release tag.
           fetch-depth: 0
 
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: 1.4.4
 
@@ -29,15 +32,15 @@ jobs:
         run: bun install --frozen-lockfile
 
       # shellcheck ships with the ubuntu-latest runner image.
-      - name: Shell scripts
+      - name: Check shell scripts
         run: shellcheck scripts/*.sh
 
-      - name: Static analysis
+      - name: Check code
         run: bun run static-analysis
 
-      - name: SAST (Opengrep)
+      - name: Check security
         run: bash scripts/sast.sh
 
       # Warning only: bumps happen at release time, and publish.yml blocks an unbumped package.
-      - name: Version bumps
+      - name: Check versions
         run: bun scripts/check-versions.ts || echo "::warning title=Versions::A changed package needs a version bump. See this step's log."

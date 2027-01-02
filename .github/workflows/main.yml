@@ -1,4 +1,4 @@
-name: CI
+name: Main
 
 on:
   push:
@@ -10,14 +10,17 @@ permissions:
   contents: read
 
 jobs:
-  test-linux:
+  linux:
+    name: Linux
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Check out code
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
 
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: 1.4.4
 
@@ -28,7 +31,7 @@ jobs:
       # tools. The runner image already has git, bash, ssh, scp, sshpass, sudo, aria2c, npm, and
       # npx. bun install gives pi. WSL-only, macOS-only, and Windows-only entries cannot run here.
       # ponytail: rtk is pinned with its checksum. Bump RTK_VERSION and the sha256 together.
-      - name: Install test binaries
+      - name: Install test tools
         env:
           RTK_VERSION: 0.50.0
           RTK_SHA256: bc2b8902b0d9c796c82ef45f16ae2307e17757afeca5ee156235a3dc7bda5f89
@@ -43,17 +46,17 @@ jobs:
           rg --version | head -1; ffmpeg -version | head -1; hunk --version; rtk --version
 
       # shellcheck ships with the ubuntu-latest runner image.
-      - name: Shell scripts
+      - name: Check shell scripts
         run: shellcheck scripts/*.sh
 
-      - name: Static analysis
+      - name: Check code
         run: bun run static-analysis
 
-      - name: SAST (Opengrep)
+      - name: Check security
         run: bash scripts/sast.sh
 
       # One suite run: the ratchet runs `bun test --coverage` and fails on test failures too.
-      - name: Test + coverage (ratchet)
+      - name: Run tests
         run: bun scripts/coverage-ratchet.ts
 
   # Windows catches path, CRLF and symlink bugs the Linux job cannot. Tests only: lint, typecheck
@@ -61,21 +64,24 @@ jobs:
   # ponytail: only ripgrep is installed here (pix-graph needs it); other tests that need a binary skip.
   # ripgrep comes pinned from its GitHub release, not Chocolatey: a choco feed 504 exits 0 with
   # nothing installed. Bump RG_VERSION and the sha256 together.
-  test-windows:
+  windows:
+    name: Windows
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Check out code
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
 
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: 1.4.4
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Install test binaries
+      - name: Install test tools
         env:
           RG_VERSION: 15.2.0
           RG_SHA256: 71b2fef860abe467217a538ff31de02f5258807c0129f771846f87bd029aafc5
@@ -87,5 +93,5 @@ jobs:
           "$env:RUNNER_TEMP\$name" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
           & "$env:RUNNER_TEMP\$name\rg.exe" --version
 
-      - name: Test
+      - name: Run tests
         run: bun run test

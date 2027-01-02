@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://www.npmjs.com/package/@xynogen/pix-core"><img src="https://img.shields.io/npm/v/@xynogen/pix-core?label=pix-core" alt="npm"></a>
-  <a href="https://github.com/xynogen/pix-mono/actions/workflows/ci.yml"><img src="https://github.com/xynogen/pix-mono/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/xynogen/pix-mono/actions/workflows/main.yml"><img src="https://github.com/xynogen/pix-mono/actions/workflows/main.yml/badge.svg" alt="Main"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT"></a>
 </p>
 
