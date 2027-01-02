@@ -5,6 +5,7 @@
 - `bun run test`, not `bun test`: adds `--isolate`; the `bunfig.toml` preload sandboxes user state. One package: `bun test --isolate packages/<pkg>`.
 - `bun run typecheck`, not bare `tsc`: pix-mcp has its own tsconfigs.
 - CI gates: `bun run static-analysis` (biome, typecheck, dependency/shape checks, tarball smoke, audit) and `bun scripts/coverage-ratchet.ts`. There is no pre-commit hook; run both before a commit.
+- Check what changed (`git status`, `git diff --stat`) before you run any gate. Docs-only changes (`*.md` outside `packages/`) skip both gates: commit directly.
 
 ## Rules
 
