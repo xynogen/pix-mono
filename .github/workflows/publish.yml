@@ -2,7 +2,7 @@ name: Publish
 
 on:
   # The release tag IS the release signal — no race with a separate completion
-  # trigger. The job below requires a green Main run on this exact commit before
+  # trigger. The job below requires a green Main run on the tagged code before
   # publishing, so the quality gate is enforced without re-running it here.
   push:
     tags: ["release-[0-9]*"]
@@ -16,6 +16,8 @@ jobs:
       contents: read
       # Read Actions API to query the Main run's conclusion for this commit.
       actions: read
+      # Find the PR that produced the tagged commit.
+      pull-requests: read
       # Required for npm trusted publishing (OIDC) + provenance.
       id-token: write
     steps:
@@ -46,31 +48,38 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      # Require a completed, successful Main run on THIS commit.
+      # Require a successful Main run on the tagged code: on the merged PR's head when its
+      # files are identical to this commit, else on this commit (manual Main run).
       # Polls (does not re-run the suite) so a tag pushed while Main is still
       # running waits instead of failing. A failed/cancelled run aborts publish.
       - name: Check Main status
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          SHA="$GITHUB_SHA"
+          HEAD_SHA=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '.[0].head.sha // ""')
+          tree() { gh api "repos/$GITHUB_REPOSITORY/commits/$1" --jq .commit.tree.sha; }
+          if [ -n "$HEAD_SHA" ] && [ "$(tree "$HEAD_SHA")" = "$(tree "$GITHUB_SHA")" ]; then
+            SHA="$HEAD_SHA"
+          fi
           for i in $(seq 1 40); do   # ~10 min ceiling (40 × 15s)
             CONCLUSION=$(gh run list --repo "$GITHUB_REPOSITORY" \
-              --commit "$GITHUB_SHA" --workflow Main \
+              --commit "$SHA" --workflow Main \
               --json status,conclusion \
               --jq 'map(select(.status=="completed"))[0].conclusion // ""')
             case "$CONCLUSION" in
               success)
-                echo "Main is green on $GITHUB_SHA — proceeding."
+                echo "Main is green on $SHA — proceeding."
                 exit 0 ;;
               failure|cancelled|timed_out|startup_failure)
-                echo "Main concluded '$CONCLUSION' on $GITHUB_SHA — aborting publish."
+                echo "Main concluded '$CONCLUSION' on $SHA — aborting publish."
                 exit 1 ;;
               *)
-                echo "Waiting for Main to complete on $GITHUB_SHA… ($i/40)"
+                echo "Waiting for Main to complete on $SHA… ($i/40)"
                 sleep 15 ;;
             esac
           done
-          echo "Timed out waiting for Main on $GITHUB_SHA — aborting publish."
+          echo "Timed out waiting for Main on $SHA — aborting publish."
           exit 1
 
       # Pre-publish guard: fail fast if any changed package forgot to
