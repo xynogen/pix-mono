@@ -29,6 +29,9 @@ approval, resolves the reference to the real value in place before the tool runs
 - **all other tools** (read, grep, find, write, custom) — the raw value is
   substituted for plain `${KEY}`. There is no shell to expand modifiers,
   so a `${KEY%/}` in a non-bash tool is blocked with a nudge to use plain `${KEY}`.
+- **`proc`, `powershell`, `ssh_run`, `sudo_run`** — raw substitution too. A value
+  with shell metacharacters (space, quote, `;`, `$`, …) is blocked in `command`
+  and `input`, because it would change the command. Use bash for those secrets.
 - **No UI / unattended** — injection is blocked, not silently leaked.
 
 ## Which tools does it work on?

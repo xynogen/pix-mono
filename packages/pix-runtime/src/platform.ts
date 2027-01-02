@@ -6,6 +6,7 @@
  */
 
 import { readFileSync } from "node:fs";
+import { availableParallelism, release, totalmem } from "node:os";
 
 export type HostOs = "win32" | "linux" | "darwin" | "android";
 export type HostArch = "x64" | "arm64";
@@ -113,4 +114,12 @@ export function hasTerminal(ctx: { mode?: string }): boolean {
 /** Inside a handler: an RPC client answers dialogs and draws the transcript itself. */
 export function isRpcClient(ctx: { mode?: string } | undefined): boolean {
 	return ctx?.mode === "rpc";
+}
+
+/** One line about this machine for the model, e.g. `linux x64 (kernel 6.8.0), 2 CPUs, 3.6 GB RAM`. */
+export function hostSummary(host: HostPlatform = currentPlatform()): string {
+	const os = host.os === "win32" ? "windows" : host.os === "darwin" ? "macos" : host.os;
+	const extra = [`kernel ${release()}`, host.wsl && "WSL", host.libc === "musl" && "musl"];
+	const ram = (totalmem() / 1024 ** 3).toFixed(1);
+	return `${os} ${host.arch} (${extra.filter(Boolean).join(", ")}), ${availableParallelism()} CPUs, ${ram} GB RAM`;
 }

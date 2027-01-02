@@ -99,6 +99,9 @@ export function stripGrepAnchors(text: string): string {
  */
 export function grepHighlight(d: GrepResultDetails): string | RegExp {
 	if (d.literal) return d.pattern;
+	// ponytail: a quantified group can backtrack exponentially in the UI highlight;
+	// use a literal highlight instead of a full ReDoS-safe engine.
+	if (/\)[*+{]/.test(d.pattern)) return d.pattern;
 	try {
 		return new RegExp(d.pattern, d.ignoreCase ? "gi" : "g");
 	} catch {

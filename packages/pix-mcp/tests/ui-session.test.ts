@@ -381,6 +381,18 @@ describe("new UI session", () => {
 		expect(state.uiServer).toBeNull();
 	});
 
+	it("survives a late complete after the start fails", async () => {
+		spies[0]?.mockRestore();
+		spies[0] = spyOn(uiServer, "startUiServer").mockImplementation(async (options) => {
+			serverOptions.push(options);
+			throw new Error("no port");
+		});
+
+		expect(await maybeStartUiSession(fakeState(), request("eager"))).toBeNull();
+		// The server watchdog outlives a failed listen and still reports the session as stale.
+		expect(() => serverOptions[0]?.onComplete?.("stale")).not.toThrow();
+	});
+
 	it("rethrows a URL elicitation", async () => {
 		const error = Object.assign(new Error("elicit"), {
 			[Symbol.for("mcp.sdk.errorBrands")]: new Set(["mcp.UrlElicitationRequiredError"]),

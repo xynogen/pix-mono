@@ -954,7 +954,7 @@ describe("sudo_run tool execute()", () => {
 		);
 
 		expect(collapsedCall).toBe("");
-		expect(expandedCall).toContain("sudo · printf output");
+		expect(expandedCall).toContain("sudo · Verify output rendering · printf output");
 		const expandedResult = renderResult(host, result, true, state);
 		expect(expandedResult).toContain("original stdout");
 		expect(expandedResult).toContain("original stderr");

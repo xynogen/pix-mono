@@ -12,6 +12,7 @@
  *   directives.ts    `::card[…]`, charts and inline directives in LLM output
  *   fold.ts          `::fold[Title]` … `::fold` sections, opened by click or Pi's expand key
  *   tables.ts        Themed Markdown tables with column alignment
+ *   user-bubble.ts   The user's message as a right-aligned bubble
  */
 
 import { registerChips } from "@xynogen/pix-pretty/chips";
@@ -28,6 +29,7 @@ import { hasDisplayMath, offerMathInstall, startMath } from "./math.ts";
 import { hasMermaid, offerMermaidInstall, startMermaid } from "./mermaid.ts";
 import tablesExtension from "./tables.ts";
 import thinkingExtension from "./thinking.ts";
+import { patchUserMessage } from "./user-bubble.ts";
 import workingExtension from "./working.ts";
 
 export default async function pixDisplayExtension(pi: ExtensionAPI): Promise<void> {
@@ -41,6 +43,7 @@ export default async function pixDisplayExtension(pi: ExtensionAPI): Promise<voi
 		directivesExtension(pi);
 		workingExtension(pi);
 		followFoldInput();
+		patchUserMessage(pi);
 		pi.on("session_shutdown", (event, ctx) => {
 			if (event.reason === "quit" && hasTerminal(ctx) && getCapabilities().images === "kitty") {
 				process.stdout.write(deleteAllKittyImages());

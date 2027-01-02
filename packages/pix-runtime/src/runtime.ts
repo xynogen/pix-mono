@@ -17,7 +17,7 @@ import {
 	makeSnapshot,
 	type SubscribeOptions,
 } from "./events.ts";
-import { importOptimizerSidecar, migrate } from "./migrations.ts";
+import { importOptimizerSidecar, isNewerFormat, migrate } from "./migrations.ts";
 import { agentDir } from "./paths.ts";
 import {
 	ConfigParseError,
@@ -167,6 +167,7 @@ class RuntimeImpl implements PixRuntime {
 					cause: err,
 				});
 		}
+		this.readOnly = isNewerFormat(doc);
 		return this.publish(this.resolve(doc));
 	}
 
@@ -375,6 +376,15 @@ class RuntimeImpl implements PixRuntime {
 		});
 	}
 
+	private refuseNewer(path: string): void {
+		this.sink.push({
+			code: "UNSUPPORTED_CONFIG_VERSION",
+			severity: "error",
+			path,
+			message: "config is read-only (newer $version)",
+		});
+	}
+
 	/** Core transaction: read latest on-disk, apply update, persist, publish. */
 	private commit<K extends string, T>(
 		section: SectionHandle<K, T>,
@@ -383,12 +393,7 @@ class RuntimeImpl implements PixRuntime {
 		defaultOrigin: ConfigChangeOrigin,
 	): ConfigChange | undefined {
 		if (this.readOnly) {
-			this.sink.push({
-				code: "UNSUPPORTED_CONFIG_VERSION",
-				severity: "error",
-				path: section.key,
-				message: "config is read-only (newer $version)",
-			});
+			this.refuseNewer(section.key);
 			return undefined;
 		}
 
@@ -401,6 +406,9 @@ class RuntimeImpl implements PixRuntime {
 			// write between our read and our write, so its change is not lost.
 			this.storage.transact((raw) => {
 				const base = parseRawDocument(raw);
+				// Checked on the latest file: another process may have upgraded or restored it.
+				this.readOnly = isNewerFormat(base);
+				if (this.readOnly) return undefined;
 
 				// Re-resolve all sections from the latest on-disk doc so unknown fields
 				// and sibling sections survive.
@@ -443,6 +451,7 @@ class RuntimeImpl implements PixRuntime {
 				});
 			return undefined;
 		}
+		if (this.readOnly) this.refuseNewer(section.key);
 		if (!values) return undefined;
 
 		const snapshot = this.publish(values);
@@ -472,6 +481,7 @@ class RuntimeImpl implements PixRuntime {
 				this.parseFailed(err);
 				return undefined;
 			}
+			this.readOnly = isNewerFormat(doc);
 			const values = this.resolve(doc);
 			const snapshot = this.publish(values);
 			const changed = this.changedPaths(previous, snapshot);

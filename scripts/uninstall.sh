@@ -8,7 +8,7 @@
 # Usage:
 #   curl -fsSL https://raw.githubusercontent.com/xynogen/pix-mono/main/scripts/uninstall.sh | sh
 #   # or, from a local checkout:
-#   sh scripts/uninstall.sh   # or: bun run distro:uninstall
+#   sh scripts/uninstall.sh
 set -eu
 
 # Keep logs readable in redirected output and honor the NO_COLOR convention.

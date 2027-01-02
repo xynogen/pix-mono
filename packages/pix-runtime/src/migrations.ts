@@ -43,6 +43,12 @@ function detectVersion(doc: RawDocument): number | "unversioned" {
 	return typeof v === "number" && Number.isFinite(v) ? v : "unversioned";
 }
 
+/** A newer Pix wrote this file: read it, but never rewrite it. */
+export function isNewerFormat(doc: RawDocument): boolean {
+	const version = detectVersion(doc);
+	return typeof version === "number" && version > CONFIG_FORMAT_VERSION;
+}
+
 /**
  * Migrate a raw document up to the current format version. Pure: returns a new
  * document and whether anything changed. Unknown keys are preserved.

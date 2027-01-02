@@ -18,6 +18,8 @@ export interface DiffConfig {
 export interface PrettyConfig {
 	icons: IconMode;
 	lsStyle: LsStyle;
+	/** User messages as a right-aligned bubble; off keeps Pi's full-width block. */
+	userBubble: boolean;
 	maxRenderWidth: RenderSize;
 	maxRenderHeight: RenderSize;
 	maxPreviewLines: number;
@@ -59,6 +61,7 @@ function renderSizeOr(value: unknown, fallback: RenderSize): RenderSize {
 const DEFAULTS: Readonly<PrettyConfig> = {
 	icons: "nerd",
 	lsStyle: "grid",
+	userBubble: true,
 	maxRenderWidth: "65%",
 	maxRenderHeight: "80%",
 	maxPreviewLines: 80,
@@ -99,6 +102,7 @@ export const prettySection = defineSection<"pretty", PrettyConfig>({
 			footer,
 			icons: enumOrDefault(raw.icons, ICON_MODES, DEFAULTS.icons),
 			lsStyle: enumOrDefault(raw.lsStyle, LS_STYLES, DEFAULTS.lsStyle),
+			userBubble: boolOrDefault(raw.userBubble, DEFAULTS.userBubble),
 			maxRenderWidth: renderSizeOr(raw.maxRenderWidth, DEFAULTS.maxRenderWidth),
 			maxRenderHeight: renderSizeOr(raw.maxRenderHeight, DEFAULTS.maxRenderHeight),
 			maxPreviewLines: positiveNumberOrDefault(raw.maxPreviewLines, DEFAULTS.maxPreviewLines),

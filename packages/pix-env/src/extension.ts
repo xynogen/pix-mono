@@ -33,10 +33,15 @@ import {
 	loadRegistry,
 	resolveInput,
 	shellPrelude,
+	unsafeShellRefs,
 } from "./lib.ts";
 import { renderReadEnvResult } from "./render.ts";
 
 const REF_TAG = "pix-env-secrets";
+
+// These run `command` (or typed `input`) in a shell but get raw substitution, not the bash prelude:
+// a prelude would put the secret in sudo logs, process lists and remote shell history.
+const SHELL_TEXT_TOOLS = new Set(["proc", "powershell", "ssh_run", "sudo_run"]);
 
 export default function pixEnvExtension(pi: ExtensionAPI): void {
 	once(pi, "pix-env", () => {
@@ -168,6 +173,19 @@ export default function pixEnvExtension(pi: ExtensionAPI): void {
 						reason:
 							`[pix-env] parameter-expansion modifiers (\${KEY%/}, \${KEY:-x}, \${KEY#p}) ` +
 							`are only supported in bash. For "${event.toolName}" use plain \${KEY}: ${blist}.`,
+					};
+				}
+			}
+
+			if (SHELL_TEXT_TOOLS.has(event.toolName)) {
+				const { command, input } = event.input as { command?: unknown; input?: unknown };
+				const unsafe = unsafeShellRefs(`${command ?? ""}\n${input ?? ""}`, reg);
+				if (unsafe.length > 0) {
+					return {
+						block: true,
+						reason:
+							`[pix-env] value has shell metacharacters, so "${event.toolName}" cannot ` +
+							`take it safely: ${unsafe.join(", ")}. Use the bash tool.`,
 					};
 				}
 			}

@@ -33,7 +33,10 @@ function loadStartupTools(
 	envRaw: string | undefined,
 	configPath: string | undefined,
 ): StartupTools {
-	const config = loadMcpConfig(configPath);
+	// Trust is unknown here, so repository config waits for session_start.
+	const config = loadMcpConfig(configPath, process.cwd(), {
+		project: { pi: false, shared: false },
+	});
 	const cache = loadMetadataCache();
 	const prefix = config.settings?.toolPrefix ?? "server";
 	const directSpecs =

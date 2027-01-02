@@ -15,6 +15,7 @@ export {
 	getMarkdownTheme,
 	InteractiveMode,
 	Theme,
+	UserMessageComponent,
 } from "@earendil-works/pi-coding-agent";
 export type {
 	Component,

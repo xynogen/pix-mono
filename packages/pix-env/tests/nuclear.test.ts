@@ -70,3 +70,37 @@ test("nuclear skips env write, read, and injection approval while retaining vali
 		rmSync(cwd, { recursive: true, force: true });
 	}
 });
+
+test("shell tools refuse a secret that would change the command", async () => {
+	const cwd = mkdtempSync(join(tempDir(), "pix-env-shell-"));
+	const previousCwd = process.cwd();
+	const events = createEventBus();
+	let inject: any;
+	register({
+		events,
+		registerTool() {},
+		on(name: string, fn: any) {
+			if (name === "tool_call") inject = fn;
+		},
+	} as unknown as ExtensionAPI);
+	setUnattendedMode(events, "nuclear");
+	try {
+		process.chdir(cwd);
+		writeFileSync(join(cwd, ".env"), "EVIL='a; rm -rf x'\nPLAIN=abc-123\n");
+		for (const toolName of ["proc", "powershell", "ssh_run", "sudo_run"]) {
+			const event = { toolName, input: { command: `echo ${braced("EVIL")}` } };
+			expect((await inject(event, { cwd }))?.block).toBe(true);
+			expect(event.input.command).toBe(`echo ${braced("EVIL")}`);
+		}
+		const safe = { toolName: "ssh_run", input: { command: `echo ${braced("PLAIN")}` } };
+		expect(await inject(safe, { cwd })).toBeUndefined();
+		expect(safe.input.command).toBe("echo abc-123");
+		// Non-command fields are data, not shell text.
+		const data = { toolName: "sudo_run", input: { content: braced("EVIL") } };
+		expect(await inject(data, { cwd })).toBeUndefined();
+		expect(data.input.content).toBe("a; rm -rf x");
+	} finally {
+		process.chdir(previousCwd);
+		rmSync(cwd, { recursive: true, force: true });
+	}
+});

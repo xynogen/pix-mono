@@ -21,9 +21,7 @@ async function setupSandbox(): Promise<Sandbox> {
 	mkdirSync(scriptsDir, { recursive: true });
 	const scriptPath = join(scriptsDir, "check-versions.ts");
 	const script = await Bun.file(source).text();
-	const releaseTagHelper = await Bun.file(join(import.meta.dir, "release-tag.ts")).text();
 	await Bun.write(scriptPath, script);
-	await Bun.write(join(scriptsDir, "release-tag.ts"), releaseTagHelper);
 
 	// Initialise a temporary git repo so the test can control the release
 	// baseline independently of the checkout depth and tags in CI.

@@ -366,6 +366,34 @@ function classifyAny(commands: string[], rules: Rule[]): Rule | undefined {
 	return undefined;
 }
 
+const PUSH = /\bgit((?:\s+(?:-[Cc]\s+\S+|-\S+))*)\s+push\b([^;&|\n<>]*)/g;
+
+/**
+ * A plain push becomes `dangerous` when it targets `main`. A push that names no branch targets
+ * the current one; an unknown current branch counts as `main`, so a failure never weakens the gate.
+ * ponytail: reads `git -C`, not a preceding `cd`, and ignores a differently named upstream.
+ */
+export async function escalatePush(
+	rule: Rule | undefined,
+	commands: string[],
+	currentBranch: (dir?: string) => Promise<string | undefined>,
+): Promise<Rule | undefined> {
+	if (rule?.reason !== "git push") return rule;
+	for (const [, options = "", rest = ""] of commands.join("\n").matchAll(PUSH)) {
+		const words = rest.split(/\s+/).filter(Boolean);
+		// The first word is the remote; a bare number is the fd of a redirect (`2>&1`).
+		const refs = words.filter((w) => !w.startsWith("-") && !/^\d+$/.test(w)).slice(1);
+		const targets = refs.map((r) => r.replace(/^.*:/, "").replace(/^refs\/heads\//, ""));
+		let main = words.includes("--all") || targets.includes("main");
+		if (!main && (!targets.length || targets.includes("HEAD"))) {
+			const branch = await currentBranch(/-C\s+(\S+)/.exec(options)?.[1]);
+			main = branch === undefined || branch === "main";
+		}
+		if (main) return { ...rule, severity: "dangerous", reason: "git push to main" };
+	}
+	return rule;
+}
+
 export interface BashCommandCheck {
 	parsed: boolean;
 	rule?: Rule;

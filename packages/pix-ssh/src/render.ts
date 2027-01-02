@@ -12,6 +12,7 @@ import { getTextContent } from "@xynogen/pix-pretty/result";
 import {
 	fileChangeText,
 	gatedCommandMeta,
+	intentSuffix,
 	renderGatedCommandResult,
 	safeOneLine,
 } from "@xynogen/pix-pretty/shell-tool";
@@ -76,10 +77,11 @@ export function renderSshCall(args: SshParams, theme: ThemeLike, renderCtx: Rend
 		return text;
 
 	const host = safeOneLine(args.host ?? "");
+	const why = intentSuffix(theme, args.reason);
 	if (args.action === "info") {
 		text.setText(
 			fillToolBackground(
-				`${renderTitle(theme, "ssh", renderCtx, "info")} ${theme.fg("dim", host || "list aliases")}`,
+				`${renderTitle(theme, "ssh", renderCtx, "info")} ${theme.fg("dim", host || "list aliases")}${why}`,
 			),
 		);
 		return text;
@@ -90,14 +92,16 @@ export function renderSshCall(args: SshParams, theme: ThemeLike, renderCtx: Rend
 		// The approval overlay points here, so a pending write or edit shows what it changes.
 		if (change && renderCtx.isPartial)
 			return commandPreview(
-				`${header} ${theme.fg("dim", host)}`,
+				`${header} ${theme.fg("dim", host)}${why}`,
 				`${args.path ?? ""}\n${change}`,
 				undefined,
 				theme,
 				unfoldPending(renderCtx),
 			);
 		text.setText(
-			fillToolBackground(`${header} ${theme.fg("dim", `${host} ${safeOneLine(args.path ?? "")}`)}`),
+			fillToolBackground(
+				`${header} ${theme.fg("dim", `${host} ${safeOneLine(args.path ?? "")}`)}${why}`,
+			),
 		);
 		return text;
 	}
@@ -105,7 +109,7 @@ export function renderSshCall(args: SshParams, theme: ThemeLike, renderCtx: Rend
 	const command = operation.command || "(empty command)";
 	const prefix = operation.sudo ? "sudo " : "";
 	return commandPreview(
-		`${renderTitle(theme, "ssh", renderCtx, operation.action === "file" ? operation.direction : undefined)} ${theme.fg("dim", host)}`,
+		`${renderTitle(theme, "ssh", renderCtx, operation.action === "file" ? operation.direction : undefined)} ${theme.fg("dim", host)}${why}`,
 		operation.action === "file"
 			? `${operation.source} → ${operation.destination}`
 			: prefix + command,

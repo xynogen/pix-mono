@@ -597,7 +597,10 @@ describe("mcpAdapter session lifecycle", () => {
 			expect(console.error).toBe(consoleError);
 			second.mockClear();
 			logger.warn("headless diagnostic");
-			expect(consoleWarn).toHaveBeenCalledWith(expect.stringContaining("headless diagnostic"));
+			expect(consoleWarn).toHaveBeenCalledWith(
+				"%s",
+				expect.stringContaining("headless diagnostic"),
+			);
 			expect(second).not.toHaveBeenCalled();
 		} finally {
 			await handlers.get("session_shutdown")?.({});

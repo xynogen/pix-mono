@@ -6,18 +6,18 @@ Moved out of `AGENTS.md`. Read it before you tag, publish, or change CI.
 
 ## 12. CI / CD
 
-**CI** runs on every push to `main` and on PRs. The Linux job runs `shellcheck scripts/*.sh`, then `bun run static-analysis` (biome ci → tsc → deps → package smoke → audit), then one test run with coverage (`scripts/coverage-ratchet.ts`: fails on a failing test or a coverage drop). A second job runs `bun run test` on `windows-latest`.
+The **Main** workflow (`main.yml`) runs on every push to `main` and on PRs. The Linux job runs `shellcheck scripts/*.sh`, then `bun run static-analysis` (biome ci → tsc → deps → package smoke → audit), the SAST scan (`scripts/sast.sh`), then one test run with coverage (`scripts/coverage-ratchet.ts`: fails on a failing test or a coverage drop). A second job runs `bun run test` on `windows-latest`.
 
 **CD** starts on a release tag push (`release-YYYYMMDD-HHMM`), never on a direct branch push.
 
 ```bash
-# Bump version(s), commit, push to main, wait for CI green, then:
+# Bump version(s), commit, push to main, wait for Main green, then:
 TAG="release-$(date +%Y%m%d-%H%M)" && git tag "$TAG" && git push origin "$TAG"
 ```
 
-The Publish workflow triggers **on the tag push itself** (`on: push: tags: release-[0-9]*`). Its first step polls the Actions API and **requires a green CI run on that exact commit** before it publishes. It does not re-run the suite. A tag pushed while CI still runs waits (up to ~10 min) instead of failing. A failed/cancelled CI aborts the publish. It then checks each `name@version` against npm and publishes only new versions (idempotent, OIDC trusted publishing, no NPM_TOKEN). Dry-run locally: `bun run publish:dry`.
+The Publish workflow triggers **on the tag push itself** (`on: push: tags: release-[0-9]*`). Its first step polls the Actions API and **requires a green Main run on that exact commit** before it publishes. It does not re-run the suite. A tag pushed while Main still runs waits (up to ~10 min) instead of failing. A failed/cancelled Main run aborts the publish. It then checks each `name@version` against npm and publishes only new versions (idempotent, OIDC trusted publishing, no NPM_TOKEN). Dry-run locally: `bun run publish:dry`.
 
-Because the tag is the trigger, there is **no tag-push race** and no manual dispatch. `workflow_dispatch` stays only as a break-glass fallback that publishes from the `main` tip (still gated on that commit's CI being green).
+Because the tag is the trigger, there is **no tag-push race** and no manual dispatch. `workflow_dispatch` stays only as a break-glass fallback that publishes from the `main` tip (still gated on that commit's Main run being green).
 
 ### 12.1 Agent runbook — "publish"
 
@@ -36,7 +36,7 @@ Because the tag is the trigger, there is **no tag-push race** and no manual disp
 3. **Confirm bumps** — changed packages must have a version ahead of npm. `scripts/check-versions.ts` fails the publish on a changed package without a bump.
    Then write the notes: `bun scripts/changelog.ts release-YYYYMMDD-HHMM` with the planned tag, and commit `CHANGELOG.md` before the push.
 4. **Dry-run** — `bun run publish:dry`. Note the exact `name@version` list. If it differs from the approved list, STOP and request new approval.
-5. **Push commits + wait for CI** — push to `main`, then `gh run watch <ci-run-id> --exit-status` for the branch CI on the pushed SHA. CI must be green *before* tagging. Red → STOP.
-6. **Tag + push** — create and push the release tag without another approval. This triggers the Publish workflow directly. The Publish job confirms CI is green on the tagged commit, then publishes.
+5. **Push commits + wait for Main** — push to `main`, then `gh run watch <main-run-id> --exit-status` for the Main run on the pushed SHA. It must be green *before* tagging. Red → STOP.
+6. **Tag + push** — create and push the release tag without another approval. This triggers the Publish workflow directly. The Publish job confirms Main is green on the tagged commit, then publishes.
 7. **Verify GitHub Actions** — find the Publish run (`gh run list --workflow Publish --limit 1`) and `gh run watch <run-id> --exit-status`. Confirm its log reports every expected `name@version` as published and ends with `0 failed`. Report the Publish workflow URL and exact published versions. Red → STOP and report the failing step/log. Never claim the release succeeded from the tag push alone. If the tag push fails to trigger Publish, the fallback is `gh workflow run Publish --ref main`.
 

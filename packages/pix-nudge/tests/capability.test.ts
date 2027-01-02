@@ -177,7 +177,7 @@ describe("buildOrientation", () => {
 	});
 
 	test("web labels name only registered tools; wildcard labels are explicit families", () => {
-		expect(buildOrientation([tool("web", "x")], []).split("\n\n")[1]).toBe(
+		expect(buildOrientation([tool("web", "x")], []).split("\n\n")).toContain(
 			"Before you improvise, use:\n- web (search, fetch pages)",
 		);
 		const out = buildOrientation([tool("context7-docs", "x"), tool("lsp", "x")], []);
@@ -352,4 +352,10 @@ describe("graphifyHint", () => {
 			rmSync(tmpDir, { recursive: true, force: true });
 		}
 	});
+});
+
+test("orientation names the machine", () => {
+	expect(buildOrientation([], [])).toMatch(
+		/^Environment: \w+ (x64|arm64) \(kernel [^)]+\), \d+ CPUs, [\d.]+ GB RAM\.$/m,
+	);
 });

@@ -439,6 +439,8 @@ export function executeSearch(
 				};
 			}
 
+			// Compiled first to report a syntax error. checkSync below rejects a ReDoS pattern before it runs.
+			// nosemgrep: pix-tool-param-regexp
 			pattern = new RegExp(query, "i");
 			let safety: ReturnType<typeof checkSync>;
 			try {

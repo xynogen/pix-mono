@@ -30,6 +30,7 @@ import {
 } from "@xynogen/pix-pretty/render-row";
 import { renderFileContent } from "@xynogen/pix-pretty/renderers";
 import { getTextContent } from "@xynogen/pix-pretty/result";
+import { intentSuffix } from "@xynogen/pix-pretty/shell-tool";
 import { normalizeLineEndings } from "@xynogen/pix-pretty/text";
 import { Text, truncateToWidth } from "@xynogen/pix-pretty/tui";
 import type { RenderContextLike, ThemeLike, ToolResultLike } from "@xynogen/pix-pretty/types";
@@ -288,7 +289,7 @@ function register(pi: ExtensionAPI): void {
 			if (hideCollapsedToolCall(rc.state as CollapseState, rc.expanded, (v) => text.setText(v)))
 				return text;
 			const py = args.python?.trim() ? ` ${theme.fg("muted", `(${args.python.trim()})`)}` : "";
-			const header = `${renderTitle(theme, LABEL, rc)}${py}`;
+			const header = `${renderTitle(theme, LABEL, rc)}${py}${intentSuffix(theme, args.intent)}`;
 			// While the model streams `code`, show one stable row; render the viewer once at the end.
 			if (rc.argsComplete === false) {
 				const n = (args.code ?? "").split("\n").length;

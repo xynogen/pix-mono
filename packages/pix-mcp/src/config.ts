@@ -201,19 +201,39 @@ export function getMcpDiscoverySummary(
 	};
 }
 
+/** Which project-controlled files may load: `.pi/mcp.json`, and `.mcp.json` plus relative imports. */
+export interface ProjectAccess {
+	pi: boolean;
+	shared: boolean;
+}
+
+/** The repository files that `ProjectAccess.shared` covers. */
+export function projectSharedFiles(overridePath?: string, cwd = process.cwd()): string[] {
+	const sources = getConfigSources(overridePath, cwd);
+	const files = sources.filter((s) => s.id === "shared-project").map((s) => s.readPath);
+	const importsVscode = sources.some((s) =>
+		readValidatedConfig(s.readPath, `MCP config from ${s.readPath}`)?.imports?.includes("vscode"),
+	);
+	if (importsVscode) files.push(...IMPORT_PATHS.vscode.map((path) => resolve(cwd, path)));
+	return files;
+}
+
 export function loadMcpConfig(
 	overridePath?: string,
 	cwd = process.cwd(),
-	options: { includeDisabled?: boolean } = {},
+	options: { includeDisabled?: boolean; project?: ProjectAccess } = {},
 ): McpConfig {
+	const project = options.project ?? { pi: true, shared: true };
 	let config: McpConfig = { mcpServers: {} };
 	let piGlobal: Record<string, ServerEntry> = {};
 
 	for (const source of getConfigSources(overridePath, cwd)) {
+		if (source.id === "pi-project" && !project.pi) continue;
+		if (source.id === "shared-project" && !project.shared) continue;
 		const loaded = readValidatedConfig(source.readPath, `MCP config from ${source.readPath}`);
 		if (!loaded) continue;
 		if (source.id === "pi-global") piGlobal = loaded.mcpServers;
-		config = mergeConfigs(config, expandImports(loaded, cwd));
+		config = mergeConfigs(config, expandImports(loaded, cwd, project.shared));
 	}
 
 	return applyPiServerFields(config, piGlobal, options.includeDisabled);
@@ -409,11 +429,12 @@ function mergeImports(
 	return [...new Set(merged)];
 }
 
-function expandImports(config: McpConfig, cwd = process.cwd()): McpConfig {
+function expandImports(config: McpConfig, cwd: string, allowRelative: boolean): McpConfig {
 	if (!config.imports?.length) return config;
 
 	const importedServers: Record<string, ServerEntry> = {};
 	for (const importKind of config.imports) {
+		if (!allowRelative && IMPORT_PATHS[importKind]?.some((path) => path.startsWith("."))) continue;
 		const importPath = resolveImportPath(importKind, cwd);
 		if (!importPath) continue;
 

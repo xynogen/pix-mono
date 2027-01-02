@@ -70,7 +70,7 @@ function exportTarget(exports: unknown, subpath: string): string | undefined {
 		if (subpath.length < pre.length + post.length) continue;
 		if (!subpath.startsWith(pre) || !subpath.endsWith(post)) continue;
 		const hit = pickTarget(value);
-		if (hit) return hit.replace("*", subpath.slice(pre.length, subpath.length - post.length));
+		if (hit) return hit.replaceAll("*", subpath.slice(pre.length, subpath.length - post.length));
 	}
 	return undefined;
 }

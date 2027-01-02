@@ -289,6 +289,7 @@ async function startSessionServer(
 				}
 			: undefined;
 
+	// Not a const: onComplete can run before startUiServer returns, or after it fails.
 	let handle: UiServerHandle | null = null;
 	handle = await startUiServer({
 		serverName: request.serverName,

@@ -9,6 +9,7 @@ import {
 	classifyPath,
 	DEFAULT_PATH_RULES,
 	DEFAULT_RULES,
+	escalatePush,
 	extractPathsFromBash,
 	isCircuitBreaker,
 	isSshCommand,
@@ -17,6 +18,26 @@ import {
 	shellPaths,
 	unattendedGateDecision,
 } from "../src/lib.ts";
+
+describe("escalatePush", () => {
+	const rules = buildRules({}).rules;
+	const severity = async (command: string, branch: string | undefined) =>
+		(await escalatePush(classify(command, rules), [command], async () => branch))?.severity;
+
+	test.each([
+		["git push", "main", "dangerous"],
+		["git push", "feat", "risky"],
+		["git push", undefined, "dangerous"],
+		["git push -u origin HEAD 2>&1", "main", "dangerous"],
+		["git push origin main", "feat", "dangerous"],
+		["git push origin feat:refs/heads/main", "feat", "dangerous"],
+		["git push origin feat", "main", "risky"],
+		["git push origin maintenance", "feat", "risky"],
+		["git push --all origin", "feat", "dangerous"],
+	] as const)("%s on %s is %s", async (command, branch, expected) => {
+		expect(await severity(command, branch)).toBe(expected);
+	});
+});
 
 // ── .env path gating ─────────────────────────────────────────────
 describe("classifyPath .env", () => {

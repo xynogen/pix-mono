@@ -1,4 +1,5 @@
 import type { ExtensionContext } from "@xynogen/pix-runtime/host";
+import type { ProjectAccess } from "./config.ts";
 import type { ConsentManager } from "./consent-manager.ts";
 import type { McpLifecycleManager } from "./lifecycle.ts";
 import type { McpServerManager } from "./server-manager.ts";
@@ -31,6 +32,7 @@ export interface McpExtensionState {
 	toolMetadata: Map<string, ToolMetadata[]>;
 	onToolMetadataChanged?: () => void;
 	config: McpConfig;
+	projectAccess: ProjectAccess;
 	failureTracker: Map<string, number>;
 	uiResourceHandler: UiResourceHandler;
 	consentManager: ConsentManager;

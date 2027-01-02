@@ -445,6 +445,22 @@ describe("migration", () => {
 		expect(change).toBeUndefined();
 		expect(runtime.diagnostics().some((d) => d.code === "UNSUPPORTED_CONFIG_VERSION")).toBe(true);
 	});
+
+	it("never rewrites a file that became newer after load", async () => {
+		const { runtime, agentDir } = fresh();
+		const path = join(agentDir, "pix.json");
+		await runtime.init();
+		writeFileSync(path, JSON.stringify({ $version: 999 }));
+		expect(await runtime.update(prettySection, { icons: "ascii" })).toBeUndefined();
+		await runtime.reload();
+		expect(await runtime.update(prettySection, { icons: "ascii" })).toBeUndefined();
+		expect(readConfig(agentDir)).toEqual({ $version: 999 });
+
+		// Restoring the file and reloading makes it writable again.
+		writeFileSync(path, JSON.stringify({ $version: 1 }));
+		await runtime.reload();
+		expect(await runtime.update(prettySection, { icons: "ascii" })).toBeDefined();
+	});
 });
 
 describe("events and lifecycle", () => {

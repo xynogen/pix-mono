@@ -20,6 +20,7 @@ import {
 	saveMetadataCache,
 } from "./metadata-cache.ts";
 import { panelHint } from "./panel-hint.ts";
+import { resolveProjectAccess } from "./project-approval.ts";
 import { McpServerManager } from "./server-manager.ts";
 import { updateMetadataCache, updateServerMetadata, updateStatusBar } from "./server-status.ts";
 import type { McpExtensionState } from "./state.ts";
@@ -33,7 +34,8 @@ export async function initializeMcp(
 	ctx: ExtensionContext,
 ): Promise<McpExtensionState> {
 	const configPath = pi.getFlag("mcp-config") as string | undefined;
-	const config = loadMcpConfig(configPath, ctx.cwd);
+	const projectAccess = await resolveProjectAccess(pi, ctx, configPath);
+	const config = loadMcpConfig(configPath, ctx.cwd, { project: projectAccess });
 
 	const manager = new McpServerManager(ctx.cwd);
 	// requestTimeoutMs overrides the shared Pix I/O timeout when set; both bound
@@ -71,6 +73,7 @@ export async function initializeMcp(
 		lifecycle,
 		toolMetadata,
 		config,
+		projectAccess,
 		failureTracker,
 		uiResourceHandler,
 		consentManager,

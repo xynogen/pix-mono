@@ -8,7 +8,14 @@ import { getErrorMessage } from "@xynogen/pix-runtime/errors";
 import { existsSync, readFileSync, statSync } from "@xynogen/pix-runtime/fs";
 import type { ExtensionAPI, ExtensionContext } from "@xynogen/pix-runtime/host";
 import { validateOutputPath } from "@xynogen/pix-runtime/safe-path";
-import { describeRegistry, editEnvText, envPath, loadPath, loadRegistry } from "./lib.ts";
+import {
+	assertEnvName,
+	describeRegistry,
+	editEnvText,
+	envPath,
+	loadPath,
+	loadRegistry,
+} from "./lib.ts";
 import type { ReadEnvDetails } from "./render.ts";
 
 interface ReadEnvParams {
@@ -68,6 +75,7 @@ export async function writeEnv(
 	let action = params.action as "add" | "edit";
 	try {
 		if (!params.name) throw new Error("name is required for add/edit/ask");
+		assertEnvName(params.name);
 		if (!asking && params.value === undefined) throw new Error("value is required for add/edit");
 		if (asking && !ctx.hasUI) throw new Error("ask needs an interactive UI");
 		if (params.path === undefined) throw new Error("path is required for add/edit");

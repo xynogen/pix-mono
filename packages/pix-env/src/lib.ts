@@ -84,6 +84,11 @@ export function loadPath(path: string, cwd: string): Map<string, string> {
 	return new Map(Object.entries(parseEnv(readFileSync(actual, "utf-8"))));
 }
 
+/** Reject names that are not valid env identifiers (same rule as writes). */
+export function assertEnvName(name: string): void {
+	if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) throw new Error("invalid env variable name");
+}
+
 /** Preserve unrelated lines/comments and change exactly one assignment. */
 export function editEnvText(
 	text: string,
@@ -91,8 +96,7 @@ export function editEnvText(
 	value: string,
 	action: "add" | "edit",
 ): string {
-	if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) || /[\r\n]/.test(name))
-		throw new Error("invalid env variable name");
+	assertEnvName(name);
 	// ponytail: single-line values only; use a full dotenv parser before supporting multiline files.
 	if (/[\0\r\n]/.test(value)) throw new Error("env value must be a single line without null bytes");
 	const lines = text.split("\n");
@@ -224,6 +228,17 @@ export function resolveString(text: string, reg: Map<string, string>, shell: boo
 		const val = reg.get(key) as string;
 		return shell ? shellQuote(val) : val;
 	});
+}
+
+// Characters that no shell (POSIX, PowerShell, cmd) treats as syntax, quoted or not.
+const SHELL_SAFE_VALUE = /^[\w./:=+-]*$/;
+
+/**
+ * Referenced keys whose value would change the meaning of a command line if
+ * substituted raw. The caller's quoting is unknown, so no escaping is correct.
+ */
+export function unsafeShellRefs(command: string, reg: Map<string, string>): string[] {
+	return refsIn(command, reg).filter((k) => !SHELL_SAFE_VALUE.test(reg.get(k) as string));
 }
 
 /** Deep-walk helper: run `scan` over every string field (arrays/objects too). */

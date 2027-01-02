@@ -10,12 +10,13 @@
 
 <p align="center">
   <a href="https://www.npmjs.com/package/@xynogen/pix-core"><img src="https://img.shields.io/npm/v/@xynogen/pix-core?label=pix-core" alt="npm"></a>
-  <a href="https://github.com/xynogen/pix-mono/actions/workflows/ci.yml"><img src="https://github.com/xynogen/pix-mono/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/xynogen/pix-mono/actions/workflows/main.yml"><img src="https://github.com/xynogen/pix-mono/actions/workflows/main.yml/badge.svg" alt="Main"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT"></a>
 </p>
 
 <p align="center">
   <a href="#what-to-install">What to install</a> ·
+  <a href="#acp-clients">ACP clients</a> ·
   <a href="#configuration">Configuration</a> ·
   <a href="#packages">Packages</a> ·
   <a href="#install">Install</a> ·
@@ -40,6 +41,16 @@ Or use the [one-shot installer](#install). It installs Pi, a theme, and the dist
 > **⚠ Breaking changes** — upgrade through [uninstall + reinstall](#upgrade--clean-reinstall), not an incremental update.
 >
 > **🐧 Linux/macOS** tested. Windows has its own installer and per-OS code paths, but CI runs only the tests on Windows.
+
+## ACP clients
+
+Pix works outside the terminal too. It detects Pi's RPC mode and adapts:
+
+- Permission and password prompts use the client's own dialogs.
+- A client with no text input cannot take a password, so run `sudo` and password `ssh` calls in a terminal.
+- A password is not masked, and the client can log it.
+- When the client provides its own agent tools, Pix can hide its `agent` tools, so there is one way to start an agent.
+- Terminal-only features (footer, welcome screen, `ask_user`, `todo`, `/pix`) do not load; see [`pix-core`](packages/pix-core/README.md).
 
 ## Configuration
 
@@ -178,11 +189,16 @@ Installed with any feature package. Install one directly only when you build you
 
 Each installer installs or updates Pi, then installs `pix-core` + `pix-themes`, optional Pix extensions, and optional community extensions. It asks before each optional package. It is safe to re-run.
 
-From a local clone, one command picks the right script for your OS:
+From a local clone, run the script for your OS:
 
 ```bash
-bun run distro:install     # Windows → scripts/install.ps1, Linux/macOS → scripts/install.sh
-bun run distro:uninstall
+sh scripts/install.sh       # Linux/macOS
+sh scripts/uninstall.sh
+```
+
+```powershell
+.\scripts\install.ps1      # Windows
+.\scripts\uninstall.ps1
 ```
 
 ### Linux
@@ -247,13 +263,7 @@ irm https://raw.githubusercontent.com/xynogen/pix-mono/main/scripts/uninstall.ps
 
 ### Upgrade / clean reinstall
 
-Before you upgrade across breaking changes, uninstall first, then install again. Use the uninstall and install commands for your OS above. From a local clone:
-
-```bash
-bun run distro:uninstall && bun run distro:install
-```
-
-Windows PowerShell 5.1 has no `&&`. Run the two commands one after the other.
+Before you upgrade across breaking changes, uninstall first, then install again. Use the uninstall and install commands for your OS above. From a local clone, run the uninstall script and then the install script.
 
 ## Development
 
