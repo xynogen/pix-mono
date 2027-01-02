@@ -289,7 +289,9 @@ async function startSessionServer(
 				}
 			: undefined;
 
-	const handle = await startUiServer({
+	// Not a const: onComplete can run before startUiServer returns, or after it fails.
+	let handle: UiServerHandle | null = null;
+	handle = await startUiServer({
 		serverName: request.serverName,
 		toolName: request.toolName,
 		toolArgs: session.mode === "stream-first" ? {} : request.toolArgs,

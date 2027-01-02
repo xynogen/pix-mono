@@ -1,0 +1,134 @@
+# Our own SAST rules. pix.ts holds a bad and a good sample for each; scripts/sast.sh tests them first.
+# A parameter of a Pi tool (`execute(id, params, ...)`) is untrusted model input.
+rules:
+  - id: pix-tool-param-regexp
+    languages: [typescript]
+    severity: ERROR
+    message: A tool parameter reaches new RegExp. Escape it, or check it for ReDoS first.
+    mode: taint
+    options:
+      interfile: true
+    pattern-sources:
+      - &tool-param
+        patterns:
+          - pattern-either:
+              - pattern-inside: "({..., execute($ID, $P, ...) {...}, ...})"
+              - pattern-inside: "({..., async execute($ID, $P, ...) {...}, ...})"
+              - pattern-inside: "({..., execute: ($ID, $P, ...) => $BODY, ...})"
+              - pattern-inside: "({..., execute: async ($ID, $P, ...) => $BODY, ...})"
+          - focus-metavariable: $P
+    pattern-sanitizers:
+      - pattern: $S.replace(/[.*+?^${}()|[\]\\]/g, ...)
+      - pattern: $L.map(($T) => $T.replace(/[.*+?^${}()|[\]\\]/g, ...))
+      - by-side-effect: true
+        patterns:
+          - pattern: assertEnvName($NAME)
+          - focus-metavariable: $NAME
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: new RegExp($X, ...)
+              - pattern: RegExp($X, ...)
+          - focus-metavariable: $X
+
+  - id: pix-tool-param-write
+    languages: [typescript]
+    severity: ERROR
+    message: A tool parameter reaches a file write without validateOutputPath (@xynogen/pix-runtime/safe-path).
+    mode: taint
+    paths:
+      exclude:
+        # Rewrites source files in place, like the edit tool.
+        - packages/pix-astgrep/src/tools/replace-tool.ts
+    options:
+      interfile: true
+    pattern-sources:
+      - *tool-param
+    pattern-sanitizers:
+      - pattern: safeDestination(...)
+      - by-side-effect: true
+        patterns:
+          - pattern: validateOutputPath($PATH, ...)
+          - focus-metavariable: $PATH
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: writeFile($X, ...)
+              - pattern: writeFileSync($X, ...)
+              - pattern: writeFileAtomicSync($X, ...)
+              - pattern: appendFile($X, ...)
+              - pattern: appendFileSync($X, ...)
+              - pattern: createWriteStream($X, ...)
+          - focus-metavariable: $X
+
+  - id: pix-tool-param-fetch
+    languages: [typescript]
+    severity: ERROR
+    message: A tool parameter is the URL of a plain fetch. Use fetchPublic (packages/pix-web/src/public-url.ts).
+    mode: taint
+    options:
+      interfile: true
+    pattern-sources:
+      - *tool-param
+      # Taint does not follow the provider registry, so the request of a provider is a source too.
+      - pattern: "($REQUEST: FetchRequest).url"
+    pattern-sanitizers:
+      - by-side-effect: true
+        patterns:
+          - pattern: assertPublicUrl($URL, ...)
+          - focus-metavariable: $URL
+    pattern-sinks:
+      - patterns:
+          - pattern: fetch($X, ...)
+          - focus-metavariable: $X
+
+  - id: pix-shell-string
+    languages: [typescript]
+    severity: ERROR
+    message: A dynamic string runs in a shell. Pass an argument array without a shell.
+    pattern-either:
+      - patterns:
+          - pattern-inside: Bun.$`...`
+          - pattern: "({raw: $X})"
+      - patterns:
+          - pattern-inside: $`...`
+          - pattern: "({raw: $X})"
+      - patterns:
+          - pattern-either:
+              - pattern: $RUN([$SH, $FLAG, $CMD, ...], ...)
+              - pattern: $RUN($SH, [$FLAG, $CMD, ...], ...)
+          - metavariable-regex:
+              metavariable: $RUN
+              regex: ^(Bun\.)?(spawn|spawnSync|runBinary|runBinarySync|spawnBinary|spawnPath)$
+          - metavariable-regex:
+              metavariable: $SH
+              regex: ^["'](.*/)?(ba|z|da|k)?sh["']$
+          - metavariable-regex:
+              metavariable: $FLAG
+              regex: ^["']-l?c["']$
+          - metavariable-pattern:
+              metavariable: $CMD
+              patterns:
+                - pattern-not: '"..."'
+
+  # The upstream eval rule misses new Function and node:vm.
+  - id: pix-dynamic-code
+    languages: [typescript]
+    severity: ERROR
+    message: Runs a string as code.
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)
+      - pattern: $VM.runInContext(...)
+      - pattern: $VM.runInNewContext(...)
+      - pattern: $VM.runInThisContext(...)
+
+  # The upstream TLS rule misses the string "0", the only value TypeScript accepts.
+  - id: pix-tls-off
+    languages: [typescript]
+    severity: ERROR
+    message: Turns TLS certificate checks off.
+    pattern-either:
+      - pattern: process.env.NODE_TLS_REJECT_UNAUTHORIZED = ...
+      - pattern: "({..., NODE_TLS_REJECT_UNAUTHORIZED: ..., ...})"
+      - pattern: "({..., rejectUnauthorized: false, ...})"

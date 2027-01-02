@@ -211,7 +211,7 @@ export function spawnPath(
 ): ChildProcess {
 	const { host: hostOpt, ...spawnOpts } = options;
 	const line = commandLine(path, args, hostOpt ?? currentPlatform(), spawnOpts.env ?? process.env);
-	// Runs an already-resolved binary path; no shell.
+	// Runs an already-resolved binary path. No shell, except a Windows batch file: commandLine quotes it.
 	// nosemgrep: javascript.lang.security.detect-child-process
 	return spawn(line.command, line.args, {
 		windowsHide: true,
@@ -338,7 +338,7 @@ export async function runBinary(
 	const line = opts.verbatim
 		? { command: tool.path, args: [...args], windowsVerbatimArguments: true }
 		: commandLine(tool.path, args, host, env);
-	// Runs a resolved catalog binary for captured output; no shell.
+	// Runs a resolved catalog binary for captured output; same shell rule as spawnPath.
 	// nosemgrep: javascript.lang.security.detect-child-process
 	const child = spawn(line.command, line.args, {
 		cwd: opts.cwd,
@@ -380,7 +380,7 @@ export function runBinarySync(
 		windowsHide: true,
 		windowsVerbatimArguments: line.windowsVerbatimArguments,
 	};
-	// Runs a resolved catalog binary synchronously; no shell.
+	// Runs a resolved catalog binary synchronously; same shell rule as spawnPath.
 	// nosemgrep: javascript.lang.security.detect-child-process
 	const r = spawnSync(line.command, line.args, sync);
 	// Over maxBuffer, spawnSync kills the child and sets ENOBUFS. That throws below,

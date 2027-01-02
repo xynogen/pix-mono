@@ -189,11 +189,16 @@ Installed with any feature package. Install one directly only when you build you
 
 Each installer installs or updates Pi, then installs `pix-core` + `pix-themes`, optional Pix extensions, and optional community extensions. It asks before each optional package. It is safe to re-run.
 
-From a local clone, one command picks the right script for your OS:
+From a local clone, run the script for your OS:
 
 ```bash
-bun run distro:install     # Windows → scripts/install.ps1, Linux/macOS → scripts/install.sh
-bun run distro:uninstall
+sh scripts/install.sh       # Linux/macOS
+sh scripts/uninstall.sh
+```
+
+```powershell
+.\scripts\install.ps1      # Windows
+.\scripts\uninstall.ps1
 ```
 
 ### Linux
@@ -258,13 +263,7 @@ irm https://raw.githubusercontent.com/xynogen/pix-mono/main/scripts/uninstall.ps
 
 ### Upgrade / clean reinstall
 
-Before you upgrade across breaking changes, uninstall first, then install again. Use the uninstall and install commands for your OS above. From a local clone:
-
-```bash
-bun run distro:uninstall && bun run distro:install
-```
-
-Windows PowerShell 5.1 has no `&&`. Run the two commands one after the other.
+Before you upgrade across breaking changes, uninstall first, then install again. Use the uninstall and install commands for your OS above. From a local clone, run the uninstall script and then the install script.
 
 ## Development
 

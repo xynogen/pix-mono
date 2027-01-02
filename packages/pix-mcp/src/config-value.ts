@@ -21,6 +21,8 @@ export function resolveCommandValue(
 ): Promise<string> {
 	let pending = commandValueCache.get(value);
 	if (!pending) {
+		// The command comes from the user's own mcp.json, and a shell line is the documented format.
+		// nosemgrep: pix-shell-string
 		pending = runBinary("bash", ["-c", value.slice(1)], {
 			timeoutMs: COMMAND_VALUE_TIMEOUT_MS,
 		}).then((result) => {

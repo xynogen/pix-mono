@@ -2,7 +2,8 @@
 	"$schema": "https://unpkg.com/knip@6/schema.json",
 	"workspaces": {
 		".": {
-			"entry": ["scripts/*.ts", "scripts/eval/run.ts"]
+			"entry": ["scripts/*.ts"],
+			"ignore": [".opengrep/pix.ts"]
 		},
 		"packages/pix-core": {
 			"ignoreDependencies": ["@xynogen/pix-.+"]

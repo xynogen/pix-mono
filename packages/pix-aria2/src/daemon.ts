@@ -125,7 +125,6 @@ async function connectWithRetry(
 			// Plain WebSocket (no TLS) is deliberate: the daemon is a private process we spawned this
 			// session, bound to 127.0.0.1 with a random per-session secret. Nothing leaves the
 			// loopback interface, so TLS would only add cert management for zero threat surface.
-			// nosemgrep: javascript.lang.security.detect-insecure-websocket
 			return await open(createWebSocket(url), { secret, openTimeout: 1000 });
 		} catch (err) {
 			lastErr = err;
