@@ -7,7 +7,7 @@
  * custom message on selected turns only (see REMINDER_INTERVAL).
  *
  * Two modes:
- *   1. FIRST prompt of the session — an orientation block: counts of tools /
+ *   1. FIRST prompt of the session — an orientation block: the machine, counts of tools /
  *      MCP tools / skills and HOW to explore them. No full inventory: deferred
  *      tools are found with tool_search, skills with read_skills().
  *   2. Every REMINDER_INTERVAL-th turn thereafter (turns 11, 21, …) — the terse
@@ -20,6 +20,7 @@ import { join } from "node:path";
 import { existsSync } from "@xynogen/pix-runtime/fs";
 import type { BuildSystemPromptOptions, ExtensionAPI, ToolInfo } from "@xynogen/pix-runtime/host";
 import { ownerRel } from "@xynogen/pix-runtime/paths";
+import { hostSummary } from "@xynogen/pix-runtime/platform";
 import { CAPABILITY_MESSAGE } from "./card.ts";
 import { registeredToolNames } from "./tools.ts";
 
@@ -200,7 +201,8 @@ export function buildOrientation(
 	// One section per blank line: the card shows this text as written, so it must scan.
 	const head = `Toolbelt: ${summary}.`;
 	const canLoad = tools?.some((t) => t.name === "tool_search") ?? false;
-	const sections = [head];
+	// First turn only: values that do not change in a session, so nothing goes stale.
+	const sections = [head, `Environment: ${hostSummary()}.`];
 	// Lead with the gate: deferred tools are not callable until tool_search loads them.
 	// Without tool_search (or an unknown registry) there is no way to load them, so skip it.
 	// Names, not schemas: a count alone never tells the model that ast exists.

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { hostPlatform } from "../src/platform.ts";
+import { hostPlatform, hostSummary } from "../src/platform.ts";
 
 const none = () => undefined;
 
@@ -57,4 +57,16 @@ describe("hostPlatform", () => {
 			hostPlatform({ platform: "linux", arch: "arm64", env: { TERMUX_VERSION: "0.118" } }),
 		).toMatchObject({ os: "android", termux: true });
 	});
+});
+
+test("hostSummary names the OS and flags WSL and musl", () => {
+	const summary = hostSummary({
+		os: "linux",
+		arch: "arm64",
+		libc: "musl",
+		wsl: true,
+		termux: false,
+		exe: "",
+	});
+	expect(summary).toMatch(/^linux arm64 \(kernel .+, WSL, musl\), \d+ CPUs, [\d.]+ GB RAM$/);
 });
