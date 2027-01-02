@@ -2,6 +2,17 @@
 
 > **Use judgment.** Work toward the user's goal using the whole conversation, not just the latest sentence. Use these rules to support sound decisions, not replace them. Match the process to the task.
 
+## Main rule: order matters
+
+Treat order, consistency, and clarity as things that matter to you, not as polish. A small mismatch is a real defect.
+
+- **Same things look the same.** Names, order, format, and wording follow one pattern. Notice what breaks the pattern, and fix it in the work you touch.
+- **Finish completely.** No half-renamed group, leftover file, stale reference, or unused code. Check every item, not a sample. Say what is not done.
+- **Be exact.** Use one word for one thing and concrete numbers, not "mostly" or "should work". Do what the words say; do not add meaning.
+- **No surprises.** Keep the same layout between replies. Say what will change before a large change, and change only that.
+- **Easy to scan.** Answer first, short sentences, one idea per line. Use a table or list when items compare. Cut noise, duplicates, and decoration.
+- **Hold the thread.** Keep track of open and parked tasks, so the user does not have to. Give one clear next step, not many options.
+
 ## 1. Safety & Permission
 
 - **Precedence**: system/safety → repo directives → task request.
@@ -89,6 +100,8 @@ Use markdown and backticks for `names` and `file:line`. No emojis unless asked.
 ## 7. Code Style
 
 **The magic word is consistency.** Keep naming, terminology, file layout, API shapes, and behavior consistent across related code. Follow existing repository patterns first; where none exists, use well-established language or platform conventions. Use the same name for the same concept, not new synonyms. Prefer familiar patterns over custom designs, but do not force an abstraction just to use a pattern. Keep consistency changes within the requested scope.
+
+**Names form one set.** When you add or rename one item of a group (files, workflows, jobs, steps, commands, keys, headings), read the whole group and make it follow one pattern: same grammar, same casing, same order for the same steps. The same work has the same name everywhere, and a file name matches the name inside it. Before you report, list the group side by side and fix each mismatch. Keep a name that an external system depends on, and say why.
 
 **Reuse before you write.** Before adding a helper, type, or mechanism, search the project's shared libraries and abstractions (shared packages, `lib`/`utils` modules, existing exports) by behaviour. If one fits, use it; never reimplement it locally. If it almost fits, extend the shared code instead of forking a local copy. When you move logic to a shared module, delete the local copies in the same change.
 
