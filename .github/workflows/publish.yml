@@ -10,8 +10,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  linux:
-    name: Linux
+  publish-linux:
     runs-on: ubuntu-latest
     permissions:
       contents: read

@@ -10,8 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  linux:
-    name: Linux
+  test-linux:
     runs-on: ubuntu-latest
     steps:
       - name: Check out code
@@ -64,8 +63,7 @@ jobs:
   # ponytail: only ripgrep is installed here (pix-graph needs it); other tests that need a binary skip.
   # ripgrep comes pinned from its GitHub release, not Chocolatey: a choco feed 504 exits 0 with
   # nothing installed. Bump RG_VERSION and the sha256 together.
-  windows:
-    name: Windows
+  test-windows:
     runs-on: windows-latest
     steps:
       - name: Check out code

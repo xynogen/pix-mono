@@ -12,8 +12,7 @@ permissions:
   contents: read
 
 jobs:
-  linux:
-    name: Linux
+  check-linux:
     runs-on: ubuntu-latest
     steps:
       - name: Check out code
