@@ -1,10 +1,10 @@
 name: Main
 
+# No push trigger: main only changes through a PR that is up to date and green (ruleset).
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
